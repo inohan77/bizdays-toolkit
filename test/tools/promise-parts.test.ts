@@ -22,7 +22,13 @@ import {
   type CoverageBlock,
   type UnverifiedRow,
 } from "../../scripts/promise-parts.ts";
-import { canonical, compareRemoval, resultsOf } from "../support/promise-days.ts";
+import {
+  canonical,
+  compareRemoval,
+  isNeverUsedOutOfRange,
+  removablePaths,
+  resultsOf,
+} from "../support/promise-days.ts";
 
 const RANGE = { from: 1955, to: 2099 };
 
@@ -316,5 +322,50 @@ test("比べる値の文字列（test/support/promise-days.ts の resultsOf）: 
       throw Object.assign(new Error("x"), { code: "out-of-range" });
     }, ["2026-01-05"]),
     ["E:out-of-range"],
+  );
+});
+
+test("取り除ける項目（test/support/promise-days.ts の removablePaths）: 対応年の外の項目は、規則で、提供元を指し、outOfRangePolicy が throw のものだけを数える（メッセージの文によらない）", () => {
+  const rule = {
+    code: "out-of-range",
+    path: "closedRecurringRules[1]",
+    relatedPath: "holidayProvider",
+    message: "any text",
+  };
+  assert.equal(isNeverUsedOutOfRange({}, rule), true);
+  assert.equal(isNeverUsedOutOfRange({ outOfRangePolicy: "throw" }, rule), true);
+  assert.equal(isNeverUsedOutOfRange({ outOfRange: "throw" }, rule), true);
+  // With "ignore", the days outside the years are days without holidays, and the rule decides them
+  assert.equal(isNeverUsedOutOfRange({ outOfRangePolicy: "ignore" }, rule), false);
+  assert.equal(isNeverUsedOutOfRange({ outOfRange: "ignore" }, rule), false);
+  // A specific date outside the years throws when looked up (removing it changes the result)
+  assert.equal(isNeverUsedOutOfRange({}, { ...rule, path: "closedDates[0]" }), false);
+  assert.equal(isNeverUsedOutOfRange({}, { ...rule, path: "openDates[0]" }), false);
+  assert.equal(isNeverUsedOutOfRange({}, { ...rule, path: "dates[0]" }), false);
+  // Without a day in the diagnostic range (no provider is pointed to), and other codes and paths
+  assert.equal(isNeverUsedOutOfRange({}, { code: rule.code, path: rule.path }), false);
+  assert.equal(isNeverUsedOutOfRange({}, { ...rule, code: "never-matches" }), false);
+  assert.equal(
+    isNeverUsedOutOfRange({}, { ...rule, path: "basis.closedRecurringRules[1]" }),
+    false,
+  );
+  assert.deepEqual(
+    removablePaths({}, [
+      rule,
+      { ...rule, path: "closedDates[0]" },
+      { code: "redundant", path: "closedAnnualDates[0]" },
+      { code: "redundant", path: "closedAnnualDates[0]" },
+      { code: "expired", path: "closedDates[2]" },
+      { code: "no-business-day", path: "" },
+    ]),
+    ["closedRecurringRules[1]", "closedAnnualDates[0]"],
+  );
+  assert.deepEqual(
+    removablePaths(
+      { outOfRangePolicy: "ignore" },
+      [rule, { code: "expired", path: "closedDates[2]" }],
+      true,
+    ),
+    ["closedDates[2]"],
   );
 });

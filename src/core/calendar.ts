@@ -825,6 +825,8 @@ export function adjustDate(
     );
   }
   if (core.isOpen(date)) return date;
+  // The convention was checked above and every member of BusinessDayConvention has a case, so the switch needs no
+  // default branch (TypeScript checks that every case returns)
   switch (convention as BusinessDayConvention) {
     case "following":
       return searchDay(core, date, 1);
@@ -845,8 +847,6 @@ export function adjustDate(
         searchInMonth(core, date, 1, false) ??
         searchDay(core, date, -1)
       );
-    default:
-      throw rangeError("invalid-argument", `Unknown convention: ${String(convention)}`);
   }
 }
 
@@ -874,10 +874,10 @@ export function closingDate(
  * the plain calendar closing month backward, then forward.
  * @param core - Judgement and limit.
  * @param date - "YYYY-MM-DD".
- * @param closingDayOfMonth - Validated here.
+ * @param closingDayOfMonth - A valid closing day (the callers check it with checkClosingDay first).
  * @param options - Adjustment convention.
  * @returns Year and month.
- * @throws RangeError `invalid-argument` for an invalid closing day; the errors of {@link adjustDate}.
+ * @throws The errors of {@link adjustDate}.
  * @internal
  */
 export function closingMonthOf(
@@ -886,7 +886,6 @@ export function closingMonthOf(
   closingDayOfMonth: number,
   options: AdjustOptions,
 ): { year: number; month: number } {
-  checkClosingDay(closingDayOfMonth);
   let month = parseMonth(calendarClosingMonth(date, closingDayOfMonth));
   // D increases with the month (never decreases), so starting from the closing month of the calendar date the
   // search goes forward (with "following", the previous month's closing date moved past a long closure into
@@ -958,6 +957,7 @@ export function nthOfMonth(core: CalendarCore, month: MonthString, n: number): D
     throw rangeError("invalid-argument", `n must be a non-zero integer: ${describeValue(n)}`);
   }
   const days = businessDaysOfMonth(core, month);
+  // n is a non-zero integer here, so n > 0 tells the first from the last (n is never 0)
   const found = n > 0 ? days[n - 1] : days[days.length + n];
   if (found === undefined) {
     throw rangeError(
@@ -1003,6 +1003,7 @@ export function startAfterCutoff(civil: CivilDateTime, cutoff: unknown): DateStr
 export function addBusinessDaysTo(core: CalendarCore, start: DateString, n: number): DateString {
   let date = start;
   if (n === 0) return searchDay(core, date, 1);
+  // n is not 0 here, so n > 0 tells the direction
   const step = n > 0 ? 1 : -1;
   for (let remaining = Math.abs(n); remaining > 0; remaining--) {
     date = searchDay(core, addDays(date, step), step);

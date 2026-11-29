@@ -1,0 +1,40 @@
+{
+  "description": "Messages of src that users cannot get, with the reason (item 5 of the plan of 0.32.10). Every other message of src is compared in full by test/messages.test.ts and test/holiday-names.test.ts: a change of one letter or one value of a message fails them (checked by changing each message of src in turn, 0.32.10). test/messages.test.ts checks that each text here is still in the file.",
+  "rows": [
+    {
+      "file": "src/core/calendar.ts",
+      "text": "throw internalError(`unexpected schedule reason: ${String(unreachable)}`);",
+      "reason": "The default branch of a switch over a union type whose every member has a case (the value is of type never). An internal error."
+    },
+    {
+      "file": "src/core/diagnose.ts",
+      "text": "throw internalError(`a basis threw in a month that was not found beforehand: ${m}`);",
+      "reason": "An internal consistency check of the diagnostics (the months found beforehand are all the months in which a basis can throw)."
+    },
+    {
+      "file": "src/core/diagnose.ts",
+      "text": "`a diagnostic about an unjudgeable month was left: ${left.code} ${left.path}`,",
+      "reason": "An internal consistency check of the diagnostics (the diagnostics about unjudgeable months are all withdrawn)."
+    },
+    {
+      "file": "src/core/diagnose.ts",
+      "text": "throw internalError(\"redundant: the sequential removal did not converge\");",
+      "reason": "The loop ends at a pass that removes nothing, and each other pass removes a rule, so it ends within (candidates + dates + 1) passes. An internal error."
+    },
+    {
+      "file": "src/core/errors.ts",
+      "text": "return new InternalError(`bizdays-toolkit internal error: ${message}`);",
+      "reason": "The prefix of the internal errors above; none of them is reached by an input."
+    },
+    {
+      "file": "src/core/input.ts",
+      "text": "if (!p) throw rangeError(\"invalid-time-zone\", `Cannot resolve ${type} in ${timeZone}`);",
+      "reason": "Intl.DateTimeFormat with a time zone it accepted always gives the year, month, day, hour, minute and second parts asked for (an invalid time zone is rejected before, with \"Invalid time zone\"). Reached only with a broken Intl."
+    },
+    {
+      "file": "src/core/schedule.ts",
+      "text": "throw internalError(\"the walk to the holiday before or after a day did not end within 7 days\");",
+      "reason": "The walk to the holiday before or after a day (dayAfterHoliday, dayBeforeHoliday) returns at the 7th step at the latest: the day 7 steps away is on the weekday of the day itself, which is not in skipWeekdays (checked before the loop). An internal error."
+    }
+  ]
+}

@@ -253,8 +253,9 @@ const DIAGNOSE_CONTEXT: Record<DiagnoseSource, Context> = {
 
 /**
  * Builds options for the diagnostics property tests from the catalog. The options use outOfRangePolicy:
- * "ignore", so that every day of the diagnostic range can be judged and the diagnostics examine all of it (with
- * "throw" they examine the supported years only. decisions.md #31).
+ * "ignore", so that every day of the diagnostic range can be judged (the diagnostics scan the supported years and
+ * one cycle on each side of them as the representatives of the other days; with "throw" they scan the supported
+ * years only. decisions.md #31).
  * Array keys are written even when empty (to try both an empty array and omission, those not overwritten by the
  * catalog options stay empty)
  */

@@ -113,16 +113,14 @@ export function isLeapYear(year: number): boolean {
 /**
  * Number of days in a month.
  * @param year - Year (only used for February).
- * @param month - 1-12.
+ * @param month - 1-12. Not checked: every caller passes a month it has checked or made (the public lengthOfMonth
+ *   of bizdays-toolkit/provider checks it with its own message first), so a check here would be a branch that no
+ *   input reaches (0.32.10).
  * @returns 28 to 31.
- * @throws RangeError `invalid-date` when the month is not 1-12.
  */
 export function lengthOfMonth(year: number, month: number): number {
-  if (month === 2) return isLeapYear(year) ? 29 : 28;
-  const days = MONTH_DAYS[month - 1];
-  if (days === undefined)
-    throw rangeError("invalid-date", `Invalid month: ${describeValue(month)}`);
-  return days;
+  if (month === 2 && isLeapYear(year)) return 29;
+  return MONTH_DAYS[month - 1]!;
 }
 
 /**

@@ -11,6 +11,7 @@ import {
   compileDiagnoseOptions,
   countingUnitsOf,
   dateRemoval,
+  decidesOn,
   diagnoseCalendar,
   diagnoseSchedule,
   DIAGNOSTIC_YEARS,
@@ -25,6 +26,7 @@ import {
   resolverIn,
   ruleRemoval,
   run,
+  throwsUnconfirmed,
 } from "../../../src/core/diagnose.ts";
 import { internalError, IssueCollector, rangeError } from "../../../src/core/errors.ts";
 import {
@@ -409,6 +411,47 @@ describe("removalKeeps", () => {
   });
 });
 
+describe("decidesOn", () => {
+  const compiled = compiledOf({
+    holidayProvider: provider("X", 2000, 2050),
+    recurringRules: [
+      { weekday: 1, value: "R0" },
+      { weekday: 1, value: "R1" },
+    ],
+  });
+  const resolve = plain(contextOf(compiled), compiled);
+  test("true when the judgement of the day names the rule", () => {
+    assert.equal(decidesOn(resolve, day("2026-11-23"), compiled.recurring[0]!), true);
+  });
+  test("false when another rule or none decides", () => {
+    assert.equal(decidesOn(resolve, day("2026-11-23"), compiled.recurring[1]!), false);
+    assert.equal(decidesOn(resolve, day("2026-11-24"), compiled.recurring[0]!), false);
+  });
+  test("what the judgement of the day throws", () => {
+    assert.throws(() => decidesOn(resolve, day("2051-01-02"), compiled.recurring[0]!), {
+      code: "out-of-range",
+    });
+  });
+});
+
+describe("throwsUnconfirmed", () => {
+  const compiled = compiledOf({
+    holidayProvider: provider("X", 2000, 2050, [holiday("2030-03-20", { confirmed: false })]),
+    unconfirmedHolidayPolicy: "throw",
+    recurringRules: [{ holiday: true, value: "H" }],
+  });
+  // Judged with the options' own policy ("throw"), as removalKeeps does
+  const ctx = contextOf(compiled);
+  const resolve = resolverIn(ctx, compiled, ctx.strictLookup!);
+  test("true when the judgement throws unconfirmed-holiday", () => {
+    assert.equal(throwsUnconfirmed(resolve, day("2030-03-20")), true);
+  });
+  test("false when it throws another error or does not throw", () => {
+    assert.equal(throwsUnconfirmed(resolve, day("2051-01-02")), false);
+    assert.equal(throwsUnconfirmed(resolve, day("2030-03-21")), false);
+  });
+});
+
 describe("relatedPathOf", () => {
   const compiled = compiledOf({
     dates: [{ date: "2026-11-24", value: "D" }],
@@ -428,15 +471,16 @@ describe("relatedPathOf", () => {
     assert.equal(relatedPathOf(resolve, [day("2026-11-25")]), undefined);
     assert.equal(relatedPathOf(resolve, []), undefined);
   });
-  test("undefined when a day throws", () => {
+  test("what the judgement of a day throws", () => {
     const limited = compiledOf({
       holidayProvider: provider("X", 2000, 2050),
       recurringRules: [{ weekday: 1, value: "R" }],
     });
     const throwing = plain(contextOf(limited), limited);
     assert.equal(relatedPathOf(throwing, [day("2050-12-26")]), "recurringRules[0]");
-    assert.equal(relatedPathOf(throwing, [day("2050-12-26"), day("2051-01-02")]), undefined);
-    assert.equal(relatedPathOf(throwing, [day("2051-01-02")]), undefined);
+    assert.throws(() => relatedPathOf(throwing, [day("2050-12-26"), day("2051-01-02")]), {
+      code: "out-of-range",
+    });
   });
 });
 
@@ -751,9 +795,10 @@ describe("reportRedundant", () => {
         recurringRules: [{ dayOfMonth: 2, months: [11], ...in2026, value: "X" }],
       }),
     );
+    // The annual date decides no day while the specific date is kept: no related path
     assert.deepEqual(issuesOf(three), [
       "info redundant dates[0] <- recurringRules[0]",
-      "info redundant annualDates[0] <- recurringRules[0]",
+      "info redundant annualDates[0]",
     ]);
   });
   test("reported in the order specific dates, annual dates, recurring rules", () => {

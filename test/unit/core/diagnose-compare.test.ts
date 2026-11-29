@@ -283,6 +283,7 @@ describe("eachDay", () => {
       { from: 9, to: 10 },
     ],
     label: "",
+    years: [],
   } as never;
   test("fn receives every day of the window in ascending order", () => {
     const seen: number[] = [];

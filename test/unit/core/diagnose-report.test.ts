@@ -10,6 +10,7 @@ import {
   DIAGNOSTIC_YEARS,
   holidayOfSafe,
   holidayRuleMatches,
+  outOfRangeFix,
   patternBits,
   reportDateIssues,
   reportPeriodsOutOfRange,
@@ -59,7 +60,7 @@ describe("reportDateIssues", () => {
     ]);
     assert.equal(
       messagesOf(ctx)[0],
-      "The date is outside the years supported by holiday provider X (2000-2050); looking up this date throws",
+      'The date is outside the years supported by holiday provider X (2000-2050); looking up this date throws. Move the date into 2000-2050, or set outOfRangePolicy: "ignore" to treat the days outside these years as days without holidays',
     );
     assert.deepEqual(unusedOf(ctx), []);
   });
@@ -174,7 +175,7 @@ describe("reportPeriodsOutOfRange", () => {
     ]);
     assert.equal(
       messagesOf(ctx)[0],
-      "The effective period is outside the years supported by holiday provider X (2000-2050); looking up these dates throws, so this rule is never used",
+      'The effective period is outside the years supported by holiday provider X (2000-2050); looking up these dates throws, so this rule is never used. Move the effective period of the rule into 2000-2050, or set outOfRangePolicy: "ignore" to treat the days outside these years as days without holidays',
     );
     assert.deepEqual(unusedOf(ctx), ["annualDates[1]", "recurringRules[0]"]);
   });
@@ -853,8 +854,8 @@ describe("reportRecurring", () => {
       "warning never-matches recurringRules[1]",
     ]);
     assert.deepEqual(messagesOf(ctx), [
-      "This rule matches no day: no month has that many business days of the counting basis in the selected months within its effective period",
-      "This rule matches no day: no week has that many business days of the counting basis in the selected months within its effective period",
+      "This rule matches no day: no month has that many business days of the counting basis in the selected months within its effective period (checked 1955-2099 only)",
+      "This rule matches no day: no week has that many business days of the counting basis in the selected months within its effective period (checked 1955-2099 only)",
     ]);
   });
   test("never-matches is withheld when the predicate says so; the rule stays in use and is examined for a cover", () => {
@@ -954,5 +955,18 @@ describe("reportRecurring", () => {
       }),
     });
     assert.deepEqual(issuesOf(withCalendar), []);
+  });
+});
+
+describe("outOfRangeFix", () => {
+  test("names what to move and the supported years, and the other way (outOfRangePolicy ignore)", () => {
+    assert.equal(
+      outOfRangeFix("the date", 2020, 2027),
+      'Move the date into 2020-2027, or set outOfRangePolicy: "ignore" to treat the days outside these years as days without holidays',
+    );
+    assert.equal(
+      outOfRangeFix("the effective period of the rule", 1955, 2055),
+      'Move the effective period of the rule into 1955-2055, or set outOfRangePolicy: "ignore" to treat the days outside these years as days without holidays',
+    );
   });
 });

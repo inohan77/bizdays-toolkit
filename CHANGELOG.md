@@ -6,6 +6,21 @@ Entries from 0.31.0 are in English. Earlier entries remain in Japanese (their **
 
 ## [Unreleased]
 
+## [0.32.10] - 2026-11-30
+
+### Fixed
+
+- With `outOfRangePolicy: "throw"`, a rule whose effective period is outside a holiday provider's supported years is reported only as `out-of-range` ("so this rule is never used"), whatever its kind. Earlier versions also reported `never-matches` for holiday-based rules (`holiday`, `dayAfterHoliday`, `dayBeforeHoliday`) and nth-business-day rules, which named a wrong cause (no holiday of the selected kinds, no month with that many business days), and `shadowed` for a second such rule. The message of `out-of-range` with `"throw"`, for rules and specific dates, now ends with how to fix it, after what happens: move the effective period of the rule (or the date) into the supported years, or set `outOfRangePolicy: "ignore"` to treat the days outside these years as days without holidays. The guide now tells the rules that are never used from the other `out-of-range` items by their `relatedPath` (a provider), not by the end of the message
+- In calendar options with an nth-business-day rule, a specific date that crosses the first or the last day of the diagnostic range is reported as `redundant` in the first diagnosis when removing it changes no day of the range. Earlier versions also compared the days outside the range of the weeks and months at its ends, did not report such a date, and reported it only in the diagnosis of the options with the reported items removed
+- `relatedPath` of `redundant` is found from the days the item decided with the specific dates kept, as design decisions 31 says. Earlier versions counted the days of an annual date or a recurring rule without the specific dates: a rule whose days were all covered by a specific date got that date as `relatedPath`, and a rule partly covered by one got none. In calendar options with an nth-business-day rule, a long specific date also got no `relatedPath`
+- The years at the end of a `redundant` or `no-business-day` message ("checked …") include the years of the specific dates and annual dates that were compared (for example "checked 1955, 2001-2028"), with overlapping and adjacent years written as one range and a single year written alone (earlier, each range of days examined was written with its first and last year, such as "checked 1955-1991, 1992-2055" where "checked 1955-2055" is now written). `never-matches` of an nth-business-day rule, and of a holiday-based rule with a provider whose supported years reach outside the diagnostic range, ends with the years checked when the effective period continues outside the range: such a rule may match days outside it (a rule for the 6th business day of a week that matches only outside the range was reported as matching no day, without the years)
+- The message of `out-of-range` for a year outside the supported years of the Singapore provider is worded as those of the other providers ("Singapore public holidays are supported for 2020-2027; requested 2030"; earlier "… are available for 2020-2027: 2030"). The code is unchanged
+- None of these fixes changes the results of calendars and schedules. A test that compares the whole diagnostics of the options above (such as `assert.deepEqual`) needs the new items or messages
+
+### Changed
+
+- Internal clean-up without a change of results: four caches of the diagnostics and of the counting calendar of a schedule that did not make them faster in the cases measured were removed, and checks that an earlier check already made, and loop limits that are never reached, were removed or rewritten (an unreachable end of a loop now throws an internal error)
+
 ## [0.32.9] - 2026-11-26
 
 ### Fixed
@@ -1076,7 +1091,8 @@ This version rebuilds the `redundant` diagnostic so that the reported rules can 
 
 - 日本: 2026 年 2 月の官報（2027 年の春分・秋分の日）まで反映（`dataVersion: "2026-02"`、`confirmedThrough: 2027`）
 
-[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.9...HEAD
+[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.10...HEAD
+[0.32.10]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.9...v0.32.10
 [0.32.9]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.8...v0.32.9
 [0.32.8]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.7...v0.32.8
 [0.32.7]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.6...v0.32.7

@@ -216,7 +216,7 @@ export function computeSgHolidays(year: number): Holiday<SgHolidayKind>[] {
   if (movable === undefined) {
     throw rangeError(
       "out-of-range",
-      `Singapore public holidays are available for ${SUPPORTED_YEARS.from}-${SUPPORTED_YEARS.to}: ${year}`,
+      `Singapore public holidays are supported for ${SUPPORTED_YEARS.from}-${SUPPORTED_YEARS.to}; requested ${year}`,
     );
   }
   const entries: Entry[] = [

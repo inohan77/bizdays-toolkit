@@ -9,15 +9,19 @@ import {
   DIAGNOSTIC_YEARS,
   gcd,
   inDiagnosticRange,
+  inRange,
   isLostShift,
   judgeableSpan,
   lcm,
   matchesAnyDay,
   mergeRanges,
   patternCycle,
+  reachesBeyondRange,
   scanWindow,
   scopeNote,
+  withDateUnits,
   yearOf,
+  yearsText,
 } from "../../../src/core/diagnose.ts";
 import { IssueCollector } from "../../../src/core/errors.ts";
 import { compileScheduleOptions, dayNumberOf } from "../../../src/core/schedule.ts";
@@ -112,6 +116,85 @@ describe("mergeRanges", () => {
   });
 });
 
+describe("inRange", () => {
+  test("true for the first and the last day of the diagnostic range", () => {
+    assert.equal(inRange(FROM), true);
+    assert.equal(inRange(TO), true);
+  });
+  test("false for the day before and the day after the range", () => {
+    assert.equal(inRange(FROM - 1), false);
+    assert.equal(inRange(TO + 1), false);
+  });
+});
+
+describe("yearsText", () => {
+  test('ranges joined with ", ", each as from-to', () => {
+    assert.equal(
+      yearsText([
+        { from: 2001, to: 2028 },
+        { from: 2040, to: 2042 },
+      ]),
+      "2001-2028, 2040-2042",
+    );
+  });
+  test("a range of one year is written as the year alone; no ranges give an empty text", () => {
+    assert.equal(
+      yearsText([
+        { from: 1955, to: 1955 },
+        { from: 2001, to: 2028 },
+      ]),
+      "1955, 2001-2028",
+    );
+    assert.equal(yearsText([]), "");
+  });
+});
+
+describe("withDateUnits", () => {
+  const rulesWindow = {
+    ranges: [{ from: day("2001-01-01"), to: day("2028-12-31") }],
+    label: "2001-2028",
+    years: [{ from: 2001, to: 2028 }],
+  };
+  test("the date units are merged into the ranges and their years into the label", () => {
+    const units = [{ from: day("1955-01-01"), to: day("1955-02-06") }];
+    assert.deepEqual(withDateUnits(rulesWindow, units), {
+      ranges: [units[0], rulesWindow.ranges[0]],
+      label: "1955, 2001-2028",
+      years: [
+        { from: 1955, to: 1955 },
+        { from: 2001, to: 2028 },
+      ],
+    });
+  });
+  test("without date units: the ranges, label and years of the rule window", () => {
+    assert.deepEqual(withDateUnits(rulesWindow, []), rulesWindow);
+  });
+  test("overlapping or adjacent years join", () => {
+    const units = [
+      { from: day("2028-12-01"), to: day("2029-01-06") },
+      { from: day("2030-05-26"), to: day("2030-07-06") },
+    ];
+    const window = withDateUnits(rulesWindow, units);
+    assert.equal(window.label, "2001-2030");
+    assert.deepEqual(window.ranges, [{ from: day("2001-01-01"), to: day("2029-01-06") }, units[1]]);
+  });
+});
+
+describe("reachesBeyondRange", () => {
+  test("true when a provider supports a year before or after the diagnostic range", () => {
+    assert.equal(reachesBeyondRange(source("throw", [DIAGNOSTIC_YEARS.from - 1, 2000])), true);
+    assert.equal(reachesBeyondRange(source("ignore", [2000, DIAGNOSTIC_YEARS.to + 1])), true);
+    assert.equal(reachesBeyondRange(source("throw", [2000, 2050], [1000, 9999])), true);
+  });
+  test("false without providers and when every provider stays inside the range", () => {
+    assert.equal(reachesBeyondRange(source("throw")), false);
+    assert.equal(
+      reachesBeyondRange(source("ignore", [DIAGNOSTIC_YEARS.from, DIAGNOSTIC_YEARS.to])),
+      false,
+    );
+  });
+});
+
 describe("inDiagnosticRange", () => {
   test("a period inside the range is returned unchanged", () => {
     assert.deepEqual(inDiagnosticRange(day("2026-01-01"), day("2026-12-31")), {
@@ -185,6 +268,7 @@ describe("atEdge", () => {
       { from: 5000, to: 9000 },
     ],
     label: "",
+    years: [],
   };
   const error = { code: "out-of-range" };
   test("true within 367 days of the first or the last day of the window", () => {
@@ -283,6 +367,20 @@ describe("scanWindow", () => {
     const w = scanWindow(source("throw", [2020, 2027]), [], YEARS_28)!;
     assert.deepEqual(w.ranges, [{ from: day("2020-01-01"), to: day("2027-12-31") }]);
     assert.equal(w.label, "2020-2027");
+  });
+  test("the label joins the years of ranges that are apart but in adjacent years", () => {
+    // A rule from 2029-03-01 to 2029-03-31 with a short cycle: 2001-01-01 to 2001-01-07 and the days around the
+    // period are examined; the years 2028 (the cycle before 2029-03-01 starts in February 2029) are not split
+    const w = scanWindow(source("throw"), [period("2029-03-01", "2029-03-31")], 7)!;
+    assert.ok(w.ranges.length >= 2);
+    assert.deepEqual(w.years, [
+      { from: 2001, to: 2001 },
+      { from: 2029, to: 2029 },
+    ]);
+    const apart = scanWindow(source("throw"), [period("2002-01-01", "2002-01-31")], 7)!;
+    // 2001 (the cycle from 2001-01-01 and the cycle before 2002-01-01) and 2002 are adjacent: one range of years
+    assert.deepEqual(apart.years, [{ from: 2001, to: 2002 }]);
+    assert.equal(apart.label, "2001-2002");
   });
   test("throw with providers that share no year in the range: undefined", () => {
     assert.equal(scanWindow(source("throw", [2000, 2010], [2020, 2030]), [], YEARS_28), undefined);

@@ -26,20 +26,10 @@
         "reason": "From 2007 no substitute holiday is followed by a national holiday (counted over 1955-2099: 0), so a day between two national holidays is never already a substitute holiday; before 2007 the line above handles it"
       }
     ],
-    "src/core/calendar.ts#adjustDate": [
-      {
-        "code": "default:",
-        "reason": "The default branch of the switch over the convention. The convention is checked against the list of the four conventions at the top of the function, and every one of them has a case, so no value reaches the default. It stays so that a convention added to the list without a case fails instead of returning undefined."
-      },
-      {
-        "code": "throw rangeError(\"invalid-argument\", `Unknown convention: ${String(convention)}`);",
-        "reason": "The default branch of the switch over the convention. The convention is checked against the list of the four conventions at the top of the function, and every one of them has a case, so no value reaches the default. It stays so that a convention added to the list without a case fails instead of returning undefined."
-      }
-    ],
     "src/core/schedule.ts#matchPattern": [
       {
-        "code": "return false;",
-        "reason": "The day itself is not on a weekday of skipWeekdays (checked before the loop) and the day 7 steps away is on the same weekday, so the loop returns at the 7th step at the latest; the limit of the loop is 31"
+        "code": "throw internalError(\"the walk to the holiday before or after a day did not end within 7 days\");",
+        "reason": "The day itself is not on a weekday of skipWeekdays (checked before the loop) and the day 7 steps away is on the same weekday, so the loop returns at the 7th step at the latest; the limit of the loop is 7 (0.32.10; it was 31 and the line after the loop was return false;)"
       },
       {
         "code": "}",

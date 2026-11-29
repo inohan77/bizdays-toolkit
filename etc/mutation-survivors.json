@@ -1,0 +1,12 @@
+{
+  "description": "Changes of scripts/mutate-changed.ts that no check finds because the result does not change, with the input tried and its result (RELEASING.md, \"品質の仕組みを足すとき\" 8). A change of this table is approved as the other tables of etc.",
+  "rows": [
+    {
+      "file": "src/core/schedule.ts",
+      "text": "for (let k = 1; k <= 7; k++) {",
+      "kind": "integer + 1",
+      "from": "7",
+      "reason": "The walk to the holiday before or after a day (dayAfterHoliday, dayBeforeHoliday) returns at the 7th step at the latest: the day 7 steps away is on the weekday of the day itself, which is not in skipWeekdays (checked before the loop), so a bound of 8 is never reached. Input tried: the unit test \"with skipWeekdays of six weekdays: the walk reaches the day a week away (7 steps)\" of test/unit/core/schedule-match.test.ts (Monday 2026-11-23 a holiday, skipWeekdays [0, 2, 3, 4, 5, 6]); with k <= 7 and with k <= 8 the days matched are the same (dayAfterHoliday: 2026-11-30; dayBeforeHoliday: 2026-11-16), and with k < 7 the test fails"
+    }
+  ]
+}

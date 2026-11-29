@@ -42,6 +42,7 @@ export const TZ_FILES: readonly string[] = [
   "test/fr-rules.test.ts",
   "test/input.test.ts",
   "test/instant.test.ts",
+  "test/limits-and-ends.test.ts",
   "test/month.test.ts",
   "test/robustness.test.ts",
   "test/schedule.test.ts",
@@ -51,6 +52,8 @@ export const TZ_FILES: readonly string[] = [
 
 /** Tests that match the marks but are not run again, with the reason */
 export const TZ_EXCLUDED: Readonly<Record<string, string>> = {
+  "test/diagnose-corrections.test.ts":
+    "Date は、診断の範囲の日を UTC で並べて日付の文字列を作るためだけに使う（Date.parse の UTC の文字列と toISOString。結果は TZ に依存しない）",
   "test/time-zone-identity.test.ts":
     "Temporal は、タイムゾーンの名前の比較を差し替えるための代わりの実装を書くだけで、瞬間を暦日に変換しない（結果は TZ に依存しない）",
   "test/unconfirmed-holidays.test.ts":

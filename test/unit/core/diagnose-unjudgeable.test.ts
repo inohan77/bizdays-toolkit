@@ -131,6 +131,7 @@ const wrap = (compiled: CompiledSchedule<unknown, string>): CompiledSchedule<unk
 const windowOf = (from: string, to: string) => ({
   ranges: [{ from: day(from), to: day(to) }],
   label: "",
+  years: [],
 });
 /** Holidays on 45 consecutive days from 2026-01-15 to 2026-02-28 */
 const LONG_RUN = Array.from({ length: 45 }, (_, i) =>
@@ -520,7 +521,7 @@ describe("unsureOf", () => {
 });
 
 describe("dateUnitsOf", () => {
-  const anyWindow = { ranges: [], label: "" };
+  const anyWindow = { ranges: [], label: "", years: [] };
   const own = (options: Record<string, unknown>) => calendarOf(options, { businessDayOfMonth: 1 });
   const units = (compiled: CompiledSchedule<unknown, string>) =>
     dateUnitsOf(anyWindow, compiled).map((r) => [dateOfDayNumber(r.from), dateOfDayNumber(r.to)]);
@@ -882,7 +883,8 @@ describe("createRuleContext", () => {
     const ctx = createRuleContext(new IssueCollector(), compiled);
     assert.deepEqual(ctx.dateUnits, [{ from: day("2040-05-26"), to: day("2040-07-06") }]);
     assert.deepEqual(ctx.rulesWindow, rulesScanWindow(compiled));
-    assert.equal(ctx.window!.label, ctx.rulesWindow!.label);
+    assert.equal(ctx.rulesWindow!.label, "2001-2028");
+    assert.equal(ctx.window!.label, "2001-2028, 2040");
     assert.ok(
       inRanges(ctx.window!.ranges, day("2040-05-26")) &&
         inRanges(ctx.window!.ranges, day("2040-07-06")),

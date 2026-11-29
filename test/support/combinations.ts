@@ -38,8 +38,8 @@ const calendarDateEnds = (o: Obj): { from: string; to: string }[] =>
   );
 /**
  * The representative 28 years (2001-2028): without a provider, the scan of the diagnostics starts from one cycle from
- * 2001 (decisions.md #31). Up to 0.32.8 it was also the scan range with an "ignore" provider, and the bugs P8, P9 and
- * P11 of 0.32.8 below were in the specific dates outside it or covering it
+ * 2001 (decisions.md #31; so it was up to 0.32.8 too, and with a provider the scan starts from its supported years).
+ * The bugs P8, P9 and P11 of 0.32.8 below were in the specific dates outside it or covering it
  */
 const SCAN = { from: "2001-01-01", to: "2028-12-31" } as const;
 

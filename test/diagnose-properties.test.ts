@@ -10,8 +10,9 @@
  * Every property compares all days of the diagnostic range (test/support/promise-days.ts decides the days and
  * the days outside the promise; they do not depend on the scan ranges of the diagnostics). The options use the
  * home-made provider with few supported years (2025-2027), no provider, or the Japanese provider. The options
- * use outOfRangePolicy: "ignore", so that every day of the diagnostic range can be judged and the diagnostics
- * examine all of it (with "throw" they examine the supported years only. decisions.md #31).
+ * use outOfRangePolicy: "ignore", so that every day of the diagnostic range can be judged; the diagnostics scan the
+ * supported years and one cycle on each side of them as the representatives of the other days (with "throw" they
+ * scan the supported years only. decisions.md #31), and the properties compare every day of the range.
  * pnpm check runs only the properties of the short provider and of no provider, as a sample; options with an
  * nth-business-day rule and the whole range of Japan run with DIAGNOSE_PROPERTY_FULL=1 (the diagnose-consistency
  * job of CI).
@@ -342,7 +343,7 @@ function checkClaims(
     const i = before.indexOf("true");
     assert.ok(i < 0, `no-business-day なのに ${days[i]} が営業日: ${describe()}`);
   }
-  const paths = removablePaths(list);
+  const paths = removablePaths(options, list);
   if (paths.length > 0) {
     bump("取り除いて比べた設定");
     found["取り除いた項目"] = (found["取り除いた項目"] ?? 0) + paths.length;

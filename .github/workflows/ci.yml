@@ -431,6 +431,63 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
+  promise-claims:
+    # 約束の主張（scripts/promise-claims.ts の T1・T2・T4: 取り除ける要素が残らない、取り除いた後に項目が増えない、relatedPath の定義）を、
+    # 棚卸しの全グループの全設定で確かめる（pnpm check は抜き出し）。約束の 2 つは promise-inventory が確かめるので動かさない
+    # （--claims-only）。1 ジョブの時間を RELEASING.md の決まり（10 分以内）に収めるため 10 に分ける。約束と違う設定（FINDING）が
+    # 1 つでもあれば失敗。最後に、ジョブの時間を同じ分の直近 3 回の main の実行と比べる（scripts/job-time.ts。actions: read はそのため）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-toolchain
+        with:
+          node-version: "26.13.1"
+      - run: node scripts/promise-inventory.ts --claims --claims-only --part "${{ matrix.part }}/10"
+      - name: Compare the job time with recent main runs
+        run: node scripts/job-time.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  removal-edges:
+    # 小さい期間の重なりの乱数（test/removal-edges.test.ts の T5）の全件 3,000 通り（pnpm check は 100 件に 1 件の抜き出し）。
+    # 全件は 1 プロセスで約 27 分の CPU 時間（実装者の手元）なので、1 ジョブの時間を RELEASING.md の決まり（10 分以内）に収めるため
+    # 6 つに分ける（SMALL_OVERLAP_PART）。最後に、ジョブの時間を同じ分の直近 3 回の main の実行と比べる（scripts/job-time.ts。
+    # actions: read はそのため）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1", "2", "3", "4", "5", "6"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-toolchain
+        with:
+          node-version: "26.13.1"
+      - run: node --import ./scripts/strict-warnings.ts --test test/removal-edges.test.ts
+        env:
+          SMALL_OVERLAP_FULL: "1"
+          SMALL_OVERLAP_PART: "${{ matrix.part }}/6"
+      - name: Compare the job time with recent main runs
+        run: node scripts/job-time.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
   promise-coverage-part:
     # 約束を確かめるテスト（診断の性質のテストの全件と、棚卸しの全件）だけを V8 のブロックの被覆で動かす。被覆を取ると約 2 倍
     # かかるので、実行（性質のテストの 2 つと、棚卸しのグループごとの 14）を 7 つの分に分ける（分け方は scripts/promise-parts.ts

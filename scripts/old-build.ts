@@ -12,8 +12,12 @@
  * checks of RELEASING.md, "When adding a quality check", 1).
  * Limits: a test that passes an object made by the old build to an internal function of the work tree compares
  * two versions of the internals and may fail for that reason alone (read the failure before counting it).
+ * When no import was resolved to the old package in the whole run (the process and the test files it starts), the
+ * run fails with exit code 1: the tests would otherwise have run against the work tree and passed for that reason
+ * (0.32.10).
  */
-import { existsSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { registerHooks } from "node:module";
 import { isAbsolute, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -28,6 +32,27 @@ if (old === undefined || !existsSync(join(old, "dist", "index.js"))) {
 const srcRoot = join(process.cwd(), "src");
 const ENTRY = /^(?:[a-z]+[/\\])?index\.ts$/;
 
+// The imports resolved to the old package are counted in a file shared with the processes started by this one
+// (the test files of --test inherit the environment); the first process creates it and checks it at its exit
+const COUNT = "OLD_BUILD_RESOLVED_FILE";
+if (process.env[COUNT] === undefined) {
+  const dir = mkdtempSync(join(tmpdir(), "old-build-"));
+  const file = join(dir, "resolved");
+  appendFileSync(file, "");
+  process.env[COUNT] = file;
+  process.on("exit", () => {
+    const resolvedCount = readFileSync(file, "utf8").length;
+    rmSync(dir, { recursive: true, force: true });
+    if (resolvedCount === 0) {
+      console.error(
+        `old-build: no import of an entry module of src was resolved to ${old}; the run did not use the old package`,
+      );
+      process.exitCode = 1;
+    }
+  });
+}
+const resolvedFile = process.env[COUNT]!;
+
 registerHooks({
   resolve(specifier, context, nextResolve) {
     const resolved = nextResolve(specifier, context);
@@ -37,6 +62,7 @@ registerHooks({
     if (rel.startsWith("..") || isAbsolute(rel) || !ENTRY.test(rel)) return resolved;
     const target = join(old, "dist", rel.replace(/\.ts$/, ".js"));
     if (!existsSync(target)) throw new Error(`not in the old package: ${target}`);
+    appendFileSync(resolvedFile, "x");
     return { ...resolved, url: pathToFileURL(target).href };
   },
 });

@@ -181,6 +181,20 @@ const cases: Case[] = [
     run: () => createCalendar({ holidayProvider: jp, closedWeekdays: [0] }),
   },
   {
+    // A calendar made per request (a server that builds the calendar from each request's options) judges days of
+    // the same few years each time. The provider keeps the holidays of each year it computed (jp/index.ts), so
+    // only the first calendar computes them; without that, each calendar would compute them again (about 2.6
+    // times slower in 0.32.10 on the implementer's machine; item 7 of the plan of 0.32.10)
+    name: "createCalendar と 3 回の判定（日本の提供元・要求ごとに作る）",
+    run: () => {
+      const calendar = createCalendar({ holidayProvider: jp, closedWeekdays: [0, 6] });
+      let open = 0;
+      for (const date of ["2026-01-01", "2026-05-05", "2027-01-11"])
+        if (calendar.isBusinessDay(date)) open++;
+      return open;
+    },
+  },
+  {
     // Specific dates are sorted by start only after the number of sequential lookups exceeds twice the logarithm
     // of the number of dates (0.32.7). Catches a regression in which a use that creates and judges once pays
     // for the sort

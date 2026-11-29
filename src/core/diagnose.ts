@@ -259,6 +259,14 @@ export function inDiagnosticRange(from: number | null, to: number | null): Range
 }
 
 /**
+ * Whether a day number lies in the diagnostic range.
+ * @param n - Day number.
+ * @returns true for a day of {@link DIAGNOSTIC_YEARS}.
+ * @internal
+ */
+export const inRange = (n: number): boolean => RANGE_FROM <= n && n <= RANGE_TO;
+
+/**
  * A note for a message whose statement was decided from the days of the diagnostic range alone and may differ
  * on the days of the same rule or date outside the range.
  * @param from - First day number of the rule's effective period or of the date, or null for no start.
@@ -351,6 +359,8 @@ interface Range {
 interface Window {
   readonly ranges: readonly Range[];
   readonly label: string;
+  /** The years written in `label`, as ranges of years. */
+  readonly years: readonly Range[];
 }
 
 /** @internal Inputs inside a basis calendar that make the result differ by year (decisions.md #31) */
@@ -445,7 +455,8 @@ export function judgeableSpan(source: HolidaySource<string>): Range {
  *   supported year), and with "ignore" one cycle before and after them (days without holidays);
  * - per rule with an effective period: the period, and one cycle on each side of both of its ends;
  * - per `inside` edge: one cycle on each side of it; and every `inside` span;
- * - "throw" with providers only: the first and the last PROVIDER_EDGE_DAYS + 1 days of the span.
+ * - "throw" with providers: the supported years cover the whole span, which includes its two ends (where a rule
+ *   looks outside the supported years).
  * A boundary outside the span is moved to the nearer end of the span (the cycle then starts at that end).
  * @param source - Providers and outOfRangePolicy.
  * @param rules - Annual and recurring rules (only effective periods are read).
@@ -521,18 +532,12 @@ export function scanWindow(
         .map((r) => ({ from: Math.max(r.from, span.from), to: Math.min(r.to, span.to) }))
         .filter((r) => r.from <= r.to),
     );
-  // The years in the message are the ranges up to here (the two edges below are not written)
-  const label = fit(ranges)
-    .map((r) => `${yearOf(r.from)}-${yearOf(r.to)}`)
-    .join(", ");
-  // The two ends of the span with "throw" (days on which a rule looks outside the supported years, so the
-  // judgement can be out-of-range) are always examined
-  if (source.providers.length > 0 && source.outOfRangePolicy !== "ignore")
-    ranges.push(
-      { from: span.from, to: span.from + PROVIDER_EDGE_DAYS },
-      { from: span.to - PROVIDER_EDGE_DAYS, to: span.to },
-    );
-  return { ranges: fit(ranges), label };
+  // With "throw" and providers, the whole span is already in the ranges (the supported years all providers
+  // support), so the two ends of the span, where a rule looks outside the supported years and the judgement can be
+  // out-of-range, are examined without adding them
+  // Overlapping or adjacent years join (as in withDateUnits): the label names the years with a day examined
+  const years = mergeRanges(fit(ranges).map((r) => ({ from: yearOf(r.from), to: yearOf(r.to) })));
+  return { ranges: fit(ranges), label: yearsText(years), years };
 }
 
 /**
@@ -972,14 +977,11 @@ export function unjudgeableDays<Value, Kind extends string>(
     return d.getUTCFullYear() * 12 + d.getUTCMonth();
   };
   for (const r of bases) {
-    const thrown = new Map<number, boolean>();
+    // guardBases keeps the outcome of every month (the months that threw too) for the run, so asking the basis again for a
+    // month is not repeated work (0.32.10: a memo here did not make the diagnostics 2 times faster in any case measured)
     const throws = (m: number): boolean => {
-      let result = thrown.get(m);
-      if (result === undefined) {
-        result = r.basis!(Math.floor(m / 12), (m % 12) + 1) === UNJUDGED_MONTH;
-        thrown.set(m, result);
-        if (result) months.add(m);
-      }
+      const result = r.basis!(Math.floor(m / 12), (m % 12) + 1) === UNJUDGED_MONTH;
+      if (result) months.add(m);
       return result;
     };
     const inMonths = (m: number): boolean => r.months === null || r.months.has((m % 12) + 1);
@@ -1323,10 +1325,7 @@ export function createRuleContext<Value, Kind extends string>(
   const cycle = patternCycle(recurring);
   const rulesWindow = rulesScanWindow(compiled);
   const dateUnits = dateUnitsOf(rulesWindow, compiled);
-  const window =
-    rulesWindow && dateUnits.length > 0
-      ? { ...rulesWindow, ranges: mergeRanges([...rulesWindow.ranges, ...dateUnits]) }
-      : rulesWindow;
+  const window = rulesWindow && withDateUnits(rulesWindow, dateUnits);
   const basisNoDates =
     dateUnits.length > 0 ? createBasis({ ...compiled, dates: [] }, lookup) : basis;
   return {
@@ -1342,6 +1341,39 @@ export function createRuleContext<Value, Kind extends string>(
     dateUnits,
     window,
     unused: new Set(),
+  };
+}
+
+/**
+ * Years written in a message.
+ * @param years - Ranges of years.
+ * @returns The ranges joined with ", ", each as "from-to" or, for one year, as the year alone.
+ * @internal
+ */
+export function yearsText(years: readonly Range[]): string {
+  return years.map((r) => (r.from === r.to ? `${r.from}` : `${r.from}-${r.to}`)).join(", ");
+}
+
+/**
+ * The rule window with the months and weeks around specific dates added, also to the years of its label (the
+ * messages name the years of every day compared).
+ * @param rulesWindow - Window of {@link rulesScanWindow}.
+ * @param dateUnits - Ranges of {@link dateUnitsOf} (empty: the result has the ranges, label and years of the rule
+ *   window).
+ * @returns Ranges merged; `years` merged as ranges of years (overlapping or adjacent years join) and `label`
+ *   written from them.
+ * @internal
+ * @see decisions.md #31
+ */
+export function withDateUnits(rulesWindow: Window, dateUnits: readonly Range[]): Window {
+  const years = mergeRanges([
+    ...rulesWindow.years,
+    ...dateUnits.map((r) => ({ from: yearOf(r.from), to: yearOf(r.to) })),
+  ]);
+  return {
+    ranges: mergeRanges([...rulesWindow.ranges, ...dateUnits]),
+    label: yearsText(years),
+    years,
   };
 }
 
@@ -1392,6 +1424,24 @@ export function reportOutsideRange(c: IssueCollector, path: string, what: string
 }
 
 /**
+ * How to fix an `out-of-range` item of a rule or date outside the supported years with outOfRangePolicy "throw".
+ * Written after the result (what throws and what is never used), as the last sentence of the message, and names
+ * both sets of years to compare: those of the date or the rule, and the supported years.
+ * @param subject - What the user changes ("the date", "the effective period of the rule").
+ * @param from - First supported year.
+ * @param to - Last supported year.
+ * @returns The sentence, without a final period.
+ * @internal
+ * @see decisions.md #31
+ */
+export function outOfRangeFix(subject: string, from: number, to: number): string {
+  return (
+    `Move ${subject} into ${from}-${to}, or set outOfRangePolicy: "ignore" to treat the days outside these ` +
+    "years as days without holidays"
+  );
+}
+
+/**
  * Reports, per specific date, `out-of-range` (the date is outside a provider's supported years, or has no day
  * in the diagnostic range) and `shadowed` (an earlier specific date covers all of its days). Shadowed dates
  * and dates without a day in the diagnostic range are added to `ctx.unused`.
@@ -1412,10 +1462,10 @@ export function reportDateIssues<Value, Kind extends string>(ctx: RuleContext<Va
       c.warning(
         "out-of-range",
         rule.path,
-        `The date is outside the years supported by holiday provider ${p.id} (${from}-${to}); ` +
+        `The date is outside the years supported by holiday provider ${p.id} ` +
           (source.outOfRangePolicy === "throw"
-            ? "looking up this date throws"
-            : "holidays are not considered for this date"),
+            ? `(${from}-${to}); looking up this date throws. ${outOfRangeFix("the date", from, to)}`
+            : `(${from}-${to}); holidays are not considered for this date`),
         related,
       );
     });
@@ -1461,10 +1511,11 @@ export function reportPeriodsOutOfRange<Value, Kind extends string>(
       c.warning(
         "out-of-range",
         rule.path,
-        `The effective period is outside the years supported by holiday provider ${p.id} (${from}-${to}); ` +
+        `The effective period is outside the years supported by holiday provider ${p.id} ` +
           (source.outOfRangePolicy === "throw"
-            ? "looking up these dates throws, so this rule is never used"
-            : "holidays are not considered for these dates"),
+            ? `(${from}-${to}); looking up these dates throws, so this rule is never used. ` +
+              outOfRangeFix("the effective period of the rule", from, to)
+            : `(${from}-${to}); holidays are not considered for these dates`),
         providerPath(source, i),
       );
     });
@@ -1570,6 +1621,21 @@ export function businessDayRuleMatches<Value, Kind extends string>(
     return found;
   });
   return found;
+}
+
+/**
+ * Whether a provider supports a year outside the diagnostic range, so that a holiday-based rule may match a day
+ * outside the range.
+ * @param source - Providers of the options.
+ * @returns true when the supported years of a provider start before or end after the diagnostic range.
+ * @internal
+ * @see decisions.md #31
+ */
+export function reachesBeyondRange(source: HolidaySource<string>): boolean {
+  return source.providers.some(
+    (p) =>
+      p.supportedYears.from < DIAGNOSTIC_YEARS.from || p.supportedYears.to > DIAGNOSTIC_YEARS.to,
+  );
 }
 
 /**
@@ -1703,8 +1769,11 @@ export function reportRecurring<Value, Kind extends string>(ctx: RuleContext<Val
   };
   const kindsOf = createKindsOf(ctx);
   recurring.forEach((rule, j) => {
-    // A rule without a day in the diagnostic range is not examined (reported by reportPeriodsOutOfRange)
-    if (!inDiagnosticRange(rule.effectiveFrom, rule.effectiveTo)) return;
+    // A rule without a day in the diagnostic range, or never used because its effective period is outside the
+    // supported years with outOfRangePolicy "throw", is not examined: reportPeriodsOutOfRange reported it and added
+    // it to `unused`. A never-matches item would name a wrong cause (kinds, keys or n instead of the supported
+    // years; decisions.md #31)
+    if (unused.has(rule) || !inDiagnosticRange(rule.effectiveFrom, rule.effectiveTo)) return;
     const holidayBased = isHolidayBasedRule(rule);
     const businessDayBased = rule.businessDays !== null;
     const matches = holidayBased
@@ -1738,7 +1807,11 @@ export function reportRecurring<Value, Kind extends string>(ctx: RuleContext<Val
             : rule.effectiveFrom === null && rule.effectiveTo === null
               ? "This rule matches no day (for example, a day that does not exist in the selected months)"
               : "This rule matches no day within its effective period") +
-          scopeNote(rule.effectiveFrom, rule.effectiveTo, cycle) +
+          scopeNote(
+            rule.effectiveFrom,
+            rule.effectiveTo,
+            businessDayBased || (holidayBased && reachesBeyondRange(source)) ? Infinity : cycle,
+          ) +
           (national
             ? '; "national" was renamed to "regular" in 0.30.0 and is not read so without a provider whose ID is "JP"'
             : ""),
@@ -1910,6 +1983,26 @@ export function originalOf<Value, Kind extends string>(
 }
 
 /**
+ * Whether the judgement of a day throws `unconfirmed-holiday`.
+ * @param resolve - A resolver.
+ * @param n - Day number.
+ * @returns true when the judgement throws an error whose code is `unconfirmed-holiday`; false when it throws another
+ *   error or does not throw.
+ * @internal
+ */
+export function throwsUnconfirmed<Value, Kind extends string>(
+  resolve: Resolver<Value, Kind>,
+  n: number,
+): boolean {
+  try {
+    resolve(dateOfDayNumber(n));
+    return false;
+  } catch (error) {
+    return (error as { code?: unknown } | null)?.code === "unconfirmed-holiday";
+  }
+}
+
+/**
  * Whether removing `rule` from `base` leaves the result of every day in `days` unchanged.
  * @param ctx - The context.
  * @param rule - The rule to remove.
@@ -1938,14 +2031,6 @@ export function removalKeeps<Value, Kind extends string>(
   const resolve = make(without(base, rule, false), lookup);
   const strictAfter = strictLookup ? make(without(base, rule, false), strictLookup) : null;
   const strictBefore = strictLookup ? make(base, strictLookup) : null;
-  const throwsUnconfirmed = (r: Resolver<Value, Kind>, n: number): boolean => {
-    try {
-      r(dateOfDayNumber(n));
-      return false;
-    } catch (error) {
-      return (error as { code?: unknown }).code === "unconfirmed-holiday";
-    }
-  };
   for (const n of days) {
     let value: unknown;
     try {
@@ -1968,11 +2053,14 @@ export function removalKeeps<Value, Kind extends string>(
 }
 
 /**
- * Path of the single rule that decides all the given days.
+ * Path of the single rule that decides all the given days. The caller passes days a reported item decided, whose
+ * results every later removal kept (a removal that changes a day it compares, or makes it throw, is not made), so
+ * the judgement of these days does not throw in the options with every reported rule removed.
  * @param resolve - Resolver of the options with every reported rule removed.
  * @param days - Day numbers.
  * @returns The path when one rule decides every day; undefined when different rules, a weekday or the holiday
- *   handling decide some of them, when a day throws, or when `days` is empty.
+ *   handling decide some of them, or when `days` is empty.
+ * @throws What the judgement of a day throws.
  * @internal
  */
 export function relatedPathOf<Value, Kind extends string>(
@@ -1980,13 +2068,7 @@ export function relatedPathOf<Value, Kind extends string>(
   days: readonly number[],
 ): string | undefined {
   const paths = new Set<string | null>();
-  for (const n of days) {
-    try {
-      paths.add(resolve(dateOfDayNumber(n)).rule?.path ?? null);
-    } catch {
-      paths.add(null);
-    }
-  }
+  for (const n of days) paths.add(resolve(dateOfDayNumber(n)).rule?.path ?? null);
   const [only] = paths;
   return paths.size === 1 && only !== null ? only : undefined;
 }
@@ -2058,9 +2140,12 @@ export function dateRemoval<Value, Kind extends string>(
     checked++;
     if (decidedBy === rule) decided.push(n);
   }
+  // The counting units can reach outside the diagnostic range (the week or month of a date near its ends); the
+  // promise covers the days of the range only, so only those are compared (decisions.md #31)
+  const unitDays = units.counts ? [...units.of(span)].filter((n) => inRange(n)) : [];
   // The original result of a day the rule decides is the rule's value, so it is not judged again.
   const ok = units.counts
-    ? removalKeeps(ctx, rule, base, units.of(span), originalOf(resolve))
+    ? removalKeeps(ctx, rule, base, unitDays, originalOf(resolve))
     : removalKeeps(ctx, rule, base, decided, () => rule.value);
   if (checked === 0 || !ok) return undefined;
   return {
@@ -2069,7 +2154,7 @@ export function dateRemoval<Value, Kind extends string>(
         ? "This rule is never used: earlier rules cover all of its days"
         : "Removing this rule does not change any result") + scopeNote(rule.from, rule.to),
     decided,
-    affected: units.counts ? units.of(span) : [],
+    affected: unitDays,
   };
 }
 
@@ -2121,7 +2206,9 @@ export function ruleRemoval<Value, Kind extends string>(
  * - Specific dates: compared on the part of their period in the diagnostic range (with own-counting rules: on
  *   the counting units of that part); never reported when no day of that part can be judged.
  * - Rules for which `ctx.unsure("redundant", path)` holds are not judged.
- * `relatedPath` is {@link relatedPathOf} of the days the rule decided.
+ * `relatedPath` is {@link relatedPathOf}, in the options without every reported rule, of the days the rule decided
+ *   when it was reported, judged with the specific dates kept (annual and recurring rules with own-counting
+ *   rules: in the scan range without them, as {@link resolverIn}).
  * @throws InternalError when the removal does not converge.
  * @internal
  * @see decisions.md #16, #31
@@ -2136,7 +2223,7 @@ export function reportRedundant<Value, Kind extends string>(ctx: RuleContext<Val
   /** Reported rules, with the days each decided at that time (for relatedPath). */
   const reported = new Map<
     DecidingRule<Value>,
-    { readonly message: string; readonly decided: readonly number[] }
+    { readonly message: string; readonly related: readonly number[] }
   >();
   const gone = (r: DecidingRule<Value>): boolean => unused.has(r) || reported.has(r);
   /** The options without the rules reported so far (without any specific date when keepDates is false). */
@@ -2153,7 +2240,7 @@ export function reportRedundant<Value, Kind extends string>(ctx: RuleContext<Val
     const removal = dateRemoval(ctx, rule, current(true), units);
     if (!removal) return false;
     affected = removal.affected;
-    reported.set(rule, removal);
+    reported.set(rule, { message: removal.message, related: removal.decided });
     return true;
   };
 
@@ -2199,18 +2286,15 @@ export function reportRedundant<Value, Kind extends string>(ctx: RuleContext<Val
   // Results of the options before any removal by this step. A removal does not change the result of an examined
   // day, and other days do not depend on the removed rule, so the same memo stays valid.
   const originalNow = originalOf(resolverIn(ctx, current(counts)));
-  const unitsOf = new Map<AnnualRule<Value>, Set<number>>();
+  // Built again on each judgement (0.32.10: keeping them did not make the diagnostics 2 times faster in any case
+  // measured, and was removed)
   const annualUnits = (rule: AnnualRule<Value>): Set<number> => {
-    const known = unitsOf.get(rule);
-    if (known) return known;
     const matched: number[] = [];
     if (window)
       eachDay(window, (n) => {
         if (matchMonthDay(rule, dateOfDayNumber(n).slice(5))) matched.push(n);
       });
-    const units = countingUnits(matched);
-    unitsOf.set(rule, units);
-    return units;
+    return countingUnits(matched);
   };
   const judgeRule = (rule: DecidingRule<Value>): boolean => {
     if (!window) return false;
@@ -2228,19 +2312,23 @@ export function reportRedundant<Value, Kind extends string>(ctx: RuleContext<Val
     );
     if (!removal) return false;
     affected = removal.affected;
-    reported.set(rule, removal);
+    // The days it decides with the specific dates kept (`days` were judged without them unless a rule counts
+    // the own business days): a day a specific date decides was not decided by this rule
+    const withDates = resolverIn(ctx, current(true));
+    reported.set(rule, {
+      message: removal.message,
+      related: days.filter((n) => decidesOn(withDates, n, rule)),
+    });
     return true;
   };
 
-  // A pass that removes nothing ends the loop, so there are at most (candidates + dates + 1) passes. A rule
-  // judged since the last removal is skipped: judging it again with the same options gives the same answer.
+  // A pass that removes nothing ends the loop, so there are at most (candidates + dates + 1) passes. Each pass
+  // judges every rule not removed (0.32.10: skipping the rules judged since the last removal, which give the same
+  // answer with the same options, did not make the diagnostics 2 times faster in any case measured, and was removed)
   const maxPasses = candidates.length + dates.length + 1;
   let version = 0;
-  const judgedAt = new Map<DecidingRule<Value>, number>();
   const judge = (rule: DecidingRule<Value>, run: (r: DecidingRule<Value>) => boolean): void => {
-    if (gone(rule) || judgedAt.get(rule) === version) return;
-    judgedAt.set(rule, version);
-    if (!run(rule)) return;
+    if (gone(rule) || !run(rule)) return;
     version++;
     refresh(affected);
   };
@@ -2253,12 +2341,42 @@ export function reportRedundant<Value, Kind extends string>(ctx: RuleContext<Val
       if (!unsure("redundant", rule.path)) judge(rule, (r) => judgeDate(r as DateRule<Value>));
   }
   if (reported.size === 0) return;
-  const resolveFinal = resolverIn(ctx, current(true));
+  // relatedPath (decisions.md #31): specific dates are judged with every specific date kept, as in dateRemoval;
+  // annual and recurring rules as when they were judged (resolverIn: with an own-counting rule, the scan range
+  // without specific dates)
+  const final = current(true);
+  const resolveDates = createResolver(final, ctx.lookup, throwLostShift);
+  const resolveRules = resolverIn(ctx, final);
   for (const rule of [...dates, ...candidates]) {
     const found = reported.get(rule);
-    if (found)
-      c.info("redundant", rule.path, found.message, relatedPathOf(resolveFinal, found.decided));
+    if (!found) continue;
+    const isDate = (dates as readonly DecidingRule<Value>[]).includes(rule);
+    c.info(
+      "redundant",
+      rule.path,
+      found.message,
+      relatedPathOf(isDate ? resolveDates : resolveRules, found.related),
+    );
   }
+}
+
+/**
+ * Whether `rule` decides day `n`. The caller passes days the rule decided in the same options or in the options
+ * without the specific dates, on which the judgement did not throw; a specific date decides only its own days, so
+ * it does not make such a day throw.
+ * @param resolve - A resolver.
+ * @param n - Day number.
+ * @param rule - The rule.
+ * @returns true when the judgement of the day names `rule`; false when another rule or none decides.
+ * @throws What the judgement of the day throws.
+ * @internal
+ */
+export function decidesOn<Value, Kind extends string>(
+  resolve: Resolver<Value, Kind>,
+  n: number,
+  rule: DecidingRule<Value>,
+): boolean {
+  return resolve(dateOfDayNumber(n)).rule === rule;
 }
 
 /**

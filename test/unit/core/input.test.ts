@@ -668,4 +668,10 @@ describe("toInstant", () => {
     assert.throws(() => toInstant("2026-01-05", "9:00", TOKYO), { code: "invalid-time" });
     assert.throws(() => toInstant("2026-01-05", "24:00", TOKYO), { code: "invalid-time" });
   });
+  test("the date is checked before the time: with both wrong, the error is invalid-date", () => {
+    assert.throws(() => toInstant("2026-02-30", "25:00", TOKYO), {
+      code: "invalid-date",
+      message: 'Invalid date: "2026-02-30"',
+    });
+  });
 });

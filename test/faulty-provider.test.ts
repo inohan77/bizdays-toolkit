@@ -2,8 +2,9 @@
 // combination are as documented (the sections of docs/guide.ja.md on the outside of the supported years,
 // unconfirmed holidays, errors and option diagnostics, and of docs/providers.ja.md on the provider contract and
 // the handling of mistakes) (T3 of the test expansion plan).
-// A provider that starts throwing part-way (outside the contract of the same result for the same year) is not
-// checked here (test/catch-paths.test.ts checks that the catch clauses of the diagnostics are reached).
+// A provider that breaks the contract of the same result for the same year (it throws after its data passed the
+// check, or returns other holidays on each call) has results that are not defined (decisions.md #24); only that
+// the diagnostics do not throw is checked for it (the last test; decisions.md #30).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -569,4 +570,103 @@ test('診断と判定の一致（オラクル）: 診断が unconfirmedHolidayPo
     groups.redundant.compared > 0 && groups.other.compared > 0,
     `比べた設定が足りない（空振り）: ${JSON.stringify(groups)}`,
   );
+});
+
+/**
+ * A provider that breaks the contract of decisions.md #24: "after" returns valid data on the first call of each
+ * year and throws on the later ones; "vary" returns other holidays (another date, another kind, unconfirmed after
+ * 2030) on every second call. Every fourth year has a run of 20 holidays in July (for the moves of "after-holiday").
+ */
+const breakingProvider = (mode: "after" | "vary", from = 2000, to = 2050) => {
+  const calls = new Map<number, number>();
+  return {
+    id: "BREAKS",
+    timeZone: "UTC",
+    dataVersion: "1",
+    supportedYears: { from, to },
+    holidaysInYear(year: number) {
+      const n = (calls.get(year) ?? 0) + 1;
+      calls.set(year, n);
+      if (mode === "after" && n > 1) throw new RangeError(`later call for ${year}`);
+      const other = mode === "vary" && n % 2 === 0;
+      const list = [
+        {
+          date: `${year}-05-0${other ? 6 : 4}`,
+          name: "H",
+          nameEn: "H",
+          kind: other ? "special" : "regular",
+          confirmed: !(other && year > 2030),
+        },
+      ];
+      if (year % 4 === 0)
+        for (let d = 10; d < 30; d++)
+          list.push({
+            date: `${year}-07-${d}`,
+            name: "R",
+            nameEn: "R",
+            kind: "regular",
+            confirmed: true,
+          });
+      return list;
+    },
+  };
+};
+
+test("約束: 契約を破る提供元でも、診断は例外を投げない（データの検査の後に投げる・呼ぶたびに違う祝日を返す。24 番・30 番）", () => {
+  const ruleSets: readonly Record<string, unknown>[][] = [
+    [{ holiday: true }],
+    [{ dayAfterHoliday: true }],
+    [{ dayBeforeHoliday: true, kinds: ["special"] }],
+    [{ weekday: 1, holidayOverlapPolicy: "after-holiday" }],
+    [{ dayOfMonth: 4, holidayOverlapPolicy: "over-holiday" }],
+    [{ businessDayOfMonth: [1, -1] }],
+    [{ businessDayOfWeek: 2, weekStart: 1 }],
+  ];
+  const cases: Case[] = [];
+  for (const mode of ["after", "vary"] as const)
+    for (const policy of ["throw", "ignore"] as const)
+      for (const rules of ruleSets) {
+        const injection = `${mode} ${policy} ${JSON.stringify(rules)}`;
+        cases.push({
+          injection,
+          check: "diagnoseCalendar",
+          run: () => {
+            diagnoseCalendar({
+              holidayProvider: breakingProvider(mode),
+              outOfRangePolicy: policy,
+              unconfirmedHolidayPolicy: "throw",
+              closedWeekdays: [0, 6],
+              closedRecurringRules: rules,
+              closedDates: ["2026-05-04", { from: "1990-01-01", to: "1990-01-10" }],
+            } as never);
+          },
+        });
+        cases.push({
+          injection,
+          check: "diagnoseSchedule",
+          run: () => {
+            const basis = createCalendar({
+              holidayProvider: breakingProvider(mode, 2010, 2040) as never,
+              outOfRangePolicy: policy,
+              closedWeekdays: [0, 6],
+            });
+            diagnoseSchedule({
+              timeZone: "UTC",
+              holidayProvider: breakingProvider(mode),
+              outOfRangePolicy: policy,
+              weekdayValues: [0, 1, 1, 1, 1, 1, 0],
+              recurringRules: rules.map((r) => ({
+                ...r,
+                value: 1,
+                ...("businessDayOfMonth" in r || "businessDayOfWeek" in r
+                  ? { calendar: basis }
+                  : {}),
+              })),
+              dates: [{ date: "2026-05-04", value: 2 }],
+              annualDates: [{ date: "05-04", value: 2 }],
+            } as never);
+          },
+        });
+      }
+  runCases(cases);
 });

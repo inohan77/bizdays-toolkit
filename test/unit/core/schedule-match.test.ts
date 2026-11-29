@@ -338,6 +338,29 @@ describe("matchPattern", () => {
       ["2026-11-02", "2026-11-21"],
     );
   });
+  test("with skipWeekdays of six weekdays: the walk reaches the day a week away (7 steps)", () => {
+    // Monday 23 is a holiday; every weekday but Monday is skipped
+    const holidayOf = lookupOf([holiday("2026-11-23")]);
+    const skip = [0, 2, 3, 4, 5, 6];
+    assert.deepEqual(
+      matches(
+        rule({ dayAfterHoliday: true, skipWeekdays: skip }),
+        "2026-11-15",
+        "2026-12-05",
+        holidayOf,
+      ),
+      ["2026-11-30"],
+    );
+    assert.deepEqual(
+      matches(
+        rule({ dayBeforeHoliday: true, skipWeekdays: skip }),
+        "2026-11-08",
+        "2026-11-28",
+        holidayOf,
+      ),
+      ["2026-11-16"],
+    );
+  });
   test("with skipWeekdays: the first day after or before a run of holidays and those weekdays", () => {
     // Friday 27 is a holiday; Monday 23 is a holiday
     const holidayOf = lookupOf([holiday("2026-11-23"), holiday("2026-11-27")]);

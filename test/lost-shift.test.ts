@@ -514,6 +514,68 @@ test("届かない振替: 乱数で作った祝日の並びと規則でも、判
   assert.ok(lost >= 5 && lostInBlocks > 0 && kept > 0);
 });
 
+test("届かない振替: 乱数で作った祝日の並びを、対応年の最後の年と年の境目に置いても、判定が投げる設定に、診断は warning を出す（種は固定）", () => {
+  // The diagnostics examine the days after each run of holidays, year by year up to the last year of the window,
+  // up to 7 days after the run and up to the day before the next holiday (decisions.md #24). The test above puts
+  // the runs in the middle of the supported years; here the runs are in the last supported year or cross the end
+  // of a year, and the distance to the next block is 1-3 days, so that a scan that stops a year or a day early
+  // misses the day that throws (0.32.10, item 2 of the plan: 02, 03 and 50 of the 50 places)
+  const next = random(20261130);
+  const int = (min: number, max: number): number => min + Math.floor(next() * (max - min + 1));
+  const years = { from: 2025, to: 2027 };
+  const end = `${years.to}-12-31`;
+  let lost = 0;
+  let kept = 0;
+  for (let trial = 0; trial < 200; trial++) {
+    // 1-3 blocks. Length 28-40 days (70%) or 1-27 days, distance 1-3 days. The first block starts in the last
+    // supported year or from the middle of November to the middle of January (across the end of a year)
+    const dates: string[] = [];
+    const blocks = int(1, 3);
+    const first =
+      next() < 0.5 ? addDays(`${years.to}-01-01`, int(0, 330)) : addDays("2026-11-15", int(0, 60));
+    let day = first;
+    for (let b = 0; b < blocks; b++) {
+      const length = next() < 0.7 ? int(28, 40) : int(1, 27);
+      for (let i = 0; i < length; i++) {
+        const date = addDays(day, i);
+        if (date <= end) dates.push(date);
+      }
+      day = addDays(day, length + int(1, 3));
+    }
+    // 0-3 skipped weekdays. The rule matches in the month where the first block starts only (otherwise the same
+    // day of the next month, nearer to the end of the run, moves and is within reach)
+    const candidates = [0, 1, 2, 3, 4, 5, 6].filter(() => next() < 0.25).slice(0, 3);
+    const months = [Number(first.slice(5, 7))];
+    const shape: Record<string, unknown> =
+      next() < 0.7
+        ? { dayOfMonth: Number(addDays(first, int(-3, 6)).slice(8)), months }
+        : { weekday: int(0, 6), nth: int(1, 4), months };
+    const skipped = candidates.filter((w) => w !== shape["weekday"]);
+    const rule = { ...shape, ...(skipped.length > 0 ? { skipWeekdays: skipped } : {}) };
+    const o = options(holidaysOn(dates, years), rule as RecurringRule);
+    const calendar = createCalendar(o);
+    const thrown = throwingDays((d) => calendar.isBusinessDay(d), years);
+    const list = diagnoseCalendar(o);
+    const context = `試行 ${trial}: ${JSON.stringify({ first, days: dates.length, blocks, rule })} 投げる ${JSON.stringify(thrown)}`;
+    assert.deepEqual(
+      list.filter((d) => d.severity === "error"),
+      [],
+      context,
+    );
+    assert.equal(
+      list.some((d) => d.code === CODE),
+      thrown.length > 0,
+      context,
+    );
+    if (thrown.length > 0) lost++;
+    else kept++;
+  }
+  console.log(
+    `# 届かない振替（乱数・最後の年と年の境目）: ${lost + kept} 件（投げる ${lost}、投げない ${kept}）`,
+  );
+  assert.ok(lost >= 20 && kept > 0);
+});
+
 test("届かない振替: 暦日の範囲の端（9999-12-31）の祝日の後の日でも、診断は例外にならない", () => {
   // 9999-12-30 is a holiday. Evaluating the next day (9999-12-31), the day-before-holiday rule looks at a day
   // outside the range (10000-01-01) and throws

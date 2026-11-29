@@ -3,8 +3,9 @@ import "./strict-warnings.ts";
  * The promise inventory (G4 of the plan; RELEASING.md, "Checks that keep the promises of the diagnostics"): random
  * options over many dimensions, on which the two promises of the diagnostics are checked directly.
  *
- *   (1) removing all reported rules together (shadowed, never-matches, redundant, out-of-range "so this rule is
- *       never used"; with asOf also expired) does not change the result of a day that could be judged before;
+ *   (1) removing all reported rules together (shadowed, never-matches, redundant, the out-of-range items of rules
+ *       that are never used (isNeverUsedOutOfRange of test/support/promise-days.ts: told by the fields, not by the
+ *       message); with asOf also expired) does not change the result of a day that could be judged before;
  *   (2) when no-business-day is reported, no day is a business day.
  *
  * The days compared are every day of the diagnostic range (test/support/promise-days.ts; never the scan ranges of
@@ -26,7 +27,11 @@ import "./strict-warnings.ts";
  *   node scripts/promise-inventory.ts --dimensions     ... builds the options of the full set without running the
  *                                                          diagnostics and checks the cells against
  *                                                          etc/promise-dimensions.json (pnpm check)
- *   node scripts/promise-inventory.ts --group cal-1    ... one group (to reproduce a FINDING)
+ *   node scripts/promise-inventory.ts --group cal-1    ... one group (to reproduce a FINDING); several: --group cal-1,cal-2
+ *   node scripts/promise-inventory.ts --claims         ... also the claims of scripts/promise-claims.ts (T1, T2, T4);
+ *                                                          one of them: --complete (T1), --runs (T2), --related (T4);
+ *                                                          --claims-only does not check the two promises
+ *   --part 2/3 checks only the options whose number in the group leaves 1 when divided by 3 (CI splits a group).
  *   --verbose prints the count of every cell.
  * Exit code: 0 = pass, 1 = a FINDING, an empty run or a problem of the table of dimensions, 2 = wrong arguments.
  */
@@ -55,11 +60,13 @@ import {
 } from "../test/support/catalog.ts";
 import {
   compareRemoval,
+  isNeverUsedOutOfRange,
   promiseDays,
   removablePaths,
   removePaths,
   resultsOf,
 } from "../test/support/promise-days.ts";
+import { checkComplete, checkRelated, checkRuns } from "./promise-claims.ts";
 import {
   INVENTORY_GROUPS,
   PROVIDER_CLASSES,
@@ -96,14 +103,26 @@ const args = process.argv.slice(2);
 const usage = (message: string): never => {
   console.error(message);
   console.error(
-    "usage: node scripts/promise-inventory.ts [--shard <i>/<n>] [--group <name>] [--every <n>] [--dimensions] [--verbose]",
+    "usage: node scripts/promise-inventory.ts [--shard <i>/<n>] [--group <name>[,<name>...]] [--every <n>] [--part <k>/<m>] [--claims] [--dimensions] [--verbose]",
   );
   process.exit(2);
 };
-const known = new Set(["--shard", "--group", "--every", "--dimensions", "--verbose"]);
+const known = new Set([
+  "--shard",
+  "--group",
+  "--every",
+  "--part",
+  "--claims",
+  "--complete",
+  "--runs",
+  "--related",
+  "--claims-only",
+  "--dimensions",
+  "--verbose",
+]);
 for (let i = 0; i < args.length; i++) {
   if (!known.has(args[i]!)) usage(`unknown argument ${args[i]!}`);
-  if (["--shard", "--group", "--every"].includes(args[i]!)) i++;
+  if (["--shard", "--group", "--every", "--part"].includes(args[i]!)) i++;
 }
 const argValue = (name: string): string | undefined => {
   const i = args.indexOf(name);
@@ -114,6 +133,21 @@ const argValue = (name: string): string | undefined => {
 };
 const DIMENSIONS = args.includes("--dimensions");
 const VERBOSE = args.includes("--verbose");
+const ALL_CLAIMS = args.includes("--claims");
+const CHECK = {
+  complete: ALL_CLAIMS || args.includes("--complete"),
+  runs: ALL_CLAIMS || args.includes("--runs"),
+  related: ALL_CLAIMS || args.includes("--related"),
+};
+const CLAIMS = CHECK.complete || CHECK.runs || CHECK.related;
+/** With --claims-only, the two promises are not checked (for the claims of one kind on many options) */
+const CLAIMS_ONLY = args.includes("--claims-only");
+if (CLAIMS_ONLY && !CLAIMS) usage("--claims-only needs --claims, --complete, --runs or --related");
+const partText = argValue("--part") ?? "1/1";
+const partMatch = /^(\d+)\/(\d+)$/.exec(partText);
+if (!partMatch || Number(partMatch[1]) < 1 || Number(partMatch[1]) > Number(partMatch[2]))
+  usage(`--part: invalid value ${partText}`);
+const PART = { k: Number(partMatch![1]), m: Number(partMatch![2]) };
 const everyText = argValue("--every") ?? "1";
 const EVERY = Number(everyText);
 if (!Number.isInteger(EVERY) || EVERY < 1) usage(`--every: invalid value ${everyText}`);
@@ -127,10 +161,15 @@ if (shardText !== undefined) {
 }
 const groupText = argValue("--group");
 if (groupText !== undefined) {
-  groups = groups.filter((g) => g.name === groupText);
-  if (groups.length === 0) usage(`--group: unknown group ${groupText}`);
+  const names = groupText.split(",");
+  for (const n of names)
+    if (!GROUPS.some((g) => g.name === n)) usage(`--group: unknown group ${n}`);
+  groups = groups.filter((g) => names.includes(g.name));
 }
-if (DIMENSIONS && (shardText !== undefined || groupText !== undefined || EVERY !== 1))
+if (
+  DIMENSIONS &&
+  (shardText !== undefined || groupText !== undefined || EVERY !== 1 || CLAIMS || PART.m !== 1)
+)
   usage("--dimensions builds the full set and takes no other argument");
 
 // ------------------------------------------------------------
@@ -555,7 +594,6 @@ const DEEP = 20_000;
  * @returns The value to put into the options (a new object each time).
  */
 const toObjectValue = (v: unknown): unknown => {
-  if (typeof v === "string" && VALUE_KINDS[v] !== undefined) valueLetters.add(VALUE_KINDS[v]);
   switch (v) {
     case "T":
       // A value whose reading throws: a getter that throws
@@ -615,7 +653,6 @@ const toObjectValue = (v: unknown): unknown => {
  * @returns The options to diagnose and evaluate.
  */
 function complete(made: Made, kind: Group["kind"]): Obj {
-  valueLetters.clear();
   const { source, policy, unconfirmed, objValues } = made;
   const provider = source[1]();
   const sourceOptions: Obj =
@@ -776,7 +813,7 @@ function conditionsOf(
           ? "result: redundant without relatedPath"
           : "result: redundant with relatedPath",
       );
-    if (d.code === "out-of-range" && d.message.endsWith("so this rule is never used"))
+    if (isNeverUsedOutOfRange(options, d))
       found.add("result: out-of-range of a rule that is never used");
     if (d.code === "out-of-range" && d.message.includes("the years the diagnostics examine"))
       found.add("result: out-of-range of an item without a day in the diagnostic range");
@@ -834,7 +871,9 @@ function conditionsOf(
     found.add("date: openDates");
   // The provider and the policies
   found.add(options["holidayProvider"] === undefined ? "provider: none" : "provider: present");
-  if (options["holidayProvider"] !== undefined) found.add(`provider: ${made.source[0]}`);
+  if (options["holidayProvider"] !== undefined) {
+    found.add(`provider: ${providerNameOf(options["holidayProvider"])}`);
+  }
   if (options["outOfRangePolicy"] !== undefined)
     found.add(`policy: outOfRangePolicy ${String(options["outOfRangePolicy"])}`);
   if (options["unconfirmedHolidayPolicy"] !== undefined)
@@ -859,17 +898,134 @@ function conditionsOf(
       if (unconfirmed && name !== "none") found.add("basis: unconfirmedHolidayPolicy throw");
     }
   }
-  for (const kind of valueLetters) found.add(`value: ${kind}`);
-  valueLetters.clear();
+  if (!cal) for (const kind of valueKindsOf(options)) found.add(`value: ${kind}`);
   return found;
 }
-/** The kinds of values {@link toObjectValue} made for the options being completed */
-const valueLetters = new Set<string>();
+
+/**
+ * The name of the provider (or the two providers) of options, read from the providers (19-2 item 7 (g) of the plan of
+ * 0.32.10): the names of {@link SOURCES}. The providers of the inventory are told apart by their ID and supported
+ * years (JP and SG are the bundled ones, R is the provider with runs of holidays).
+ * @param provider - The holidayProvider option.
+ * @returns The name.
+ */
+function providerNameOf(provider: unknown): string {
+  const part = (p: unknown): { id: string; years: string } => {
+    const { id, supportedYears } = p as { id: string; supportedYears: Years };
+    return { id, years: `${supportedYears.from}-${supportedYears.to}` };
+  };
+  const single = (p: { id: string; years: string }): string =>
+    p.id === "JP"
+      ? "jp"
+      : p.id === "SG"
+        ? "sg"
+        : p.id === "R"
+          ? `runs ${p.years}`
+          : `custom ${p.years}`;
+  if (!Array.isArray(provider)) return single(part(provider));
+  const [a, b] = (provider as unknown[]).map(part) as [
+    { id: string; years: string },
+    { id: string; years: string },
+  ];
+  if (a.id === "R") return `runs two: runs + ${b.years}`;
+  return `two: ${a.id === "JP" ? "jp" : a.years} + ${b.years}`;
+}
+
+/** Nesting deeper than this is the condition "nested too deeply to compare" (the inventory makes DEEP levels) */
+const DEEP_CONDITION = 1000;
+
+/**
+ * The kind of an object value of a schedule, read from the value (19-2 item 7 (g) of the plan of 0.32.10): the
+ * names of {@link VALUE_KINDS}. Whether a value is a proxy cannot be told in JavaScript, so a value whose
+ * prototype cannot be read (Object.getPrototypeOf throws) is "a proxy whose reading throws"; a value with an own
+ * accessor property is "a getter that throws". Then: a Date, a value nested deeper than DEEP_CONDITION, an object
+ * that refers to itself, the same object twice or two objects with equal contents, an object without a
+ * prototype, and otherwise a plain object or an array.
+ * @param value - A value of the options.
+ * @returns The name, or undefined for a value that is not an object.
+ */
+function valueKindOf(value: unknown): string | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  let proto: unknown;
+  try {
+    proto = Object.getPrototypeOf(value);
+  } catch {
+    return VALUE_KINDS["P"]!;
+  }
+  if (Object.values(Object.getOwnPropertyDescriptors(value)).some((d) => d.get !== undefined))
+    return VALUE_KINDS["T"]!;
+  if (value instanceof Date) return VALUE_KINDS["X"]!;
+  // The objects inside, walked without recursion (a value may be nested DEEP levels)
+  let depth = 0;
+  let selfRef = false;
+  let twice = false;
+  const seen = new Set<object>();
+  const contents = new Set<string>();
+  const stack: { node: object; path: Set<object>; level: number }[] = [
+    { node: value, path: new Set([value]), level: 0 },
+  ];
+  while (stack.length > 0) {
+    const { node, path, level } = stack.pop()!;
+    depth = Math.max(depth, level);
+    if (depth > DEEP_CONDITION) return VALUE_KINDS["D"]!;
+    for (const child of Object.values(node)) {
+      if (typeof child !== "object" || child === null) continue;
+      if (path.has(child)) {
+        selfRef = true;
+        continue;
+      }
+      if (seen.has(child)) twice = true;
+      seen.add(child);
+      if (level < 3) {
+        // JSON.stringify may throw for a value nested very deeply; such a value is found by its depth
+        let text: string | undefined;
+        try {
+          text = JSON.stringify(child);
+        } catch {
+          text = undefined;
+        }
+        if (text !== undefined) {
+          if (contents.has(text)) twice = true;
+          contents.add(text);
+        }
+      }
+      stack.push({ node: child, path: new Set([...path, child]), level: level + 1 });
+    }
+  }
+  if (selfRef) return VALUE_KINDS["C"]!;
+  if (twice) return VALUE_KINDS["S"]!;
+  if (proto === null) return VALUE_KINDS["H"]!;
+  return VALUE_KINDS["A"]!;
+}
+
+/**
+ * The kinds of the object values of schedule options: the values of weekdayValues, of the rules, dates and annual
+ * dates, and of holidayPolicy.
+ * @param options - Schedule options.
+ * @returns The names of {@link valueKindOf}.
+ */
+function valueKindsOf(options: Obj): Set<string> {
+  const values: unknown[] = Array.isArray(options["weekdayValues"])
+    ? [...(options["weekdayValues"] as unknown[])]
+    : [];
+  for (const k of ["recurringRules", "dates", "annualDates"])
+    if (Array.isArray(options[k]))
+      for (const r of options[k] as unknown[])
+        if (typeof r === "object" && r !== null) values.push((r as Obj)["value"]);
+  const hp = options["holidayPolicy"];
+  if (typeof hp === "object" && hp !== null) values.push((hp as Obj)["value"]);
+  const out = new Set<string>();
+  for (const v of values) {
+    const kind = valueKindOf(v);
+    if (kind !== undefined) out.add(kind);
+  }
+  return out;
+}
 /**
  * The values of the comparison of schedule values (decisions.md #31 names plain objects and arrays, objects without
  * a prototype, other objects such as a Date, values nested too deeply and values whose reading throws; the
- * comparison of contents must also handle an object that refers to itself and the same object twice): letter →
- * name of the condition
+ * comparison of contents must also handle an object that refers to itself and the same object twice): letter of
+ * the value the inventory makes → name of the condition ({@link valueKindOf} reads the name from the value)
  */
 const VALUE_KINDS: Readonly<Record<string, string>> = {
   A: "a plain object or an array",
@@ -896,6 +1052,64 @@ const cells = new Map<string, number>();
 /** The number of options checked per condition of the specification ({@link conditionsOf}) */
 const conditions: Record<string, number> = {};
 const findings: string[] = [];
+/** The counts of the claims (--claims), printed at the end */
+const claims: Record<string, number> = {};
+const claim = (key: string, n = 1): void => {
+  claims[key] = (claims[key] ?? 0) + n;
+};
+/**
+ * The claims of scripts/promise-claims.ts on one set of options: T2 on every set, T1 and T4 on the sets without asOf
+ * (redundant, holiday-run-too-long and relatedPath do not depend on asOf; decisions.md #30).
+ */
+function checkClaims(
+  options: Obj,
+  made: Made,
+  group: Group,
+  run: number,
+  list: readonly { severity: string; code: string; path: string; message: string }[],
+  days: readonly string[],
+  judgeOf: (o: Obj) => (d: string) => unknown,
+  cal: boolean,
+): void {
+  const where = describe(made, group, run);
+  const runs = CHECK.runs
+    ? checkRuns(list, resultsOf(judgeOf(options), days))
+    : { days: 0, reported: true, first: -1 };
+  if (runs.days > 0) {
+    claim("T2 options with a day that throws holiday-run-too-long");
+    if (!runs.reported)
+      finding(
+        "T2: a day throws holiday-run-too-long but the diagnostics do not report it",
+        `${days[runs.first]!} ${where}`,
+      );
+  }
+  if (made.asOf !== undefined) return;
+  if (CHECK.complete) {
+    const complete = checkComplete({ options, list, days, judgeOf });
+    claim("T1 options checked");
+    claim("T1 elements checked", complete.checked);
+    for (const [c, n] of Object.entries(complete.conditions)) claim(`T1 removable alone: ${c}`, n);
+    for (const path of complete.none)
+      finding(
+        "T1: an element can be removed alone after the removal of the reported items, and no condition of decisions.md #31 holds",
+        `${path} ${where}`,
+      );
+  }
+  if (!CHECK.related) return;
+  const related = checkRelated(
+    options,
+    list,
+    days,
+    (o) => (cal ? createCalendar(o as never) : createSchedule(o as never)) as never,
+    hasCountingRule(made.options),
+  );
+  claim("T4 redundant items compared", related.compared);
+  for (const d of related.differences)
+    finding(
+      "T4: the relatedPath of redundant differs from the one decisions.md #31 gives",
+      `${d.path} actual ${String(d.actual)} expected ${d.expected.map(String).join(" or ")} ${where}`,
+    );
+}
 const finding = (type: string, detail: string): void => {
   bump(`FINDING ${type}`);
   findings.push(`FINDING ${type}: ${detail}`);
@@ -931,7 +1145,7 @@ for (const group of groups) {
       years: yearClass(made.options, RANGE),
     });
     cells.set(key, (cells.get(key) ?? 0) + 1);
-    if (DIMENSIONS || run % EVERY !== 0) continue;
+    if (DIMENSIONS || run % EVERY !== 0 || run % PART.m !== PART.k - 1) continue;
     bump("options checked");
     // Without asOf, the second argument is omitted, or an object without asOf
     const asOfArg = made.asOf === undefined ? (run % 2 ? {} : undefined) : { asOf: made.asOf };
@@ -964,8 +1178,10 @@ for (const group of groups) {
       const s = createSchedule(o as never);
       return (d) => s.valueOn(d);
     };
+    if (CLAIMS) checkClaims(options, made, group, run, list, days, judgeOf, cal);
+    if (CLAIMS_ONLY) continue;
     const nbd = cal && list.some((d) => d.code === "no-business-day");
-    const paths = removablePaths(list, made.asOf !== undefined);
+    const paths = removablePaths(options, list, made.asOf !== undefined);
     if (!nbd && paths.length === 0) continue;
     const before = resultsOf(judgeOf(options), days);
     if (nbd) {
@@ -1013,6 +1229,7 @@ console.log(
   `groups: ${groups.map((g) => g.name).join(", ")}${EVERY > 1 ? ` (1 in ${EVERY} checked)` : ""}`,
 );
 console.log(`counts: ${JSON.stringify(zeroOrdered(stats))}`);
+if (CLAIMS) console.log(`claims: ${JSON.stringify(zeroOrdered(claims))}`);
 if (VERBOSE)
   for (const [key, n] of [...cells].sort(([a], [b]) => a.localeCompare(b)))
     console.log(`cell ${key}: ${n}`);
@@ -1027,8 +1244,11 @@ if (DIMENSIONS) {
 } else {
   for (const f of findings) console.log(f);
   // An empty run is no pass: the checks must really remove items (and, in the full set, meet no-business-day)
-  if ((stats["removal checked"] ?? 0) === 0) problems.push("no options were removed and compared");
-  const full = EVERY === 1 && groupText === undefined;
+  if (!CLAIMS_ONLY && (stats["removal checked"] ?? 0) === 0)
+    problems.push("no options were removed and compared");
+  // The full set: every option of every group, with the two promises checked (a part of --part, or a run of
+  // --claims-only, is not the full set: it does not meet every condition and does not check no-business-day)
+  const full = EVERY === 1 && groupText === undefined && PART.m === 1 && !CLAIMS_ONLY;
   if (
     full &&
     groups.some((g) => g.kind === "calendar") &&

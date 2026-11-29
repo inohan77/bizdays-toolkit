@@ -1,0 +1,696 @@
+import "./strict-warnings.ts";
+/**
+ * Checks the numbers in the prose of the documents (items 9 and 10 of the plan of 0.32.10; RELEASING.md, "品質の確認").
+ * Every number of the prose (outside code spans and fenced code blocks; scripts/doc-check-parts.ts) has a row in
+ * etc/doc-numbers.json, found by the text around it, with its kind:
+ *   - "fact": a value of the implementation or of the data; the row names a fact of FACTS below, and the number must
+ *     equal it;
+ *   - "count": a counting word, the number of an item of a list, the number of a decision or a step;
+ *   - "example": a value of an example (a date, a time, a value given to show how something works);
+ *   - "record": a value measured or decided at a time (a version, a time, a count of a past release), with nothing to
+ *     compare it with.
+ * A number without a row, and a row without a number, fail: a document whose numbers change is a change of the table,
+ * read as a diff (RELEASING.md, "表を変えるとき").
+ *
+ *   node scripts/check-doc-numbers.ts            ... check
+ *   node scripts/check-doc-numbers.ts --facts    ... print the facts and their values
+ * Exit code: 0 = pass, 1 = a problem.
+ */
+
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { CONVENTIONS } from "../src/core/calendar.ts";
+import { DIAGNOSTIC_YEARS } from "../src/core/diagnose.ts";
+import { diagnoseCalendar } from "../src/diagnose/index.ts";
+import { addDays, createCalendar, isValidDate } from "../src/index.ts";
+import { holidayOn, jp } from "../src/jp/index.ts";
+import { england, scotland } from "../src/uk/index.ts";
+import { sg } from "../src/sg/index.ts";
+import { alsaceMoselle, metropole } from "../src/fr/index.ts";
+import { easterSunday, withSubstituteDays } from "../src/provider/index.ts";
+import {
+  currentPart,
+  HISTORY_DOCUMENTS,
+  proseLines,
+  proseNumbers,
+  PROSE_DOCUMENTS,
+} from "./doc-check-parts.ts";
+
+const TABLE = "etc/doc-numbers.json";
+type Kind = "fact" | "count" | "example" | "record";
+/** One row of the table: the text around the number, its kind, and the fact or the reason */
+export interface NumberRow {
+  readonly at: string;
+  readonly kind: Kind;
+  readonly fact?: string;
+  readonly reason?: string;
+}
+
+const messageOf = (f: () => unknown): string => {
+  try {
+    f();
+  } catch (e) {
+    return (e as Error).message;
+  }
+  return "";
+};
+const numberIn = (text: string, re: RegExp): number => {
+  const m = re.exec(text);
+  if (!m) throw new Error(`a fact could not be read: ${re} in ${text}`);
+  return Number(m[1]);
+};
+/** Whether an option is accepted (the options can be created) */
+const accepts = (rule: Record<string, unknown>): boolean => {
+  try {
+    createCalendar({ closedRecurringRules: [rule] } as never);
+    return true;
+  } catch {
+    return false;
+  }
+};
+/** The largest integer n for which `make(n)` is accepted, from `from` up */
+const largest = (from: number, make: (n: number) => Record<string, unknown>): number => {
+  let n = from;
+  while (accepts(make(n + 1))) n++;
+  return n;
+};
+/** 1 when `make(1)` is accepted and `make(0)` is not (the values start at 1), otherwise NaN */
+const startsAtOne = (make: (n: number) => Record<string, unknown>): number =>
+  accepts(make(1)) && !accepts(make(0)) ? 1 : Number.NaN;
+/** The smallest integer n for which `make(n)` is accepted, from `from` down */
+const smallest = (from: number, make: (n: number) => Record<string, unknown>): number => {
+  let n = from;
+  while (accepts(make(n - 1))) n--;
+  return n;
+};
+const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+const version = (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version;
+const engines = (JSON.parse(readFileSync("package.json", "utf8")) as { engines: { node: string } })
+  .engines.node;
+const closedLabel = messageOf(() =>
+  createCalendar({ closedWeekdays: [0, 1, 2, 3, 4, 5, 6] }).nextBusinessDay("2026-01-01"),
+);
+const patternLabel = diagnoseCalendar({ closedWeekdays: [0, 1, 2, 3, 4, 5, 6] })[0]!.message;
+const intervalLabel = diagnoseCalendar({
+  closedWeekdays: [0, 6],
+  closedRecurringRules: [{ weekday: 0, interval: 2, anchor: "2026-01-04" }],
+})[0]!.message;
+const frYear = (p: typeof metropole, y: number) => p.holidaysInYear(y);
+const daysAfterEaster = (key: string): number => {
+  const h = frYear(metropole, 2026).find((x) => x.key === key)!;
+  return (Date.parse(h.date) - Date.parse(easterSunday(2026))) / 86_400_000;
+};
+
+/**
+ * The first and the last year of a fixture of the official data: the years with 5 dates or more ("YYYY-MM-DD"; a year
+ * with fewer dates is a note about a neighbouring year, such as 1999-12-31 in the lists of 2000-2011)
+ */
+const fixtureYears = (file: string): [number, number] => {
+  const count = new Map<number, number>();
+  for (const m of readFileSync(`test/fixtures/${file}`, "utf8").matchAll(/"(\d{4})-\d\d-\d\d/g))
+    count.set(Number(m[1]), (count.get(Number(m[1])) ?? 0) + 1);
+  const years = [...count].filter(([, n]) => n >= 5).map(([y]) => y);
+  return [Math.min(...years), Math.max(...years)];
+};
+/** The longest run of consecutive days of the Japanese provider: holidays, or holidays and weekends */
+const longestJpRun = (withWeekends: boolean): number => {
+  let best = 0;
+  let run = 0;
+  for (
+    let t = Date.UTC(jp.supportedYears.from, 0, 1);
+    t <= Date.UTC(jp.supportedYears.to, 11, 31);
+    t += 86_400_000
+  ) {
+    const d = new Date(t);
+    const date = d.toISOString().slice(0, 10);
+    const off =
+      holidayOn(date) !== undefined ||
+      (withWeekends && (d.getUTCDay() === 0 || d.getUTCDay() === 6));
+    run = off ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return best;
+};
+const schedule = readFileSync("src/core/schedule.ts", "utf8");
+/** A number of the record of the 0.32.10 survey in the development log ("2,562" is read as 2562) */
+const devLog = readFileSync("docs/development-log.md", "utf8");
+const recordIn = (re: RegExp, group = 1): number => {
+  const m = re.exec(devLog);
+  if (!m) throw new Error(`a fact could not be read: ${re} in docs/development-log.md`);
+  return Number(m[group]!.replaceAll(",", ""));
+};
+const SURVEY =
+  /変更は ([\d,]+) か所のうち (\d+) か所でどの検査も失敗せず、うち (\d+) か所は入力によって/;
+const NAMES_SURVEY = /API の名前は、1 文字の変更で (\d+) か所のうち (\d+) か所が失敗しなかった/;
+
+/**
+ * The numbers of the dates of a claim, as one value of {@link FACTS} (year, month and day, each once; a number of the
+ * documents must be one of them), or "" when the claim does not hold: then every number of the claim fails. Used for
+ * the claims of the documents about the dates the providers return (0.32.10: before, these numbers were rows of the
+ * kind "count" with a reason that said they were not facts)
+ */
+const numbersOf = (holds: boolean, dates: readonly string[]): string =>
+  holds
+    ? [...new Set(dates.flatMap((d) => d.split("-").map((part) => String(Number(part)))))].join(",")
+    : "";
+/** The date ("MM-DD" or the full date) of a holiday of a provider in a year, by key */
+const keyDate = (
+  p: { holidaysInYear: (y: number) => readonly { date: string; key?: string }[] },
+  year: number,
+  key: string,
+): string | undefined => p.holidaysInYear(year).find((h) => h.key === key)?.date;
+/** The years of a range in which `f` holds */
+const yearsWhere = (from: number, to: number, f: (y: number) => boolean): number[] => {
+  const out: number[] = [];
+  for (let y = from; y <= to; y++) if (f(y)) out.push(y);
+  return out;
+};
+/** The first year from `from` in which a provider returns a holiday with the key, in May */
+const firstMayKey = (p: typeof england, key: string, from: number): number =>
+  yearsWhere(from, from + 30, (y) => keyDate(p, y, key)?.slice(5, 7) === "05")[0] ?? Number.NaN;
+const proclamations = JSON.parse(
+  readFileSync("test/fixtures/uk-1974-1999-proclamations.json", "utf8"),
+) as { unverified: { division: string; date: string }[] };
+const governmentLists = JSON.parse(
+  readFileSync("test/fixtures/uk-2000-2011-government-lists.json", "utf8"),
+) as { knownDifferences: { division: string; date: string }[] };
+/** The days of Scotland of the government lists that no proclamation appoints, if the provider returns them */
+const scotlandListedOnly = governmentLists.knownDifferences
+  .filter((d) => d.division === "scotland")
+  .map((d) => d.date);
+const scotlandListedReturned = scotlandListedOnly.every((date) =>
+  scotland
+    .holidaysInYear(Number(date.slice(0, 4)))
+    .some((h) => h.date === date && h.kind === "substitute"),
+);
+const unverifiedYears = proclamations.unverified.map((u) => Number(u.date.slice(0, 4)));
+const niOrderYears = proclamations.unverified
+  .filter((u) => u.division === "northern-ireland" && u.date >= "1980")
+  .map((u) => Number(u.date.slice(0, 4)));
+/** The French national holidays on the same date in 2026 and 2027 (the fixed dates) */
+const frFixed = frYear(metropole, 2026)
+  .map((h) => h.date.slice(5))
+  .filter((md) => frYear(metropole, 2027).some((h) => h.date.slice(5) === md));
+/** The years of 2000-2099 in which Ascension Day is on a date ("MM-DD") */
+const ascensionOn = (md: string): number[] =>
+  yearsWhere(
+    metropole.supportedYears.from,
+    metropole.supportedYears.to,
+    (y) => keyDate(metropole, y, "ascension")?.endsWith(md) === true,
+  );
+/**
+ * The data.gov.sg dates of a year, and the years in which they differ from the dates the provider returns (the
+ * provider follows the gazette)
+ */
+const sgData = (
+  JSON.parse(readFileSync("test/fixtures/datagovsg-public-holidays.json", "utf8")) as {
+    years: Record<string, { date: string }[]>;
+  }
+).years;
+const sgDataDates = (y: number): Set<string> => new Set((sgData[y] ?? []).map((h) => h.date));
+const sgDiffYears = Object.keys(sgData)
+  .map(Number)
+  .filter((y) => {
+    const data = sgDataDates(y);
+    const ours = sg.holidaysInYear(y).map((h) => h.date);
+    return data.size !== ours.length || ours.some((d) => !data.has(d));
+  });
+/** The substitute days the provider returns that are missing in the data of a year */
+const sgMissing = (y: number): number =>
+  sg.holidaysInYear(y).filter((h) => h.kind === "substitute" && !sgDataDates(y).has(h.date)).length;
+/** The dates ("MM-DD") of the Emperor's Birthday over the supported years of the Japanese provider */
+const emperorsBirthdays = [
+  ...new Set(
+    yearsWhere(jp.supportedYears.from, jp.supportedYears.to, () => true).flatMap((y) =>
+      jp
+        .holidaysInYear(y)
+        .filter((h) => h.key === "emperors-birthday" && h.kind === "regular")
+        .map((h) => h.date.slice(5)),
+    ),
+  ),
+];
+/** The years in which the longest run of the Japanese provider is: holidays, or holidays and weekends */
+const longestJpRunYears = (withWeekends: boolean): string => {
+  const longest = longestJpRun(withWeekends);
+  return yearsWhere(jp.supportedYears.from, jp.supportedYears.to, (y) => {
+    let run = 0;
+    let best = 0;
+    for (let t = Date.UTC(y, 0, 1); t <= Date.UTC(y, 11, 31); t += 86_400_000) {
+      const d = new Date(t);
+      const off =
+        holidayOn(d.toISOString().slice(0, 10)) !== undefined ||
+        (withWeekends && (d.getUTCDay() === 0 || d.getUTCDay() === 6));
+      run = off ? run + 1 : 0;
+      best = Math.max(best, run);
+    }
+    return best === longest;
+  }).join(",");
+};
+const jpRules = readFileSync("src/jp/rules.ts", "utf8");
+const diagnoseSource = readFileSync("src/core/diagnose.ts", "utf8");
+/** The TypeScript versions the type definitions are checked with: the CI matrix (not prereleases) and the development one */
+const typeScriptVersions = [
+  ...[...ci.matchAll(/- version: "(\d+\.\d+)\.\d+"/g)].map((m) => m[1]!),
+  (
+    JSON.parse(readFileSync("package.json", "utf8")) as { devDependencies: { typescript: string } }
+  ).devDependencies.typescript.replace(/^\D*(\d+\.\d+).*$/, "$1"),
+].join(",");
+
+/**
+ * The facts of one date of a claim, by part ("<name>, year" and so on, and the date itself for a date written in full),
+ * each "" when the claim does not hold. A part of its own, so that +1 on one number of a date does not give another
+ * number of the same claim (May 4 → 5, the month) (0.32.10)
+ */
+const dateFacts = (name: string, holds: boolean, date: string): Record<string, string> => {
+  const [y, m, d] = date.split("-").map(Number);
+  return {
+    [`${name}, year`]: holds ? String(y) : "",
+    [`${name}, month`]: holds ? String(m) : "",
+    [`${name}, day`]: holds ? String(d) : "",
+    [`${name}, date`]: holds ? date : "",
+  };
+};
+/** The days of a month that a calendar closes */
+const closedDaysOf = (options: Record<string, unknown>, from: string, to: string): string[] => {
+  const calendar = createCalendar(options as never);
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) if (!calendar.isBusinessDay(d)) out.push(d);
+  return out;
+};
+/** The last business day of a month of a calendar (counted back from the last day) */
+const lastBusinessDay = (options: Record<string, unknown>, last: string): string => {
+  const calendar = createCalendar(options as never);
+  let d = last;
+  while (!calendar.isBusinessDay(d)) d = addDays(d, -1);
+  return d;
+};
+const goldenWeek2026 = closedDaysOf(
+  { holidayProvider: jp, closedRecurringRules: [{ dayBeforeHoliday: true, months: [5] }] },
+  "2026-05-01",
+  "2026-05-31",
+);
+const jp2026 = new Map(jp.holidaysInYear(2026).map((h) => [h.date, h]));
+const childrensEve2026 = closedDaysOf(
+  { holidayProvider: jp, closedRecurringRules: [{ dayBeforeHoliday: true, keys: ["childrens"] }] },
+  "2026-04-25",
+  "2026-05-10",
+).filter((d) => !jp2026.has(d));
+/** The substitute day withSubstituteDays gives for one holiday, moved to the next or the previous day */
+const substituteOf = (date: string, direction: "next" | "previous"): string | undefined =>
+  withSubstituteDays(
+    [{ date, name: "祝日", nameEn: "Holiday", kind: "regular", confirmed: true } as never],
+    {
+      directions: { [new Date(`${date}T00:00:00Z`).getUTCDay()]: direction },
+      kind: "substitute",
+    } as never,
+  ).find((h) => h.kind === "substitute")?.date;
+/**
+ * The minute of an input that is before a cutoff with seconds ("14:00:30": 14:00 is before it, 14:01 after it) and
+ * after a cutoff without seconds ("14:00": 14:00 is after it): the input is taken to the minute and compared at the
+ * start of that minute (the guide). "14:00,14:01" when the API answers so, otherwise ""
+ */
+const cutoffMinutes = (() => {
+  const calendar = createCalendar({ timeZone: "UTC" } as never);
+  const on = (time: string, cutoff: string): string =>
+    calendar.businessDayOnOrAfter(new Date(`2026-11-30T${time}:45Z`), { cutoff });
+  return on("14:00", "14:00:30") === "2026-11-30" &&
+    on("14:01", "14:00:30") === "2026-12-01" &&
+    on("14:00", "14:00") === "2026-12-01" &&
+    on("14:00", "14:00:00") === "2026-12-01"
+    ? ["14:00", "14:01"]
+    : ["", ""];
+})();
+const yearEnd = { closedWeekdays: [0, 6], closedAnnualDates: [{ from: "12-31", to: "01-03" }] };
+/** The local "HH:MM" of an instant in Europe/London */
+const londonTime = (iso: string): string =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/London",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(iso));
+/**
+ * The local times that do not exist (the last Sunday of March 2026) and that occur twice (the last Sunday of October
+ * 2026) in the United Kingdom: "01:00,01:59" when the clocks go forward from 01:00 to 02:00 and back from 02:00 to
+ * 01:00 at 01:00 UTC
+ */
+const ukShiftTimes =
+  londonTime("2026-03-29T00:59:00Z") === "00:59" &&
+  londonTime("2026-03-29T01:00:00Z") === "02:00" &&
+  londonTime("2026-10-25T00:59:00Z") === "01:59" &&
+  londonTime("2026-10-25T01:00:00Z") === "01:00"
+    ? "01:00,01:59"
+    : "";
+
+/** The facts the documents may state, with their values from the implementation and the data */
+export const FACTS: Readonly<Record<string, number | string>> = {
+  "diagnostic range: first year": DIAGNOSTIC_YEARS.from,
+  "diagnostic range: last year": DIAGNOSTIC_YEARS.to,
+  "calendar range: first year":
+    isValidDate("1000-01-01") && !isValidDate("0999-12-31") ? 1000 : Number.NaN,
+  "calendar range: last year": isValidDate("9999-12-31") ? 9999 : Number.NaN,
+  "scan range without a provider: first year": numberIn(patternLabel, /checked (\d+)-/),
+  "scan range without a provider: last year": numberIn(patternLabel, /checked \d+-(\d+)/),
+  "scan range without a provider: years":
+    numberIn(patternLabel, /checked \d+-(\d+)/) - numberIn(patternLabel, /checked (\d+)-/) + 1,
+  "scan range of every other week: years":
+    numberIn(intervalLabel, /checked \d+-(\d+)/) - numberIn(intervalLabel, /checked (\d+)-/) + 1,
+  "searchDayLimit default": numberIn(closedLabel, /within (\d+) days/),
+  "after-holiday: days searched back": numberIn(
+    diagnoseCalendar(
+      {
+        holidayProvider: jp,
+        closedRecurringRules: [
+          { weekday: 1, holidayOverlapPolicy: "after-holiday", effectiveTo: "2025-12-31" },
+        ],
+      },
+      { asOf: "2026-03-01" },
+    )[0]!.message,
+    /at most (\d+) days after/,
+  ),
+  "nth: largest": largest(1, (n) => ({ weekday: 1, nth: n })),
+  "nth: first": startsAtOne((n) => ({ weekday: 1, nth: n })),
+  "dayOfMonth: first": startsAtOne((n) => ({ dayOfMonth: n })),
+  "businessDayOfMonth: first": startsAtOne((n) => ({ businessDayOfMonth: n })),
+  "businessDayOfWeek: first": startsAtOne((n) => ({ businessDayOfWeek: n, weekStart: 1 })),
+  "cycle positions: first": startsAtOne((n) => ({
+    cycle: 6,
+    anchor: "2026-01-05",
+    positions: [n],
+  })),
+  "weekday: smallest": smallest(3, (n) => ({ weekday: n })),
+  "weekday: largest": largest(3, (n) => ({ weekday: n })),
+  "conventions: count": CONVENTIONS.length,
+  "dayOfMonth: largest": largest(1, (n) => ({ dayOfMonth: n })),
+  "businessDayOfMonth: largest": largest(1, (n) => ({ businessDayOfMonth: n })),
+  "businessDayOfWeek: largest": largest(1, (n) => ({ businessDayOfWeek: n, weekStart: 1 })),
+  "interval: smallest": smallest(5, (n) => ({ weekday: 1, interval: n, anchor: "2026-01-05" })),
+  "cycle: smallest": smallest(5, (n) => ({ cycle: n, anchor: "2026-01-05", positions: [1] })),
+  "JP: first supported year": jp.supportedYears.from,
+  "JP: last supported year": jp.supportedYears.to,
+  "JP: confirmed through": jp.confirmedThrough!,
+  "UK: first supported year": england.supportedYears.from,
+  "UK: last supported year": england.supportedYears.to,
+  "UK: confirmed through": england.confirmedThrough!,
+  "SG: first supported year": sg.supportedYears.from,
+  "SG: last supported year": sg.supportedYears.to,
+  "FR: first supported year": metropole.supportedYears.from,
+  "FR: last supported year": metropole.supportedYears.to,
+  "FR: holidays of a year (metropole)": frYear(metropole, 2026).length,
+  "FR: holidays of a year (Alsace-Moselle)": frYear(alsaceMoselle, 2026).length,
+  "FR: Ascension, days after Easter": daysAfterEaster("ascension"),
+  "FR: Whit Monday, days after Easter": daysAfterEaster("pentecost-monday"),
+  "Node.js: oldest supported": engines.replace(/^>=/, ""),
+  "Node.js: CI majors": [
+    ...ci.matchAll(/node: \["(\d+)\.\d+\.\d+", "(\d+)\.\d+\.\d+", "(\d+)\.\d+\.\d+"\]/g),
+  ]
+    .flatMap((m) => [m[1], m[2], m[3]])
+    .join(","),
+  "Bun: CI": numberIn(ci, /BUN_VERSION: "(\d+\.\d+)/),
+  "Deno: CI": numberIn(ci, /DENO_VERSION: "(\d+\.\d+)/),
+  "after-holiday: days scanned for a move out of reach": numberIn(
+    schedule,
+    /const MAX_HOLIDAY_RUN_SCAN = (\d+);/,
+  ),
+  // The numbers of the survey of 0.32.10 that RELEASING.md gives as the reason of "誤りを入れて確かめる": they must be the
+  // numbers of the record in the development log
+  "survey: changes of the code": recordIn(SURVEY, 1),
+  "survey: changes no check found": recordIn(SURVEY, 2),
+  "survey: changes that change results": recordIn(SURVEY, 3),
+  "survey: messages, letter (%)": recordIn(/文の 1 文字の変更で (\d+)%/),
+  "survey: messages, value (%)": recordIn(/埋め込む値の変更で (\d+)%/),
+  "survey: names of the documents changed": recordIn(NAMES_SURVEY, 1),
+  "survey: names no check found": recordIn(NAMES_SURVEY, 2),
+  "JP: longest run of holidays": longestJpRun(false),
+  "JP: longest run of holidays and weekends": longestJpRun(true),
+  "FR data.gouv.fr: first year": fixtureYears("datagouv-jours-feries.json")[0],
+  "FR data.gouv.fr: last year": fixtureYears("datagouv-jours-feries.json")[1],
+  "UK GOV.UK data: first year": fixtureYears("govuk-bank-holidays.json")[0],
+  "UK government lists: first year": fixtureYears("uk-2000-2011-government-lists.json")[0],
+  "UK government lists: last year": fixtureYears("uk-2000-2011-government-lists.json")[1],
+  "UK proclamations: first year": fixtureYears("uk-1974-1999-proclamations.json")[0],
+  "UK proclamations: last year": fixtureYears("uk-1974-1999-proclamations.json")[1],
+  "SG data.gov.sg: first year": fixtureYears("datagovsg-public-holidays.json")[0],
+  "SG data.gov.sg: last year": fixtureYears("datagovsg-public-holidays.json")[1],
+  "version: current": version,
+  // Claims about the dates the providers return and about the data (0.32.10; numbersOf)
+  "JP: substitute holidays, first date": numbersOf(true, [
+    /SUBSTITUTE_START = "([\d-]+)"/.exec(jpRules)![1]!,
+  ]),
+  "JP: substitute holidays past consecutive holidays, from": numberIn(
+    jpRules,
+    /SUBSTITUTE_2007 = "(\d{4})-/,
+  ),
+  "JP: Emperor's Birthday dates": numbersOf(emperorsBirthdays.length === 3, emperorsBirthdays),
+  "JP: year of the longest run of holidays": longestJpRunYears(false),
+  "JP: year of the longest run of holidays and weekends": longestJpRunYears(true),
+  "UK: Early May proclaimed from (England)": firstMayKey(england, "early-may", 1974),
+  "UK: spring bank holiday proclaimed from (Scotland)": firstMayKey(scotland, "spring", 1974),
+  ...Object.fromEntries(
+    scotlandListedOnly.map((date) => [
+      `UK: Scotland day of the government lists only, ${date}`,
+      numbersOf(scotlandListedReturned, [date]),
+    ]),
+  ),
+  "UK: Scotland days of the government lists only, count": scotlandListedReturned
+    ? scotlandListedOnly.length
+    : Number.NaN,
+  "UK: 2004 Boxing Day (England)": numbersOf(
+    keyDate(england, 2004, "boxing-day") === "2004-12-27",
+    ["2004-12-27"],
+  ),
+  "UK: 2004 Christmas Day (England)": numbersOf(
+    keyDate(england, 2004, "christmas") === "2004-12-28",
+    ["2004-12-28"],
+  ),
+  "UK: 2nd January in 2000 and 2005 (Scotland)": numbersOf(
+    [2000, 2005].every((y) => keyDate(scotland, y, "2nd-january") === `${y}-01-03`),
+    ["2000-01-03", "2005-01-03"],
+  ),
+  "UK: New Year's Day in 2000 and 2005 (Scotland)": numbersOf(
+    [2000, 2005].every((y) => keyDate(scotland, y, "new-year") === `${y}-01-04`),
+    ["2000-01-04", "2005-01-04"],
+  ),
+  "UK: unverified days (1974-1999)": proclamations.unverified.length,
+  "UK: years of the unverified days": `${Math.min(...unverifiedYears)},${Math.max(...unverifiedYears)}`,
+  "UK: year of the annual proclamation not found": [
+    ...new Set(
+      proclamations.unverified
+        .filter((u) => u.division !== "northern-ireland")
+        .map((u) => Number(u.date.slice(0, 4))),
+    ),
+  ].join(","),
+  "UK: year of the Northern Ireland Order not found": [
+    ...new Set(
+      proclamations.unverified
+        .filter((u) => u.division === "northern-ireland" && u.date < "1980")
+        .map((u) => Number(u.date.slice(0, 4))),
+    ),
+  ].join(","),
+  "UK: years of the Northern Ireland Orders not online": `${Math.min(...niOrderYears)},${Math.max(...niOrderYears)}`,
+  "FR: fixed dates": frFixed.length,
+  ...Object.fromEntries(frFixed.map((md) => [`FR: fixed date ${md}`, numbersOf(true, [md])])),
+  "FR: days counted from Easter": frYear(metropole, 2026).length - frFixed.length,
+  "FR: Alsace-Moselle December 26": numbersOf(
+    keyDate(alsaceMoselle, 2026, "saint-stephens") === "2026-12-26" &&
+      keyDate(metropole, 2026, "saint-stephens") === undefined,
+    ["12-26"],
+  ),
+  "FR: Ascension Day on May 1": numbersOf(
+    ascensionOn("05-01").length > 0,
+    ascensionOn("05-01").map((y) => `${y}-05-01`),
+  ),
+  "FR: Ascension Day on May 8": numbersOf(
+    ascensionOn("05-08").length > 0,
+    ascensionOn("05-08").map((y) => `${y}-05-08`),
+  ),
+  "SG: years the data differs from the gazette": sgDiffYears.join(","),
+  "SG: substitute days missing in the data (2022)": sgMissing(2022),
+  "TypeScript: versions checked": typeScriptVersions,
+  // Claims of the guide about results of the implementation (0.32.10, the rebuild: before, they were rows of the
+  // kind "example")
+  "JP: substitute holidays, first date (written in full)": /SUBSTITUTE_START = "([\d-]+)"/.exec(
+    jpRules,
+  )![1]!,
+  "dates: first and last": [
+    isValidDate("1000-01-01") && !isValidDate("0999-12-31") ? "1000-01-01" : "",
+    isValidDate("9999-12-31") ? "9999-12-31" : "",
+  ].join(","),
+  ...dateFacts(
+    "JP: the day before the run of holidays in May 2026",
+    goldenWeek2026.filter((d) => !jp2026.has(d)).join() === "2026-05-02",
+    "2026-05-02",
+  ),
+  ...dateFacts("JP: holiday 2026-05-04", jp2026.has("2026-05-04"), "2026-05-04"),
+  ...dateFacts("JP: holiday 2026-05-05", jp2026.has("2026-05-05"), "2026-05-05"),
+  ...dateFacts(
+    "JP: dayBeforeHoliday with keys childrens does not match May 2, 2026",
+    !childrensEve2026.includes("2026-05-02") &&
+      jp2026.get("2026-05-03")?.key === "constitution-memorial",
+    "2026-05-02",
+  ),
+  ...dateFacts(
+    "JP: Labour Thanksgiving Day on a Monday in 2026",
+    jp2026.get("2026-11-23")?.key === "labor-thanksgiving" &&
+      new Date("2026-11-23T00:00:00Z").getUTCDay() === 1,
+    "2026-11-23",
+  ),
+  ...dateFacts(
+    "year-end closure: last business day of December 2026",
+    lastBusinessDay(yearEnd, "2026-12-31") === "2026-12-30",
+    "2026-12-30",
+  ),
+  ...dateFacts(
+    "year-end closure: last business day of October 2026 (a Saturday 31st)",
+    lastBusinessDay(yearEnd, "2026-10-31") === "2026-10-30" &&
+      new Date("2026-10-31T00:00:00Z").getUTCDay() === 6,
+    "2026-10-30",
+  ),
+  "UK: local times that do not exist or occur twice": ukShiftTimes,
+  "cutoff: an input at 14:00 (before 14:00:30, after 14:00)": cutoffMinutes[0]!,
+  "cutoff: an input at 14:01 (after 14:00:30)": cutoffMinutes[1]!,
+  ...dateFacts(
+    "year-end closure: October 31, 2026 is a Saturday",
+    new Date("2026-10-31T00:00:00Z").getUTCDay() === 6,
+    "2026-10-31",
+  ),
+  // withSubstituteDays across a year (the provider document): a Sunday December 31 (2023) moves to January 1 of the
+  // next year, and with "previous" a Saturday January 1 (2022) moves to December 31 of the previous year
+  ...dateFacts(
+    "withSubstituteDays: a Sunday December 31",
+    new Date("2023-12-31T00:00:00Z").getUTCDay() === 0 &&
+      substituteOf("2023-12-31", "next") === "2024-01-01",
+    "2023-12-31",
+  ),
+  ...dateFacts(
+    "withSubstituteDays: its substitute, January 1",
+    substituteOf("2023-12-31", "next") === "2024-01-01",
+    "2024-01-01",
+  ),
+  ...dateFacts(
+    "withSubstituteDays: a Saturday January 1",
+    new Date("2022-01-01T00:00:00Z").getUTCDay() === 6 &&
+      substituteOf("2022-01-01", "previous") === "2021-12-31",
+    "2022-01-01",
+  ),
+  ...dateFacts(
+    "withSubstituteDays: its substitute, December 31",
+    substituteOf("2022-01-01", "previous") === "2021-12-31",
+    "2021-12-31",
+  ),
+  "providers: countries": Object.keys(
+    (JSON.parse(readFileSync("package.json", "utf8")) as { exports: Record<string, unknown> })
+      .exports,
+  ).filter((k) => /^\.\/[a-z]{2}$/.test(k)).length,
+  "diagnostics: days around the month of a specific date": numberIn(
+    diagnoseSource,
+    /edge - day \+ 1 - (\d+), lo\)/,
+  ),
+  "diagnostics: days after the week of a week rule": numberIn(
+    diagnoseSource,
+    /byWeek \? Math\.max\(reach, last \+ (\d+)\)/,
+  ),
+};
+
+/**
+ * Whether a number of a document states a fact: equals its value (a list fact such as the CI majors contains it).
+ * @param fact - A key of {@link FACTS}.
+ * @param text - The number as written.
+ * @returns true when the number states the value.
+ */
+export function statesFact(fact: string, text: string): boolean {
+  const value = FACTS[fact];
+  if (value === undefined) return false;
+  const n = text.replaceAll(",", "");
+  if (typeof value === "number") return Number(n) === value;
+  return value.split(",").includes(n);
+}
+
+/**
+ * The numbers of the documents as checked: file → numbers, each with its key (the text around it and, when the
+ * same text occurs again, its order).
+ * @param read - Reads a file.
+ * @returns File → [key, number text][].
+ */
+export function documentNumbers(
+  read: (file: string) => string = (f) => readFileSync(f, "utf8"),
+): Map<string, [string, string][]> {
+  const out = new Map<string, [string, string][]>();
+  for (const file of PROSE_DOCUMENTS) {
+    const raw = read(file);
+    const text = HISTORY_DOCUMENTS.has(file) ? currentPart(raw, version) : raw;
+    const seen = new Map<string, number>();
+    const list: [string, string][] = [];
+    for (const { line, text: l } of proseLines(text)) {
+      // The heading of a version in the CHANGELOG ("## [0.32.10] - 2026-11-30"): its date is set on the day of the
+      // release (RELEASING.md), so it is not a number of the prose to keep in the table
+      if (/^## \[\d+\.\d+\.\d+\] - \d{4}-\d\d-\d\d$/.test(l.trim())) continue;
+      for (const n of proseNumbers(l, line)) {
+        const k = seen.get(n.context) ?? 0;
+        seen.set(n.context, k + 1);
+        list.push([k === 0 ? n.context : `${n.context} #${k + 1}`, n.text]);
+      }
+    }
+    out.set(file, list);
+  }
+  return out;
+}
+
+/**
+ * The problems of the numbers against the table.
+ * @param numbers - Result of {@link documentNumbers}.
+ * @param table - File → rows.
+ * @returns The problems and the counts per kind.
+ */
+export function numbersProblems(
+  numbers: ReadonlyMap<string, [string, string][]>,
+  table: Readonly<Record<string, readonly NumberRow[]>>,
+): { problems: string[]; counts: Record<string, number> } {
+  const problems: string[] = [];
+  const counts: Record<string, number> = {};
+  for (const [file, list] of numbers) {
+    const rows = new Map((table[file] ?? []).map((r) => [r.at, r]));
+    const used = new Set<string>();
+    for (const [at, text] of list) {
+      const row = rows.get(at);
+      if (!row) {
+        problems.push(`${file}: the number ${text} (${at}) has no row in ${TABLE}`);
+        continue;
+      }
+      used.add(at);
+      counts[row.kind] = (counts[row.kind] ?? 0) + 1;
+      if (row.kind === "fact") {
+        if (row.fact === undefined || !(row.fact in FACTS))
+          problems.push(`${TABLE}: ${file} ${at}: unknown fact ${String(row.fact)}`);
+        else if (!statesFact(row.fact, text))
+          problems.push(
+            `${file}: ${at} says ${text}, but ${row.fact} is ${String(FACTS[row.fact])}`,
+          );
+      } else if (!row.reason || row.reason.trim() === "")
+        problems.push(`${TABLE}: ${file} ${at}: a ${row.kind} needs a reason`);
+    }
+    for (const at of rows.keys())
+      if (!used.has(at)) problems.push(`${TABLE}: ${file} ${at}: no such number in the document`);
+  }
+  for (const file of Object.keys(table))
+    if (!numbers.has(file)) problems.push(`${TABLE}: ${file} is not a checked document`);
+  return { problems, counts };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (process.argv.includes("--facts")) {
+    for (const [k, v] of Object.entries(FACTS)) console.log(`${k}: ${String(v)}`);
+    process.exit(0);
+  }
+  const table = JSON.parse(readFileSync(TABLE, "utf8")) as Record<string, NumberRow[]>;
+  const { problems, counts } = numbersProblems(documentNumbers(), table);
+  if (problems.length > 0) {
+    for (const p of problems.slice(0, 50)) console.error(`NG   ${p}`);
+    console.error(`FAILED ${problems.length} problem(s)`);
+    process.exit(1);
+  }
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  console.log(
+    `OK   doc numbers: ${total} numbers in ${PROSE_DOCUMENTS.length} files (fact ${counts["fact"] ?? 0}, count ${counts["count"] ?? 0}, example ${counts["example"] ?? 0}, record ${counts["record"] ?? 0})`,
+  );
+}

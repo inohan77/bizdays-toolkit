@@ -5,9 +5,9 @@
  *
  * The promises (decisions.md #31 and the guide, "Option diagnostics"), both about the days of the diagnostic
  * range (DIAGNOSTIC_YEARS of src/core/diagnose.ts):
- *   (1) removing all reported rules together (shadowed, never-matches, redundant, and out-of-range whose message
- *       ends with "so this rule is never used") does not change the result of a day that could be judged before
- *       the removal;
+ *   (1) removing all reported rules together (shadowed, never-matches, redundant, and the out-of-range items of
+ *       rules that are never used, told by their fields: isNeverUsedOutOfRange) does not change the result of a day
+ *       that could be judged before the removal;
  *   (2) when no-business-day is reported, no day is a business day.
  * A day outside the promise is a day of the diagnostic range whose evaluation throws before the removal (its
  * result is "E:<code>" in resultsOf). It is not compared: it may be judged after the removal.
@@ -236,15 +236,41 @@ export function compareRemoval(
 }
 
 /**
+ * Whether an out-of-range item says that a rule is never used: a rule (not a specific date) whose effective
+ * period is outside a provider's supported years, with outOfRangePolicy "throw" (the default). Looking up its
+ * days throws, so the rule decides no day and removing it changes no result that could be judged before
+ * (decisions.md #31). Found from the options and the item's fields, not from the text of the message: the item
+ * points to the provider (relatedPath), while an item without a day in the diagnostic range points to none.
+ * @param options - The options passed to the diagnostics (outOfRangePolicy, or its old name outOfRange).
+ * @param d - One diagnostic.
+ * @returns Whether the item is an out-of-range item of a rule that is never used.
+ */
+export function isNeverUsedOutOfRange(
+  options: { readonly [key: string]: unknown },
+  d: { readonly code: string; readonly path: string; readonly relatedPath?: string },
+): boolean {
+  const policy = options["outOfRangePolicy"] ?? options["outOfRange"] ?? "throw";
+  return (
+    d.code === "out-of-range" &&
+    policy === "throw" &&
+    d.relatedPath !== undefined &&
+    /^\w+\[\d+\]$/.test(d.path) &&
+    !/^(?:closedDates|openDates|dates)\[/.test(d.path)
+  );
+}
+
+/**
  * The paths of the items the diagnostics call removable together (promise (1)): array elements of the options
- * reported as shadowed, never-matches or redundant, or as out-of-range "so this rule is never used"; with asOf,
- * also expired.
+ * reported as shadowed, never-matches or redundant, or as out-of-range of a rule that is never used
+ * ({@link isNeverUsedOutOfRange}); with asOf, also expired.
+ * @param options - The options passed to the diagnostics.
  * @param list - The diagnostics.
  * @param withExpired - Whether expired items are removed too (the expired check with asOf).
  * @returns The distinct paths, such as "closedRecurringRules[2]".
  */
 export function removablePaths(
-  list: readonly { code: string; path: string; message: string }[],
+  options: { readonly [key: string]: unknown },
+  list: readonly { code: string; path: string; relatedPath?: string }[],
   withExpired = false,
 ): string[] {
   const codes = ["shadowed", "never-matches", "redundant", ...(withExpired ? ["expired"] : [])];
@@ -254,8 +280,7 @@ export function removablePaths(
         .filter(
           (d) =>
             /^\w+\[\d+\]$/.test(d.path) &&
-            (codes.includes(d.code) ||
-              (d.code === "out-of-range" && d.message.includes("so this rule is never used"))),
+            (codes.includes(d.code) || isNeverUsedOutOfRange(options, d)),
         )
         .map((d) => d.path),
     ),

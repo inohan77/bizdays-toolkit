@@ -140,14 +140,6 @@ describe("lengthOfMonth", () => {
     assert.equal(lengthOfMonth(1900, 2), 28);
     assert.equal(lengthOfMonth(2100, 2), 28);
   });
-  test("invalid-date when the month is not 1-12", () => {
-    for (const month of [0, 13, -1, 1.5, Number.NaN])
-      assert.throws(
-        () => lengthOfMonth(2026, month),
-        { name: "RangeError", code: "invalid-date" },
-        String(month),
-      );
-  });
 });
 
 describe("toDayNumber", () => {

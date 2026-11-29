@@ -140,6 +140,7 @@ export function zoneNameOf(timeZone: string): string {
   let name = zoneNames.get(key);
   if (name === undefined) {
     name = new Intl.DateTimeFormat("en-US", { timeZone }).resolvedOptions().timeZone;
+    // The bound only limits the memory: another value gives the same results
     if (zoneNames.size >= 1000) zoneNames.clear();
     zoneNames.set(key, name).set(name, name);
   }
@@ -260,7 +261,8 @@ export function wallParts(
  */
 export function instantToCivil(epochMilliseconds: number, timeZone: string): CivilDateTime {
   if (!Number.isFinite(epochMilliseconds)) throw rangeError("invalid-time", "Invalid instant");
-  // Outside the range a Date can represent (±8.64e15 ms) the year cannot be read: stop before formatting
+  // Outside the range a Date can represent (±8.64e15 ms) the year cannot be read: stop before formatting. A Date
+  // of ±8.64e15 itself is in range, and its UTC year (275760) is stopped by the next check, so > and >= agree here
   if (Math.abs(epochMilliseconds) > 8.64e15) {
     throw rangeError("out-of-range", "Instant out of range (1000-9999)");
   }
@@ -536,6 +538,8 @@ export function toInstant(date: DateString, time: string, timeZone: string): Dat
   const zone = validateTimeZone(timeZone);
   if (typeof date !== "string")
     throw rangeError("invalid-date", `Invalid date: ${describeValue(date)}`);
+  // The date is checked before the time (civilToInstant would find a wrong date too, but only after the time):
+  // with both wrong, the error is invalid-date, as for the other functions that take a date first
   parseDate(date);
   const seconds = parseTimeOfDaySeconds(time);
   const ms = civilToInstant(date, Math.floor(seconds / 60), zone) + (seconds % 60) * 1000;

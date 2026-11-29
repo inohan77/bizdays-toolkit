@@ -18,6 +18,7 @@ import {
 import {
   checkUnknownKeys,
   describeValue,
+  internalError,
   IssueCollector,
   rangeError,
   withoutUndefined,
@@ -933,6 +934,8 @@ export function isValidMonthDay(value: unknown): value is string {
   if (!m) return false;
   const month = Number(m[1]);
   const day = Number(m[2]);
+  // The bounds are compared with <= and >=; a month or a day of the other side of a bound by one is a value of the
+  // check on the other side ("00" and "13" are months out of range either way)
   return month >= 1 && month <= 12 && day >= 1 && day <= MAX_DAYS_IN_MONTH[month - 1]!;
 }
 
@@ -1330,8 +1333,7 @@ export function basisFromPredicate(isOpen: (date: DateString) => boolean): Basis
     if (days === undefined) {
       const list: number[] = [];
       const dim = lengthOfMonth(year, month);
-      // d is a day that exists in the month, so the built string is not parsed again (0.32.7)
-      for (let d = 1; d <= dim; d++) if (isOpen(formatDate(year, month, d, true))) list.push(d);
+      for (let d = 1; d <= dim; d++) if (isOpen(formatDate(year, month, d))) list.push(d);
       days = Object.freeze(list);
       // At most 240 months (20 years) are kept. It covers the periods of ordinary use and bounds the memory of
       // the scans of the diagnostics (the diagnostic range, 1955-2099); the value was not chosen by measurement.
@@ -1455,6 +1457,11 @@ export const patternCount = (s: RuleShape): number =>
  * @internal
  */
 export interface RuleDraft {
+  /**
+   * false when an error was recorded for the rule: the rule is not compiled (as the other places that record an
+   * error, also the places whose rule would not be used anyway; the time-zone-conflict check of an
+   * nth-business-day rule with a calendar reads it. decisions.md #30)
+   */
   ok: boolean;
   weekday: Weekday | null;
   nth: Set<number> | null;
@@ -2258,12 +2265,14 @@ export function matchPattern(
     if (holidayOf(date) !== undefined || skip?.has(weekdayOfDate(date))) return false;
     const step = rule.dayAfterHoliday ? -1 : 1;
     const self = dayNumberOf(date);
-    for (let k = 1; k <= MAX_HOLIDAY_RUN; k++) {
+    // The walk ends within 7 days: it goes on only over skipped weekdays, and skipWeekdays cannot hold all 7
+    // (invalid-option), so a day that is not skipped comes at the latest on the 7th step
+    for (let k = 1; k <= 7; k++) {
       const h = holidayOf(dateOfDayNumber(self + step * k));
       if (h !== undefined) return selected(h);
       if (!skip?.has(weekdayOfDayNumber(self + step * k))) return false;
     }
-    return false;
+    throw internalError("the walk to the holiday before or after a day did not end within 7 days");
   }
   if (rule.cycle !== null) {
     const offset = (dayNumberOf(date) - rule.anchor!) % rule.cycle;
@@ -3110,6 +3119,10 @@ export function createDateRuleFinder<Value>(
   // is examined every day; without overlap only one date contains a day, so the priority of the written order
   // does not matter. With overlap they are examined in the written order. decisions.md #16. 0.32.7)
   let sorted: readonly DateRule<Value>[] | null | undefined;
+  // The values of this block (the count of lookups, the first judgement, 2 × log2(count + 1), the comparisons of
+  // the order check) only decide when the dates are checked or sorted. One more or one less, or a check that
+  // fails, leaves every result the same (the dates are then examined in the written order) and changes only the
+  // speed (0.32.10: each changed by one did not make the bench 2 times slower)
   let lookups = 0;
   return (n) => {
     if (sorted === undefined) {
@@ -3155,7 +3168,8 @@ export function createDateRuleFinder<Value>(
       if (sorted[mid]!.from <= n) lo = mid + 1;
       else hi = mid;
     }
-    // An index out of range (-1) is not read (reading outside the array switches V8 to a slow path)
+    // An index out of range (-1) is not read (reading outside the array switches V8 to a slow path; it would give
+    // undefined too, so lo >= 0 would give the same results)
     const r = lo > 0 ? sorted[lo - 1]! : undefined;
     return r !== undefined && n <= r.to ? r : undefined;
   };
@@ -3196,6 +3210,8 @@ export function shiftedOriginOf<Value, Kind extends string>(
   // silently lost the search goes back to the start of the run, for detection only, and reports when an
   // original day out of reach really exists (decisions.md #24). It stops at the end of the calendar range
   const first = self - MAX_HOLIDAY_RUN_SCAN;
+  // The walk starts on the day before the last one examined above (starting on that day again would give the same
+  // answer: it is a holiday or a skipped weekday that the rule does not match)
   for (let n = self - MAX_HOLIDAY_RUN - 1; n >= MIN_DAY_NUMBER; n--) {
     // If the run has not ended by here, it cannot be confirmed that nothing was lost
     if (n < first) {
