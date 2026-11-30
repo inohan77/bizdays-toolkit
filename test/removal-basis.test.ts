@@ -16,6 +16,7 @@ import { diagnoseSchedule } from "../src/diagnose/index.ts";
 import { jp } from "../src/jp/index.ts";
 import { sg } from "../src/sg/index.ts";
 import { random } from "./support/catalog.ts";
+import { REMOVAL_FULL, removalChecked, removalSampleText } from "./support/removal-sample.ts";
 import { withoutStackTraces } from "./support/stack.ts";
 
 // When the inside of the basis calendar of an nth-business-day rule (effective periods, specific dates, cycles,
@@ -27,6 +28,8 @@ import { withoutStackTraces } from "./support/stack.ts";
 // test/removal.test.ts). It takes time, so it is a separate file from test/removal.test.ts and runs in parallel
 
 type Options = Record<string, unknown>;
+/** Trials checked in the sample of pnpm check too: the trials that found a change of src/core/diagnose.ts that the smaller sample alone did not find, in the measurement after 0.32.10 (docs/development-log.md) */
+const BASIS_KEPT: ReadonlySet<number> = new Set([71, 200]);
 type Reported = { readonly severity: string; readonly code: string; readonly path: string };
 /** The codes with which the diagnostics say "removal changes no result / never used" */
 const REMOVABLE = new Set(["redundant", "shadowed", "never-matches"]);
@@ -235,6 +238,8 @@ test("取り除いて比べる（基準のカレンダー）: 乱数で作った
           : []),
       ],
     };
+    // pnpm check checks a sample of the trials (the options are built every time; test/support/removal-sample.ts)
+    if (!removalChecked(trial, BASIS_KEPT)) continue;
     const context = `試行 ${trial}: ${[...kinds].join("・")} ${JSON.stringify({ ...o, recurringRules: "…" })}`;
     const list = diagnoseSchedule(o as never) as readonly Reported[];
     assert.deepEqual(
@@ -278,8 +283,10 @@ test("取り除いて比べる（基準のカレンダー）: 乱数で作った
     "印なし",
   ];
   console.log(
-    `# 取り除いて比べる（基準のカレンダー）: ${TRIALS} 件（取り除ける項目が出た ${seen.get("取り除ける項目が出た") ?? 0}、比べた ${compared}。基準の中に次の形があり、取り除くと 2001〜2028 年の外だけが変わる毎年の月日を診断が出さなかった設定（${COUNTED} 件まで数える）: ${kindsAll.map((k) => `${k} ${seen.get(k) ?? 0}`).join("、")}）`,
+    `# 取り除いて比べる（基準のカレンダー）: ${TRIALS} 件のうち ${removalSampleText}（取り除ける項目が出た ${seen.get("取り除ける項目が出た") ?? 0}、比べた ${compared}。基準の中に次の形があり、取り除くと 2001〜2028 年の外だけが変わる毎年の月日を診断が出さなかった設定（${COUNTED} 件まで数える）: ${kindsAll.map((k) => `${k} ${seen.get(k) ?? 0}`).join("、")}）`,
   );
   assert.ok((seen.get("取り除ける項目が出た") ?? 0) > 0, "取り除ける項目が出た が 0 件");
-  for (const k of kindsAll) assert.ok((seen.get(k) ?? 0) > 0, `${k} が 0 件`);
+  // The forms inside the basis are counted in the full set only (REMOVAL_FULL=1, CI): some occur in few trials, and
+  // the sample of pnpm check does not reach all of them (with 1 in 3, "合成" occurred in none)
+  if (REMOVAL_FULL) for (const k of kindsAll) assert.ok((seen.get(k) ?? 0) > 0, `${k} が 0 件`);
 });

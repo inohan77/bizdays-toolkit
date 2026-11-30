@@ -60,7 +60,10 @@ const SEED = intEnv("PROPERTY_SEED", DIAGNOSE_PROPERTY.seed);
 // pnpm check runs a sample (options are built every time; only trials whose run number divided by sampleEvery
 // leaves 0 are checked). The full set runs with DIAGNOSE_PROPERTY_FULL=1
 const FULL = flagEnv("DIAGNOSE_PROPERTY_FULL");
-const checked = (run: number): boolean => FULL || run % DIAGNOSE_PROPERTY.sampleEvery === 0;
+/** Trials of the property of the short provider and no provider checked in the sample too: the trials that found a change of src/core/diagnose.ts that the smaller sample alone did not find, in the measurement after 0.32.10 (docs/development-log.md) */
+const PROPERTY_KEPT: ReadonlySet<number> = new Set([21, 69]);
+const checked = (run: number): boolean =>
+  FULL || run % DIAGNOSE_PROPERTY.sampleEvery === 0 || PROPERTY_KEPT.has(run);
 /**
  * Options with an nth-business-day rule and the whole range of Japan have the same form as the properties of
  * the short provider with other ranges and rules, so they run only in the full set
@@ -206,7 +209,11 @@ test(
 // ------------------------------------------------------------
 
 /** The sample of the properties of 0.32.8 (the full set runs with DIAGNOSE_PROPERTY_FULL=1) */
-const checkedWide = (run: number): boolean => FULL || run % DIAGNOSE_WIDE.sampleEvery === 0;
+/** Trials of the two properties of 0.32.8 checked in the sample too: the trials that found a change of src/core/diagnose.ts that the smaller sample alone did not find, in the measurement after 0.32.10 (docs/development-log.md) */
+const WIDE_KEPT: ReadonlySet<number> = new Set([20]);
+const THROW_KEPT: ReadonlySet<number> = new Set([40, 80, 100]);
+const checkedWide = (run: number, kept: ReadonlySet<number>): boolean =>
+  FULL || run % DIAGNOSE_WIDE.sampleEvery === 0 || kept.has(run);
 const PROMISE_FROM = DAYS[0]!;
 const PROMISE_TO = DAYS[DAYS.length - 1]!;
 /**
@@ -381,7 +388,7 @@ test("性質（0.32.8）: 数える規則と、代表の 28 年間の外・そ�
   const found: Record<string, number> = {};
   for (let run = 0; run < DIAGNOSE_WIDE.runs; run++) {
     const options = diagnoseWideOptions(rand, run % 2 === 0 ? "short" : "none");
-    if (!checkedWide(run)) continue;
+    if (!checkedWide(run, WIDE_KEPT)) continue;
     const describe = (): string => describeOf(seed, run, options);
     const { before } = checkClaims(options, "calendar", DAYS, describe, found);
     // Hits: options in which a counting rule decides a result in the months and weeks at both ends of a specific
@@ -448,7 +455,7 @@ test('性質（0.32.8）: 日本の提供元の outOfRangePolicy: "throw" と un
   const weekends = createCalendar({ holidayProvider: jp, closedWeekdays: [0, 6] });
   for (let run = 0; run < DIAGNOSE_WIDE.throwRuns; run++) {
     const made = diagnoseThrowOptions(rand, run);
-    if (!checkedWide(run)) continue;
+    if (!checkedWide(run, THROW_KEPT)) continue;
     const { kind, schedule } = throwKindOf(run);
     const k: Kind = schedule ? "schedule" : "calendar";
     const options = real(

@@ -241,3 +241,36 @@ export function isUnreachedStatement(code: string): boolean {
   if (/^(["'`]).*\1,?$/.test(t)) return false;
   return true;
 }
+
+/** The part of a row of etc/mutation-survivors.json that names its change */
+export interface SurvivorRow {
+  /** The code of the line (trimmed when compared) */
+  readonly text: string;
+  /** The kind of change ({@link Site.kind}) */
+  readonly kind: string;
+  /** The text the change replaces ({@link Site.from}) */
+  readonly from: string;
+}
+
+/**
+ * The changes a row of etc/mutation-survivors.json names, found on the lines of a file wherever they are (not only on
+ * the lines changed since a version: a row added for one version is checked again in the imports after it).
+ * @param code - The code lines of the file (from {@link codeLines}).
+ * @param row - The row.
+ * @returns lines: the 1-based numbers of the lines whose code is the row's text; sites: the sites of those lines of
+ *   the row's kind that replace the row's text.
+ */
+export function rowSites(
+  code: readonly (string | null)[],
+  row: SurvivorRow,
+): { lines: number[]; sites: Site[] } {
+  const lines: number[] = [];
+  const sites: Site[] = [];
+  code.forEach((c, i) => {
+    if (c === null || c.trim() !== row.text.trim()) return;
+    lines.push(i + 1);
+    for (const s of sitesOf(c, i + 1))
+      if (s.kind === row.kind && s.from === row.from) sites.push(s);
+  });
+  return { lines, sites };
+}

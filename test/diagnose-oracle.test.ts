@@ -212,7 +212,7 @@ const WEEKDAY_SETS: readonly (readonly number[])[] = [[0, 6], [0], []];
 /** Of the options with two items, those combined with closed weekdays [0] and [] are a seeded sample (this rate) */
 const OTHER_WEEKDAYS_RATE = 1 / 8;
 /** pnpm check (no ORACLE_FULL) tries only a fixed sample of all options, at this interval */
-const SAMPLE_EVERY = 111;
+const SAMPLE_EVERY = 333;
 
 interface Config {
   readonly list: readonly Item[];
@@ -906,7 +906,9 @@ const thrownInWindow = (o: Obj): string[] => {
  * pnpm check (no ORACLE_FULL) tries only a fixed sample of all options, at this interval (the forms of the fixed
  * options are always included)
  */
-const SCHEDULE_SAMPLE_EVERY = 20;
+const SCHEDULE_SAMPLE_EVERY = 60;
+/** Options of all (by their number) tried in the sample of pnpm check too: the options that found a change of src/core/diagnose.ts that the smaller sample alone did not find, in the measurement after 0.32.10 (docs/development-log.md) */
+const SCHEDULE_KEPT: ReadonlySet<number> = new Set([140]);
 const schedulePlan = (() => {
   const all: { list: ScheduleItem[]; policy: string; weekdays: readonly number[] }[] = [];
   const pick = random(20261108);
@@ -928,7 +930,8 @@ const schedulePlan = (() => {
     c.weekdays.length === 2;
   return all.filter(
     (c, n) =>
-      (FULL || n % SCHEDULE_SAMPLE_EVERY === 0 || always(c)) && (!SHARD || n % SHARD.n === SHARD.k),
+      (FULL || n % SCHEDULE_SAMPLE_EVERY === 0 || always(c) || SCHEDULE_KEPT.has(n)) &&
+      (!SHARD || n % SHARD.n === SHARD.k),
   );
 })();
 
@@ -1019,7 +1022,7 @@ test("スケジュールのオラクル: 基準のカレンダーが投げる月
   const lines = [
     "### スケジュールのオラクル",
     "",
-    `試した設定 ${schedulePlan.length} 件（${FULL ? "全件" : `${SCHEDULE_SAMPLE_EVERY} 件に 1 件の抜き出しと、固定の設定の形`}${SHARD ? `、${SHARD.n} 個に分けた ${SHARD.k} 番目` : ""}）、誤り ${unsound.length} 件`,
+    `試した設定 ${schedulePlan.length} 件（${FULL ? "全件" : `${SCHEDULE_SAMPLE_EVERY} 件に 1 件の抜き出しと、固定の設定の形と、決めた設定`}${SHARD ? `、${SHARD.n} 個に分けた ${SHARD.k} 番目` : ""}）、誤り ${unsound.length} 件`,
     `基準ごとの項目: ${JSON.stringify(byBasis)}`,
     `固定の設定の形ごと: ${JSON.stringify(byShape)}`,
     `取り除けるのに出ない項目（素朴な定義でも分からない）: ${unsureBoth} 件`,

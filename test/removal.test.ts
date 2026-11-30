@@ -14,6 +14,7 @@ import { jp } from "../src/jp/index.ts";
 import { sg } from "../src/sg/index.ts";
 import { random } from "./support/catalog.ts";
 import { holidayRun, holidaysOn } from "./support/provider.ts";
+import { removalChecked, removalSampleText } from "./support/removal-sample.ts";
 import { withoutStackTraces } from "./support/stack.ts";
 
 // Removing together the items the diagnostics report as "removal changes no result / never used" (redundant,
@@ -622,6 +623,9 @@ function outsidePairs(
   return { ignore, pairA, pairB: pairB ? day : undefined, yearly };
 }
 
+/** Trials of the calendar test checked in the sample of pnpm check too: the trials that found a change of src/core/diagnose.ts that the smaller sample alone did not find, in the measurement after 0.32.10 (docs/development-log.md) */
+const CALENDAR_KEPT: ReadonlySet<number> = new Set([163]);
+
 test("取り除いて比べる（カレンダー）: 乱数で作った設定でも、診断が出した項目をまとめて取り除いて、判定できた日の結果が変わらない（種は固定）", () => {
   const next = random(20261115);
   const int = (min: number, max: number): number => min + Math.floor(next() * (max - min + 1));
@@ -711,6 +715,8 @@ test("取り除いて比べる（カレンダー）: 乱数で作った設定で
           }
         : {}),
     };
+    // pnpm check checks a sample of the trials (the options are built every time; test/support/removal-sample.ts)
+    if (!removalChecked(trial, CALENDAR_KEPT)) continue;
     // Options with the same day as both an extra business day and an extra closed day pass as they are (the
     // extra business day, which comes first, decides)
     const list = diagnoseCalendar(o as CalendarOptions);
@@ -771,7 +777,7 @@ test("取り除いて比べる（カレンダー）: 乱数で作った設定で
       edgeDecided++;
   }
   console.log(
-    `# 取り除いて比べる（カレンダー）: 300 件（取り除ける項目が出た ${removed}、判定が投げる日がある ${withLost}、明けた日を個別の日付・毎年の月日が決めている ${decidedAtLanding}、個別の日付に隠れて診断が出さない規則がある ${hiddenByDates}、対応年の端の日を個別の日付が決めている ${edgeDecided}、有効期間の外側だけで効く規則がある（形 A） ${formA}、"ignore" の提供元の対応年の外だけで効く毎年の月日がある（形 B） ${formB}。形 A・B は ${COUNTED} 件まで数える）`,
+    `# 取り除いて比べる（カレンダー）: 300 件のうち ${removalSampleText}（取り除ける項目が出た ${removed}、判定が投げる日がある ${withLost}、明けた日を個別の日付・毎年の月日が決めている ${decidedAtLanding}、個別の日付に隠れて診断が出さない規則がある ${hiddenByDates}、対応年の端の日を個別の日付が決めている ${edgeDecided}、有効期間の外側だけで効く規則がある（形 A） ${formA}、"ignore" の提供元の対応年の外だけで効く毎年の月日がある（形 B） ${formB}。形 A・B は ${COUNTED} 件まで数える）`,
   );
   assert.ok(
     removed > 0 &&
@@ -959,6 +965,7 @@ test("取り除いて比べる（スケジュール）: 乱数で作った設定
         "calendar" in r ? { ...r, calendar: `basis ${basisKind}` } : r,
       ),
     };
+    if (!removalChecked(trial)) continue;
     const context = `試行 ${trial}: ${JSON.stringify(describe)}`;
     const list = SCHEDULE.diagnose(o);
     assert.deepEqual(
@@ -1010,7 +1017,7 @@ test("取り除いて比べる（スケジュール）: 乱数で作った設定
       seen.edgeDecided++;
   }
   console.log(
-    `# 取り除いて比べる（スケジュール）: ${TRIALS} 件（取り除ける項目が出た ${seen.removed}、値が例外になる日がある ${seen.withLost}、第 n 営業日の規則の基準: 届かない振替なし ${seen.nthWithPlainBasis}・実際に例外を投げる ${seen.nthWithThrowingBasis}・別の提供元 ${seen.nthWithOtherBasis}、明けた日を個別の日付・毎年の月日が決めている ${seen.decidedAtLanding}、対応年の端の日を個別の日付が決めている ${seen.edgeDecided}、有効期間の外側だけで効く規則がある（形 A） ${seen.formA}、"ignore" の提供元の対応年の外だけで効く毎年の月日がある（形 B） ${seen.formB}。形 A・B は ${COUNTED} 件まで数える）`,
+    `# 取り除いて比べる（スケジュール）: ${TRIALS} 件のうち ${removalSampleText}（取り除ける項目が出た ${seen.removed}、値が例外になる日がある ${seen.withLost}、第 n 営業日の規則の基準: 届かない振替なし ${seen.nthWithPlainBasis}・実際に例外を投げる ${seen.nthWithThrowingBasis}・別の提供元 ${seen.nthWithOtherBasis}、明けた日を個別の日付・毎年の月日が決めている ${seen.decidedAtLanding}、対応年の端の日を個別の日付が決めている ${seen.edgeDecided}、有効期間の外側だけで効く規則がある（形 A） ${seen.formA}、"ignore" の提供元の対応年の外だけで効く毎年の月日がある（形 B） ${seen.formB}。形 A・B は ${COUNTED} 件まで数える）`,
   );
   for (const [name, count] of Object.entries(seen)) assert.ok(count > 0, `${name} が 0 件`);
 });

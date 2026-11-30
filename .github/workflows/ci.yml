@@ -372,8 +372,9 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
 
   diagnose-consistency:
-    # pnpm check では抜き出しだけを試す 4 つの全件を、ここで動かす: 診断と判定の一致（目録の設定の全件 150 件。pnpm check は 12 件）、
-    # API どうしの整合（test/consistency.test.ts）、診断の性質のテスト（test/diagnose-properties.test.ts）、変形しても結果が同じ（test/metamorphic.test.ts）。
+    # pnpm check では抜き出しだけを試す 5 つの全件を、ここで動かす: 診断と判定の一致（目録の設定の全件 150 件。pnpm check は 12 件）、
+    # API どうしの整合（test/consistency.test.ts）、診断の性質のテスト（test/diagnose-properties.test.ts）、変形しても結果が同じ（test/metamorphic.test.ts）、
+    # 乱数で作った設定の取り除いて比べるテスト（test/removal.test.ts の 2 件と test/removal-basis.test.ts の 1 件。pnpm check は 3 件に 1 件。0.32.10 の後に足した）。
     # 最後に、ジョブの時間を直近 3 回の main の実行と比べる（scripts/job-time.ts。actions: read はそのため）
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -400,6 +401,10 @@ jobs:
       - run: node --import ./scripts/strict-warnings.ts --test test/metamorphic.test.ts
         env:
           METAMORPHIC_FULL: "1"
+      # 決まった設定のテストは件数が環境変数で変わらない（pnpm check で動かしている）ので、乱数で作った設定の 3 件だけを動かす
+      - run: node --import ./scripts/strict-warnings.ts --test --test-name-pattern="乱数で作った" test/removal.test.ts test/removal-basis.test.ts
+        env:
+          REMOVAL_FULL: "1"
       - name: Compare the job time with recent main runs
         run: node scripts/job-time.ts
         env:
@@ -459,7 +464,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
 
   removal-edges:
-    # 小さい期間の重なりの乱数（test/removal-edges.test.ts の T5）の全件 3,000 通り（pnpm check は 100 件に 1 件の抜き出し）。
+    # 小さい期間の重なりの乱数（test/removal-edges.test.ts の T5）の全件 3,000 通り（pnpm check は 300 件に 1 件の抜き出し。0.32.10 までは 100 件に 1 件）。
     # 全件は 1 プロセスで約 27 分の CPU 時間（実装者の手元）なので、1 ジョブの時間を RELEASING.md の決まり（10 分以内）に収めるため
     # 6 つに分ける（SMALL_OVERLAP_PART）。最後に、ジョブの時間を同じ分の直近 3 回の main の実行と比べる（scripts/job-time.ts。
     # actions: read はそのため）

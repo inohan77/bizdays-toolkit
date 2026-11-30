@@ -226,10 +226,12 @@ export const DIAGNOSE_PROPERTY = {
   /**
    * The sample of trials checked by pnpm check (only trials whose run number divided by this leaves 0; options
    * are built every time, so the random sequence does not change).
-   * The full set runs with DIAGNOSE_PROPERTY_FULL=1 (the diagnose-consistency job of CI). With 3, the sample is
-   * not empty for any of 100, 30 and 6
+   * The full set runs with DIAGNOSE_PROPERTY_FULL=1 (the diagnose-consistency job of CI). With 9, the sample is
+   * not empty for any of 100, 30 and 6, because trial 0 is always checked (3 until 0.32.10; 9 after it, to make room
+   * in the time limit of pnpm check: the sample is checked by the first property test only, the other two run in
+   * the full set only)
    */
-  sampleEvery: 3,
+  sampleEvery: 9,
 } as const;
 /**
  * The whole range of the Japanese provider (the supported years of src/jp; test/tools/generator-features.test.ts
@@ -307,8 +309,8 @@ export const DIAGNOSE_WIDE = {
   runs: 240,
   /** The Japanese provider with outOfRangePolicy: "throw" and unconfirmedHolidayPolicy: "throw" (calendars, schedules) */
   throwRuns: 120,
-  /** The sample is not empty for either 240 or 120 */
-  sampleEvery: 20,
+  /** The sample is not empty for either 240 or 120 (20 until 0.32.10; 60 after it, for the time limit of pnpm check) */
+  sampleEvery: 60,
 } as const;
 /**
  * The period compared by the property of dates outside the range and long dates: the diagnostic range, in which

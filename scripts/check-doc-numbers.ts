@@ -248,6 +248,32 @@ const longestJpRunYears = (withWeekends: boolean): string => {
 };
 const jpRules = readFileSync("src/jp/rules.ts", "utf8");
 const diagnoseSource = readFileSync("src/core/diagnose.ts", "utf8");
+/** The tests whose sample in pnpm check RELEASING.md states (the full sets run in CI) */
+const oracleTest = readFileSync("test/diagnose-oracle.test.ts", "utf8");
+const sitesSupport = readFileSync("test/support/sites.ts", "utf8");
+const removalEdgesTest = readFileSync("test/removal-edges.test.ts", "utf8");
+const removalSample = readFileSync("test/support/removal-sample.ts", "utf8");
+const fileRetry = readFileSync("scripts/file-retry.ts", "utf8");
+const removalTest = readFileSync("test/removal.test.ts", "utf8");
+const removalBasisTest = readFileSync("test/removal-basis.test.ts", "utf8");
+const propertiesTest = readFileSync("test/diagnose-properties.test.ts", "utf8");
+/** The numbers of a kept set of trials of a sample (`const NAME: ReadonlySet<number> = new Set([1, 2]);`), as a list fact */
+const keptOf = (text: string, name: string): string => {
+  const m = new RegExp(
+    `^const ${name}: ReadonlySet<number> = new Set\\(\\[([\\d, ]+)\\]\\);$`,
+    "m",
+  ).exec(text);
+  if (!m) throw new Error(`a fact could not be read: the kept trials ${name}`);
+  return m[1]!.replaceAll(" ", "");
+};
+/** The time (Japan time, HH:MM) of the schedule of data-watch.yml (cron is in UTC; Japan is 9 hours ahead) */
+const dataWatchTime = (() => {
+  const m = /cron: "(\d+) (\d+) \* \* \*"/.exec(
+    readFileSync(".github/workflows/data-watch.yml", "utf8"),
+  );
+  if (!m) throw new Error("a fact could not be read: the cron of data-watch.yml");
+  return `${String((Number(m[2]) + 9) % 24).padStart(2, "0")}:${m[1]!.padStart(2, "0")}`;
+})();
 /** The TypeScript versions the type definitions are checked with: the CI matrix (not prereleases) and the development one */
 const typeScriptVersions = [
   ...[...ci.matchAll(/- version: "(\d+\.\d+)\.\d+"/g)].map((m) => m[1]!),
@@ -590,6 +616,39 @@ export const FACTS: Readonly<Record<string, number | string>> = {
     diagnoseSource,
     /byWeek \? Math\.max\(reach, last \+ (\d+)\)/,
   ),
+  "pnpm check sample: calendar oracle": numberIn(oracleTest, /^const SAMPLE_EVERY = (\d+);$/m),
+  "pnpm check sample: schedule oracle": numberIn(
+    oracleTest,
+    /^const SCHEDULE_SAMPLE_EVERY = (\d+);$/m,
+  ),
+  // The first sampleEvery of test/support/sites.ts is that of DIAGNOSE_PROPERTY (the short provider and no provider)
+  "pnpm check sample: diagnostics properties": numberIn(sitesSupport, /^ {2}sampleEvery: (\d+),$/m),
+  // The second sampleEvery of test/support/sites.ts is that of DIAGNOSE_WIDE (the property tests of 0.32.8)
+  "pnpm check sample: diagnostics properties of 0.32.8": numberIn(
+    sitesSupport,
+    /^ {2}sampleEvery: \d+,$[\s\S]*?^ {2}sampleEvery: (\d+),$/m,
+  ),
+  "pnpm check sample: T5": numberIn(removalEdgesTest, /^const EXTRACT = (\d+);$/m),
+  "pnpm check sample: random removal tests": numberIn(
+    removalSample,
+    /^export const REMOVAL_SAMPLE_EVERY = (\d+);$/m,
+  ),
+  "file-retry: tries": numberIn(fileRetry, /^export const WRITE_ATTEMPTS = (\d+);$/m),
+  "file-retry: wait (ms)": numberIn(fileRetry, /^export const WRITE_WAIT_MS = (\d+);$/m),
+  "data-watch: time of the schedule (Japan time)": dataWatchTime,
+  "pnpm check kept trials: T5": keptOf(removalEdgesTest, "T5_KEPT"),
+  "pnpm check kept trials: diagnostics properties": keptOf(propertiesTest, "PROPERTY_KEPT"),
+  "pnpm check kept trials: diagnostics properties of 0.32.8 (wide)": keptOf(
+    propertiesTest,
+    "WIDE_KEPT",
+  ),
+  "pnpm check kept trials: diagnostics properties of 0.32.8 (throw)": keptOf(
+    propertiesTest,
+    "THROW_KEPT",
+  ),
+  "pnpm check kept trials: removal (calendar)": keptOf(removalTest, "CALENDAR_KEPT"),
+  "pnpm check kept trials: removal (basis)": keptOf(removalBasisTest, "BASIS_KEPT"),
+  "pnpm check kept trials: schedule oracle": keptOf(oracleTest, "SCHEDULE_KEPT"),
 };
 
 /**

@@ -12,6 +12,7 @@ import {
   codeLines,
   inString,
   isUnreachedStatement,
+  rowSites,
   sitesOf,
 } from "../../scripts/mutate-parts.ts";
 
@@ -145,5 +146,49 @@ describe("isUnreachedStatement", () => {
     assert.equal(isUnreachedStatement("  } catch (e) {"), false);
     assert.equal(isUnreachedStatement("    value,"), false);
     assert.equal(isUnreachedStatement('    "a string",'), false);
+  });
+});
+
+describe("rowSites", () => {
+  const text = [
+    "function walk(): number {",
+    "  for (let k = 1; k <= 7; k++) {",
+    "    if (k > 2) return k;",
+    "  }",
+    "  return 0;",
+    "}",
+  ].join("\n");
+  const code = codeLines(text);
+  const row = { text: "for (let k = 1; k <= 7; k++) {", kind: "integer + 1", from: "7" };
+
+  test("行の文が同じ行（前後の空白は見ない）で、種類と元の文が同じ変更だけを返す", () => {
+    const found = rowSites(code, row);
+    assert.deepEqual(found.lines, [2]);
+    assert.deepEqual(
+      found.sites.map((s) => [s.line, s.from, s.to, s.kind]),
+      [[2, "7", "8", "integer + 1"]],
+    );
+  });
+
+  test("行の文が 1 文字違えば、行も変更もない", () => {
+    assert.deepEqual(rowSites(code, { ...row, text: "for (let k = 1; k <= 8; k++) {" }), {
+      lines: [],
+      sites: [],
+    });
+  });
+
+  test("行はあるが、その種類・元の文の変更がなければ、変更は空（行の番号は返す）", () => {
+    assert.deepEqual(rowSites(code, { ...row, from: "9" }), { lines: [2], sites: [] });
+    assert.deepEqual(rowSites(code, { ...row, kind: "remove !" }), { lines: [2], sites: [] });
+  });
+
+  test("同じ文の行が 2 つあれば、両方の変更を返す", () => {
+    const twice = codeLines(
+      `${text}\nfunction again(): void {\n  for (let k = 1; k <= 7; k++) {\n  }\n}`,
+    );
+    assert.deepEqual(
+      rowSites(twice, row).sites.map((s) => s.line),
+      [2, 8],
+    );
   });
 });

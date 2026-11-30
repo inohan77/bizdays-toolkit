@@ -15,19 +15,25 @@ import "./strict-warnings.ts";
  *   (to resume); --sites <file.json> to the sites listed in the file ([{ "file", "line", "pos", "from", "to" }]: the
  *   site of that line at the 0-based column pos, when given, whose text before and after the change are those).
  * The file is changed in place and written back after each site (also on SIGINT/SIGTERM); run it in a work tree that
- * nothing else uses at the same time.
- * Exit code: 0 = every change is found or recorded, 1 = a change neither found nor recorded (or, in a run of every
- * change since a tag, a row of the table that is not such a change), 2 = wrong arguments.
+ * nothing else uses at the same time. The writes are tried again on the transient errors of Windows
+ * (scripts/file-retry.ts); when a file cannot be written back, the run stops with its name and exit code 1.
+ * In a run of every change since a tag, each row of the table that is not among the changes of the run (a row added
+ * for an earlier version) is checked on its own: its change is made on the line of src whose code is the row's text,
+ * and the checks must all pass (otherwise the row is stale); a row whose line or change is not in src is stale too.
+ * Exit code: 0 = every change is found or recorded, 1 = a change neither found nor recorded, a stale row of the table
+ * (in a run of every change since a tag), or a file that could not be written back; 2 = wrong arguments.
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { writeFileRetrying } from "./file-retry.ts";
 import {
   applySite,
   changedLines,
   codeLines,
   isUnreachedStatement,
+  rowSites,
   sitesOf,
   type Site,
 } from "./mutate-parts.ts";
@@ -163,8 +169,18 @@ const node = process.execPath;
 const TEST = [node, "--import", "./scripts/strict-warnings.ts", "--test"];
 
 let current: { file: string; text: string } | null = null;
+/** Writes the changed file back; when that fails after the retries, stops the run with the file's name (exit 1) */
 const restore = (): void => {
-  if (current) writeFileSync(current.file, current.text);
+  if (!current) return;
+  const { file, text } = current;
+  try {
+    writeFileRetrying(file, text);
+  } catch (error) {
+    console.error(
+      `NG   could not write back ${file} (it is left changed; copy it back from the original): ${String(error)}`,
+    );
+    process.exit(1);
+  }
   current = null;
 };
 for (const signal of ["SIGINT", "SIGTERM"] as const)
@@ -173,6 +189,30 @@ for (const signal of ["SIGINT", "SIGTERM"] as const)
     process.exit(130);
   });
 
+/**
+ * Makes one change on a file, runs the checks until one fails, and writes the file back.
+ * @param file - The file of src.
+ * @param site - The change.
+ * @returns Whether a check failed (the change is found).
+ */
+const checksFail = (file: string, site: Site): boolean => {
+  const original = readFileSync(file, "utf8");
+  const lines = original.split("\n");
+  lines[site.line - 1] = applySite(lines[site.line - 1]!, site);
+  current = { file, text: original };
+  try {
+    writeFileRetrying(file, lines.join("\n"));
+    const units = unitTestsOf(file);
+    return (
+      (units.length > 0 && !run(TEST[0]!, [...TEST.slice(1), ...units])) ||
+      !run(node, ["node_modules/typescript/bin/tsc", "--noEmit"]) ||
+      !run(TEST[0]!, [...TEST.slice(1), "test/*.test.ts"])
+    );
+  } finally {
+    restore();
+  }
+};
+
 const started = Date.now();
 let found = 0;
 let survivorsRecorded = 0;
@@ -180,21 +220,7 @@ const unrecorded: string[] = [];
 const used = new Set<string>();
 for (let i = fromIndex - 1; i < planned.length; i++) {
   const { file, site, text } = planned[i]!;
-  const original = readFileSync(file, "utf8");
-  const lines = original.split("\n");
-  lines[site.line - 1] = applySite(lines[site.line - 1]!, site);
-  current = { file, text: original };
-  writeFileSync(file, lines.join("\n"));
-  let failed = false;
-  try {
-    const units = unitTestsOf(file);
-    failed =
-      (units.length > 0 && !run(TEST[0]!, [...TEST.slice(1), ...units])) ||
-      !run(node, ["node_modules/typescript/bin/tsc", "--noEmit"]) ||
-      !run(TEST[0]!, [...TEST.slice(1), "test/*.test.ts"]);
-  } finally {
-    restore();
-  }
+  const failed = checksFail(file, site);
   const where = `${file}:${site.line}:${site.column} ${site.kind}: ${site.from} -> ${site.to}`;
   if (failed) {
     found++;
@@ -215,17 +241,38 @@ const minutes = ((Date.now() - started) / 60_000).toFixed(1);
 console.log(
   `changes ${planned.length - (fromIndex - 1)}: found ${found}, not found and recorded ${survivorsRecorded}, not found and not recorded ${unrecorded.length} (${minutes} min)`,
 );
-// A row whose change a check finds now, or that is not among the changes of the run, is a stale row (only judged in
-// a run of every change since a tag: a run limited by --file, --kinds, --sites or --from does not see every row)
+// The rows of the table are judged only in a run of every change since a tag (a run limited by --file, --kinds,
+// --sites or --from does not see every row). A row used above is a change no check finds. Any other row (a row of an
+// earlier version, whose line is not changed since the tag) is checked on its own: its change is made where the
+// row's text is in src, and no check may fail
 const whole = base !== undefined && !only && !kinds && !listed && fromIndex === 1;
-const stale = whole ? table.filter((r) => !used.has(keyOf(r.file, r.text, r.kind, r.from))) : [];
+const stale: string[] = [];
+if (whole)
+  for (const r of table) {
+    if (used.has(keyOf(r.file, r.text, r.kind, r.from))) continue;
+    const name = `the row ${r.file} ${r.kind} ${r.from} of "${r.text}"`;
+    if (!existsSync(r.file)) {
+      stale.push(`${name}: the file is not in src`);
+      continue;
+    }
+    const { lines, sites } = rowSites(codeLines(readFileSync(r.file, "utf8")), r);
+    if (lines.length === 0) {
+      stale.push(`${name}: no line of the file has this text`);
+      continue;
+    }
+    if (sites.length === 0) {
+      stale.push(`${name}: the line ${lines.join(", ")} has no such change`);
+      continue;
+    }
+    const finding = sites.filter((s) => checksFail(r.file, s));
+    const where = sites.map((s) => `${r.file}:${s.line}:${s.column}`).join(", ");
+    if (finding.length > 0) stale.push(`${name}: a check finds the change at ${where}`);
+    else console.log(`verified ${name} at ${where}: no check fails (a row of an earlier version)`);
+  }
 if (unrecorded.length > 0 || stale.length > 0) {
   for (const u of unrecorded)
     console.error(`NG   ${u} is found by no check and is not in ${TABLE}`);
-  for (const r of stale)
-    console.error(
-      `NG   ${TABLE}: the row ${r.file} ${r.kind} ${r.from} of "${r.text}" is not a change no check finds`,
-    );
+  for (const s of stale) console.error(`NG   ${TABLE}: ${s} (a stale row)`);
   process.exit(1);
 }
 console.log(`OK   every change of the lines is found or recorded in ${TABLE}`);

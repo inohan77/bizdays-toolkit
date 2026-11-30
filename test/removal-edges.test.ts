@@ -4,7 +4,8 @@
  * and, on small random options whose dates and rules overlap, the removal check and the completeness of the
  * sequential removal of scripts/promise-claims.ts (T5). The days compared are every day of the diagnostic range
  * (test/support/promise-days.ts).
- * SMALL_OVERLAP_FULL=1 runs the full set of T5 (CI); otherwise 1 in 100 of it. With SMALL_OVERLAP_FULL=1,
+ * SMALL_OVERLAP_FULL=1 runs the full set of T5 (CI); otherwise 1 in 300 of it (1 in 100 until 0.32.10; reduced
+ * after 0.32.10 to make room in the time limit of pnpm check, the full set running in the removal-edges jobs of CI). With SMALL_OVERLAP_FULL=1,
  * SMALL_OVERLAP_PART=k/m runs only the options whose number leaves k - 1 when divided by m (CI splits the full set
  * into jobs of 10 minutes at most).
  */
@@ -234,7 +235,9 @@ function smallOverlap(rnd: (n: number) => number): [boolean, Obj] {
 
 const SMALL_RUNS = 3000;
 /** In pnpm check: 1 in this many of the full set */
-const EXTRACT = 100;
+const EXTRACT = 300;
+/** In pnpm check, these runs too: the trials that found a change of src/core/diagnose.ts that the smaller sample alone did not find, in the measurement after 0.32.10 (docs/development-log.md) */
+const T5_KEPT: ReadonlySet<number> = new Set([100, 1900, 2000]);
 const FULL = process.env["SMALL_OVERLAP_FULL"] === "1";
 const partText = process.env["SMALL_OVERLAP_PART"] ?? "1/1";
 const partMatch = /^(\d+)\/(\d+)$/.exec(partText);
@@ -243,14 +246,14 @@ if (!partMatch || Number(partMatch[1]) < 1 || Number(partMatch[1]) > Number(part
 const PART = { k: Number(partMatch[1]), m: Number(partMatch[2]) };
 if (!FULL && PART.m !== 1) throw new Error("SMALL_OVERLAP_PART needs SMALL_OVERLAP_FULL=1");
 
-test(`T5: 個別の日付と規則が重なる小さい設定の乱数で、出た規則をまとめて取り除いて結果が変わらず、取り除ける要素が残らない（${FULL ? (PART.m === 1 ? "全件" : `全件の ${PART.k}/${PART.m}`) : `${EXTRACT} 件に 1 件`}）`, () => {
+test(`T5: 個別の日付と規則が重なる小さい設定の乱数で、出た規則をまとめて取り除いて結果が変わらず、取り除ける要素が残らない（${FULL ? (PART.m === 1 ? "全件" : `全件の ${PART.k}/${PART.m}`) : `${EXTRACT} 件に 1 件と決めた試行`}）`, () => {
   const rnd = randomOf(20261129);
   const found: string[] = [];
   let checked = 0;
   let removed = 0;
   for (let run = 0; run < SMALL_RUNS; run++) {
     const [calendar, o] = smallOverlap(rnd);
-    if (!FULL && run % EXTRACT !== 0) continue;
+    if (!FULL && run % EXTRACT !== 0 && !T5_KEPT.has(run)) continue;
     if (run % PART.m !== PART.k - 1) continue;
     let list: ReturnType<typeof diagnose>;
     try {
@@ -270,8 +273,8 @@ test(`T5: 個別の日付と規則が重なる小さい設定の乱数で、出�
   assert.deepEqual(found.slice(0, 5), []);
   // The check is not empty
   assert.ok(
-    checked >= (FULL ? Math.floor(2500 / PART.m) : 25) &&
-      removed >= (FULL ? Math.floor(1000 / PART.m) : 8),
+    checked >= (FULL ? Math.floor(2500 / PART.m) : 8) &&
+      removed >= (FULL ? Math.floor(1000 / PART.m) : 3),
     `${checked} ${removed}`,
   );
 });

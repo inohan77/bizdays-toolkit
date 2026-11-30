@@ -39,6 +39,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { writeFileRetrying } from "./file-retry.ts";
 import { cell, copyEach, errorText } from "./tool-selftest-parts.ts";
 
 const repo = resolve(".");
@@ -72,10 +73,11 @@ function edit(file: string, change: (text: string) => string): void {
   const next = change(text);
   if (next === text)
     throw new Error(`${file}: the injection did not change the file (the target text is missing)`);
-  writeFileSync(path, next);
+  writeFileRetrying(path, next);
 }
+/** Puts the rewritten files back (the writes are tried again on the transient errors of Windows) */
 function restore(): void {
-  for (const [path, text] of saved) writeFileSync(path, text);
+  for (const [path, text] of saved) writeFileRetrying(path, text);
   saved.clear();
 }
 /** Replaces the first match only (edit fails when nothing matches) */
