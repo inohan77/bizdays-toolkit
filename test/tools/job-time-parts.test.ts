@@ -5,6 +5,7 @@ import { test } from "node:test";
 import {
   RETRY_WAIT_MS,
   durationOf,
+  failedLines,
   getWithRetry,
   judge,
   median,
@@ -115,4 +116,22 @@ test("ジョブの時間: GitHub の API の 5xx と通信の失敗は待って 
     calls: [-1],
     waits: [],
   });
+});
+
+test("取得に失敗した行の見出しは、分かっていればジョブの名前、なければ GITHUB_JOB を付ける", () => {
+  assert.deepEqual(
+    failedLines("取得に失敗した（x）", "promise-coverage-part (2)", "promise-coverage-part"),
+    [
+      "### ジョブの時間: promise-coverage-part (2)",
+      "",
+      "比べられなかった: 取得に失敗した（x）",
+      "",
+    ],
+  );
+  assert.equal(
+    failedLines("r", undefined, "promise-coverage-part")[0],
+    "### ジョブの時間: promise-coverage-part（行列の値は分からない）",
+  );
+  assert.equal(failedLines("r", undefined, undefined)[0], "### ジョブの時間");
+  assert.equal(failedLines("r", undefined, "")[0], "### ジョブの時間");
 });

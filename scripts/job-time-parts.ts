@@ -116,7 +116,21 @@ export async function getWithRetry(
   return result.body;
 }
 
-/** The lines for a failed fetch (not a failure; says that no comparison was possible) */
-export function failedLines(reason: string): string[] {
-  return ["### ジョブの時間", "", `比べられなかった: ${reason}`, ""];
+/**
+ * The lines for a failed fetch (not a failure; says that no comparison was possible). The heading has the name
+ * of the job when it is known (the name from the GitHub API, found before the failure), and otherwise the job's
+ * key in the workflow (GITHUB_JOB, without the matrix values) marked as such
+ */
+export function failedLines(
+  reason: string,
+  name: string | undefined,
+  key: string | undefined,
+): string[] {
+  const head =
+    name !== undefined
+      ? `### ジョブの時間: ${name}`
+      : key !== undefined && key !== ""
+        ? `### ジョブの時間: ${key}（行列の値は分からない）`
+        : "### ジョブの時間";
+  return [head, "", `比べられなかった: ${reason}`, ""];
 }

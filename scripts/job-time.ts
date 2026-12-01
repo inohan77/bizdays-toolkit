@@ -11,7 +11,7 @@
  *
  * Usage (CI only): node scripts/job-time.ts
  *   Environment: GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, RUNNER_NAME,
- *   GITHUB_STEP_SUMMARY (GITHUB_API_URL is used when set)
+ *   GITHUB_STEP_SUMMARY (GITHUB_API_URL is used when set; GITHUB_JOB names the job when the name is not known)
  */
 
 import "./strict-warnings.ts";
@@ -63,6 +63,9 @@ async function getJson(path: string): Promise<unknown> {
 const jobsOf = async (path: string): Promise<JobRecord[]> =>
   ((await getJson(`${path}?per_page=100`)) as { jobs: JobRecord[] }).jobs;
 
+/** The name of the current job (from the GitHub API), kept for the lines of a later failed fetch */
+let currentName: string | undefined;
+
 async function main(): Promise<string[]> {
   const repo = env("GITHUB_REPOSITORY");
   const runId = env("GITHUB_RUN_ID");
@@ -72,7 +75,12 @@ async function main(): Promise<string[]> {
     await jobsOf(`/repos/${repo}/actions/runs/${runId}/attempts/${env("GITHUB_RUN_ATTEMPT")}/jobs`)
   ).find((j) => j.runner_name === runner && j.status === "in_progress");
   if (current === undefined || current.started_at === null)
-    return failedLines(`今のジョブ（ランナー ${runner}）が見つからない`);
+    return failedLines(
+      `今のジョブ（ランナー ${runner}）が見つからない`,
+      undefined,
+      process.env["GITHUB_JOB"],
+    );
+  currentName = current.name;
   const elapsed = (now - Date.parse(current.started_at)) / 1000;
   const runs = (
     (await getJson(
@@ -95,7 +103,11 @@ let lines: string[];
 try {
   lines = await main();
 } catch (error) {
-  lines = failedLines(`取得に失敗した（${errorText(error)}）`);
+  lines = failedLines(
+    `取得に失敗した（${errorText(error)}）`,
+    currentName,
+    process.env["GITHUB_JOB"],
+  );
 }
 console.log(lines.join("\n"));
 const summary = process.env["GITHUB_STEP_SUMMARY"];
