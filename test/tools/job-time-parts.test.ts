@@ -9,6 +9,7 @@ import {
   getWithRetry,
   judge,
   median,
+  okResult,
 } from "../../scripts/job-time-parts.ts";
 
 const job = (started: string | null, completed: string | null) => ({
@@ -134,4 +135,60 @@ test("取得に失敗した行の見出しは、分かっていればジョブ�
   );
   assert.equal(failedLines("r", undefined, undefined)[0], "### ジョブの時間");
   assert.equal(failedLines("r", undefined, "")[0], "### ジョブの時間");
+});
+
+test("ジョブの時間: 本文の読み込みの途中で切れた応答は通信の失敗として 1 回だけ再試行し、JSON でない本文は再試行しない", async () => {
+  // A body cut in the middle (Node.js's fetch throws "terminated") is status 0 with the reason
+  assert.deepEqual(
+    await okResult(200, async () => {
+      throw new TypeError("terminated");
+    }),
+    { status: 0, error: "reading the body: terminated" },
+  );
+  // A whole body is parsed as JSON
+  assert.deepEqual(await okResult(200, async () => '{"jobs":[]}'), {
+    status: 200,
+    body: { jobs: [] },
+  });
+  // A body that is not JSON throws (not a temporary failure)
+  await assert.rejects(
+    okResult(200, async () => "<html>"),
+    (e: unknown) => e instanceof SyntaxError,
+  );
+  // Through getWithRetry: a cut body, then a whole body, gives the second body after one wait
+  const bodies = [null, '{"ok":true}'];
+  const waits: number[] = [];
+  let i = 0;
+  const body = await getWithRetry(
+    "/x",
+    () =>
+      okResult(200, async () => {
+        const b = bodies[i++];
+        if (b === null || b === undefined) throw new TypeError("terminated");
+        return b;
+      }),
+    async (ms) => {
+      waits.push(ms);
+    },
+  );
+  assert.deepEqual(
+    { body, waits, calls: i },
+    { body: { ok: true }, waits: [RETRY_WAIT_MS], calls: 2 },
+  );
+  // Two cut bodies throw with the reason (the caller turns it into the "could not compare" lines)
+  i = 0;
+  bodies[1] = null;
+  await assert.rejects(
+    getWithRetry(
+      "/x",
+      () =>
+        okResult(200, async () => {
+          const b = bodies[i++];
+          if (b === null || b === undefined) throw new TypeError("terminated");
+          return b;
+        }),
+      async () => {},
+    ),
+    { message: "GET /x: reading the body: terminated" },
+  );
 });

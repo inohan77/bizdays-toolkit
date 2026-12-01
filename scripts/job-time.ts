@@ -5,9 +5,9 @@
  * comparison was possible (item 6 of the section of RELEASING.md on adding a quality mechanism).
  *
  * The current job is the running job of the current run (attempt) whose runner name (RUNNER_NAME) is the same.
- * A temporary failure of the GitHub API (5xx, network failure) is retried once after 10 seconds (the wait is
- * part of this job's time). The exit code is always 0 (an API failure does not fail the job). The job needs the
- * permission actions: read.
+ * A temporary failure of the GitHub API (5xx, network failure, a body cut in the middle) is retried once after
+ * 10 seconds (the wait is part of this job's time). The exit code is always 0 (an API failure does not fail the
+ * job). The job needs the permission actions: read.
  *
  * Usage (CI only): node scripts/job-time.ts
  *   Environment: GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, RUNNER_NAME,
@@ -23,6 +23,7 @@ import {
   failedLines,
   getWithRetry,
   judge,
+  okResult,
   type JobRecord,
 } from "./job-time-parts.ts";
 
@@ -32,7 +33,10 @@ const env = (name: string): string => {
   return v;
 };
 
-/** GET of the GitHub API. A temporary failure (5xx, network failure) is retried once after a wait (getWithRetry) */
+/**
+ * GET of the GitHub API. A temporary failure (5xx, network failure, a body cut in the middle) is retried once
+ * after a wait (getWithRetry)
+ */
 async function getJson(path: string): Promise<unknown> {
   const api = process.env["GITHUB_API_URL"] ?? "https://api.github.com";
   // A configuration mistake (no GITHUB_TOKEN) is thrown outside the retry
@@ -51,7 +55,8 @@ async function getJson(path: string): Promise<unknown> {
         // Only a network failure (no response) is returned as a temporary failure
         return { status: 0, error: errorText(error) };
       }
-      if (response.ok) return { status: response.status, body: await response.json() };
+      // The body is read inside the retry: a connection closed in the middle of the body is a network failure
+      if (response.ok) return okResult(response.status, () => response.text());
       // The body of a failed response is closed without reading (no connection left open)
       await response.body?.cancel();
       return { status: response.status };

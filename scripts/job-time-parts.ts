@@ -5,6 +5,8 @@
  * section of RELEASING.md on adding a quality mechanism.
  */
 
+import { errorText } from "./tool-selftest-parts.ts";
+
 /** The ratio for a notice (how many times the recent median must be exceeded) */
 export const NOTICE_RATIO = 1.5;
 /** The number of recent runs compared */
@@ -91,7 +93,8 @@ export interface FetchResult {
 }
 
 /**
- * Fetches and, on a temporary failure (5xx, or status 0 for a network failure), waits RETRY_WAIT_MS and retries
+ * Fetches and, on a temporary failure (5xx, or status 0 for a network failure, including a body cut in the
+ * middle (okResult)), waits RETRY_WAIT_MS and retries
  * once. A second failure, or a 4xx (including 429, which waiting does not fix), throws (the caller turns it into
  * the "could not compare" lines). An error thrown by fetchOnce (a configuration mistake, a body that is not
  * JSON, ...) is not a temporary failure and is rethrown without a retry.
@@ -114,6 +117,25 @@ export async function getWithRetry(
     throw new Error(`GET ${label}: HTTP ${result.status}`);
   }
   return result.body;
+}
+
+/**
+ * The result of a successful response (2xx) whose body is read with readText. A failure while the body is read
+ * (the connection is closed in the middle; Node.js's fetch throws "terminated") is a network failure (status 0,
+ * retried by getWithRetry), because the body never arrived. A body that is not JSON is not a temporary failure:
+ * JSON.parse throws outside the reading, and getWithRetry rethrows it without a retry
+ */
+export async function okResult(
+  status: number,
+  readText: () => Promise<string>,
+): Promise<FetchResult> {
+  let text: string;
+  try {
+    text = await readText();
+  } catch (error) {
+    return { status: 0, error: `reading the body: ${errorText(error)}` };
+  }
+  return { status, body: JSON.parse(text) as unknown };
 }
 
 /**
