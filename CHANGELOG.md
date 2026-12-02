@@ -6,6 +6,12 @@ Entries from 0.31.0 are in English. Earlier entries remain in Japanese (their **
 
 ## [Unreleased]
 
+## [0.32.11] - 2026-12-02
+
+### Data
+
+- UK: the bank holidays of 2029 published by GOV.UK are included (`dataVersion: "2026-11"`, `confirmedThrough: 2029`). Their dates and names are the ones the rules predicted, so only `confirmed` changes: the holidays of 2029 now have `confirmed: true`, and with `unconfirmedHolidayPolicy: "throw"`, days in 2029 no longer throw `unconfirmed-holiday` for the UK providers (days of later years still do)
+
 ## [0.32.10] - 2026-11-30
 
 ### Fixed
@@ -1091,7 +1097,8 @@ This version rebuilds the `redundant` diagnostic so that the reported rules can 
 
 - 日本: 2026 年 2 月の官報（2027 年の春分・秋分の日）まで反映（`dataVersion: "2026-02"`、`confirmedThrough: 2027`）
 
-[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.10...HEAD
+[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.11...HEAD
+[0.32.11]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.10...v0.32.11
 [0.32.10]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.9...v0.32.10
 [0.32.9]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.8...v0.32.9
 [0.32.8]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.7...v0.32.8

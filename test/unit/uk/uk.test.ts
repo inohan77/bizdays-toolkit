@@ -216,8 +216,8 @@ describe("computeUkHolidays", () => {
     );
   });
   test("confirmed is false for years after the confirmed year", () => {
-    assert.ok(computeUkHolidays(ENG, 2028).every((h) => h.confirmed));
-    assert.ok(computeUkHolidays(ENG, 2029).every((h) => !h.confirmed));
+    assert.ok(computeUkHolidays(ENG, 2029).every((h) => h.confirmed));
+    assert.ok(computeUkHolidays(ENG, 2030).every((h) => !h.confirmed));
   });
   test("invalid-argument when the year is not an integer", () => {
     for (const year of ["2026", 2026.5, Number.NaN, null])
@@ -274,7 +274,7 @@ describe("createUkProvider", () => {
     assert.equal(provider.id, "GB-X");
     assert.equal(provider.timeZone, "Europe/London");
     assert.deepEqual(provider.supportedYears, { from: 1974, to: 2099 });
-    assert.equal(provider.confirmedThrough, 2028);
+    assert.equal(provider.confirmedThrough, 2029);
     assert.equal(typeof provider.dataVersion, "string");
     assert.deepEqual(provider.holidaysInYear(2026), computeUkHolidays(SCT, 2026));
   });

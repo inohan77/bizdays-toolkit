@@ -17,7 +17,8 @@
     "2025": "alphagov/frontend@609b0436",
     "2026": "alphagov/frontend@609b0436",
     "2027": "alphagov/frontend@609b0436",
-    "2028": "alphagov/frontend@609b0436"
+    "2028": "alphagov/frontend@609b0436",
+    "2029": "www.gov.uk (2026-12-02)"
   },
   "divisions": {
     "england-and-wales": [
@@ -718,6 +719,46 @@
       },
       {
         "date": "2028-12-26",
+        "title": "Boxing Day",
+        "notes": ""
+      },
+      {
+        "date": "2029-01-01",
+        "title": "New Year’s Day",
+        "notes": ""
+      },
+      {
+        "date": "2029-03-30",
+        "title": "Good Friday",
+        "notes": ""
+      },
+      {
+        "date": "2029-04-02",
+        "title": "Easter Monday",
+        "notes": ""
+      },
+      {
+        "date": "2029-05-07",
+        "title": "Early May bank holiday",
+        "notes": ""
+      },
+      {
+        "date": "2029-05-28",
+        "title": "Spring bank holiday",
+        "notes": ""
+      },
+      {
+        "date": "2029-08-27",
+        "title": "Summer bank holiday",
+        "notes": ""
+      },
+      {
+        "date": "2029-12-25",
+        "title": "Christmas Day",
+        "notes": ""
+      },
+      {
+        "date": "2029-12-26",
         "title": "Boxing Day",
         "notes": ""
       }
@@ -1510,6 +1551,51 @@
       },
       {
         "date": "2028-12-26",
+        "title": "Boxing Day",
+        "notes": ""
+      },
+      {
+        "date": "2029-01-01",
+        "title": "New Year’s Day",
+        "notes": ""
+      },
+      {
+        "date": "2029-01-02",
+        "title": "2nd January",
+        "notes": ""
+      },
+      {
+        "date": "2029-03-30",
+        "title": "Good Friday",
+        "notes": ""
+      },
+      {
+        "date": "2029-05-07",
+        "title": "Early May bank holiday",
+        "notes": ""
+      },
+      {
+        "date": "2029-05-28",
+        "title": "Spring bank holiday",
+        "notes": ""
+      },
+      {
+        "date": "2029-08-06",
+        "title": "Summer bank holiday",
+        "notes": ""
+      },
+      {
+        "date": "2029-11-30",
+        "title": "St Andrew’s Day",
+        "notes": ""
+      },
+      {
+        "date": "2029-12-25",
+        "title": "Christmas Day",
+        "notes": ""
+      },
+      {
+        "date": "2029-12-26",
         "title": "Boxing Day",
         "notes": ""
       }
@@ -2382,6 +2468,56 @@
       },
       {
         "date": "2028-12-26",
+        "title": "Boxing Day",
+        "notes": ""
+      },
+      {
+        "date": "2029-01-01",
+        "title": "New Year’s Day",
+        "notes": ""
+      },
+      {
+        "date": "2029-03-19",
+        "title": "St Patrick’s Day",
+        "notes": "Substitute day"
+      },
+      {
+        "date": "2029-03-30",
+        "title": "Good Friday",
+        "notes": ""
+      },
+      {
+        "date": "2029-04-02",
+        "title": "Easter Monday",
+        "notes": ""
+      },
+      {
+        "date": "2029-05-07",
+        "title": "Early May bank holiday",
+        "notes": ""
+      },
+      {
+        "date": "2029-05-28",
+        "title": "Spring bank holiday",
+        "notes": ""
+      },
+      {
+        "date": "2029-07-12",
+        "title": "Battle of the Boyne (Orangemen’s Day)",
+        "notes": ""
+      },
+      {
+        "date": "2029-08-27",
+        "title": "Summer bank holiday",
+        "notes": ""
+      },
+      {
+        "date": "2029-12-25",
+        "title": "Christmas Day",
+        "notes": ""
+      },
+      {
+        "date": "2029-12-26",
         "title": "Boxing Day",
         "notes": ""
       }

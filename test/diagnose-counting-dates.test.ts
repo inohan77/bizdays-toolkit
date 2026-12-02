@@ -256,7 +256,7 @@ test("0.32.8 P11: 長い臨時営業日の内側の月でだけ当てはまる�
 test('0.32.8 P10: unconfirmedHolidayPolicy: "throw" で、取り除くと未確定の祝日で例外になる日ができる規則を redundant にしない（日本・英国。"accept" では出る）', () => {
   for (const [provider, day] of [
     [jp, "2028-09-23"],
-    [england, "2029-03-31"],
+    [england, "2030-04-20"],
   ] as const) {
     const options = {
       holidayProvider: provider,

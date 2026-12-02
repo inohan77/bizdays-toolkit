@@ -74,9 +74,9 @@ export type UkDivision = "england-and-wales" | "scotland" | "northern-ireland";
 /** @internal Supported years */
 export const SUPPORTED_YEARS = Object.freeze({ from: 1974, to: 2099 });
 /** @internal The last year for which GOV.UK publishes dates */
-export const CONFIRMED_THROUGH = 2028;
-/** @internal Year and month of the reflected GOV.UK data (Scotland's World Cup bank holiday of 2026 added) */
-export const DATA_VERSION = "2026-02";
+export const CONFIRMED_THROUGH = 2029;
+/** @internal Year and month of the reflected GOV.UK data (the dates of 2029 published) */
+export const DATA_VERSION = "2026-11";
 
 interface Entry {
   readonly date: DateString;

@@ -494,9 +494,14 @@ const CASES: readonly Case[] = [
   },
   {
     tool: "data-compare",
-    name: "許していない祝日のデータの差分（ビルド済みの dist の祝日の名前を 1 つ変える）",
+    name: "許していない祝日のデータの差分（ビルド済みの dist の祝日の名前を 1 つ変え、CHANGELOG の Data の見出しを外す）",
     args: TOOLS["data-compare"]!,
-    inject: () => edit("dist/jp/rules.js", replaceOnce('"元日"', '"元日（壊した名前）"')),
+    inject: () => {
+      edit("dist/jp/rules.js", replaceOnce('"元日"', '"元日（壊した名前）"'));
+      // A version that publishes data (0.32.11) has "### Data" in its CHANGELOG section, which allows any data
+      // difference; the category headings of the current sections are taken out, as in the cases of check-claims
+      edit("CHANGELOG.md", withoutUserFacingSections);
+    },
     expect: "「### Data」がない",
   },
   {
