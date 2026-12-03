@@ -38,6 +38,12 @@ export interface InventoryGroup {
   readonly seed: number;
   readonly runs: number;
   readonly asOf: boolean;
+  /**
+   * Whether the options also take one of the shapes of the ends added in 0.33.0 (providers whose supported years do
+   * not overlap, closed dates to the edges of the judgeable days, rules ending soon after asOf, a long block of
+   * holidays, holidayPolicy not written); the groups without it make the same options as before
+   */
+  readonly ends?: boolean;
 }
 
 /**
@@ -73,6 +79,8 @@ export const INVENTORY_GROUPS: readonly InventoryGroup[] = [
     runs: 120,
     asOf: true,
   })),
+  { name: "cal-ends-1", kind: "calendar", seed: 1, runs: 120, asOf: true, ends: true },
+  { name: "sch-ends-1", kind: "schedule", seed: 1, runs: 120, asOf: true, ends: true },
 ];
 
 /**
@@ -102,8 +110,8 @@ export const COVERAGE_RUN_NAMES: readonly string[] = [
 export const COVERAGE_PARTS: readonly (readonly string[])[] = [
   ["properties-others", "inventory-sch-asof-4", "inventory-cal-asof-5"],
   ["properties-longest", "inventory-sch-asof-7", "inventory-cal-asof-6"],
-  ["inventory-cal-1", "inventory-cal-2"],
-  ["inventory-cal-3", "inventory-cal-4"],
+  ["inventory-cal-1", "inventory-cal-2", "inventory-cal-ends-1"],
+  ["inventory-cal-3", "inventory-cal-4", "inventory-sch-ends-1"],
   ["inventory-cal-5", "inventory-sch-1"],
   ["inventory-sch-2", "inventory-sch-3"],
   ["inventory-sch-4", "inventory-sch-5"],

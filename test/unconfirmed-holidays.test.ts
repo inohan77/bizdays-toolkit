@@ -154,7 +154,11 @@ test("unconfirmedHolidayPolicy: 設定の値の誤りと、判定に祝日を使
         unconfirmedHolidayPolicy: "throw",
       }),
     ),
-    [["info", "redundant", "unconfirmedHolidayPolicy"]],
+    // holidayPolicy is not written, so holidays take the weekday values: holidays-ignored too (0.33.0)
+    [
+      ["info", "redundant", "unconfirmedHolidayPolicy"],
+      ["info", "holidays-ignored", "holidayPolicy"],
+    ],
     "holiday: weekday で祝日の規則がない",
   );
   for (const options of [

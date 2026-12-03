@@ -148,6 +148,7 @@ package.json の `exports` の各エントリーが公開する、次の名前�
 | `holiday`      | `holidays`    | 名詞           | 項目: `Holiday`・`true`                                                                       | 祝日の提供元が返す祝日（会社の休業日は含まない）。複数形は祝日の一覧      |
 | `id`           |               | 略号           |                                                                                               | 識別子                                                                    |
 | `ignore`       |               | 動詞           |                                                                                               | 使わない（判定に使わない）                                                |
+| `ignored`      |               | 過去分詞       |                                                                                               | 使われない（祝日が値に使われない）                                        |
 | `in`           |               | 前置詞         |                                                                                               | 「…の中の」                                                               |
 | `info`         |               | 名詞（不可算） |                                                                                               | 情報                                                                      |
 | `input`        | `inputs`      | 名詞           |                                                                                               | 日付・日時として受け付ける値                                              |
@@ -174,6 +175,7 @@ package.json の `exports` の各エントリーが公開する、次の名前�
 | `migrate`      |               | 動詞           |                                                                                               | 旧名の設定を新名の設定に書き換える                                        |
 | `migration`    | `migrations`  | 名詞           |                                                                                               | 設定の書き換えの結果                                                      |
 | `month`        | `months`      | 名詞           |                                                                                               | 月（1〜12、または `"YYYY-MM"`）                                           |
+| `more`         |               | 副詞           |                                                                                               | （`no more` で）もう…ない                                                 |
 | `moselle`      |               | 固有名詞       |                                                                                               | Moselle（Alsace-Moselle）                                                 |
 | `n`            |               | 名詞（不可算） | 項目: `number`                                                                                | 回数・日数を表す整数                                                      |
 | `name`         | `names`       | 名詞           | 項目: `string`・`Record`                                                                      | 文字列の名称                                                              |

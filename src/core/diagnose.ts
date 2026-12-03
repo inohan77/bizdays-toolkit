@@ -54,6 +54,7 @@ import {
   matchMonthDay,
   matchPattern,
   partsOf,
+  weekdayOfDayNumber,
   type AnnualRule,
   type BasisOfMonth,
   type CompiledPeriod,
@@ -106,6 +107,13 @@ export type KnownDiagnosticCode =
   | "redundant"
   /** A rule or date that ended before the reference date (asOf) (a candidate for tidying up) */
   | "expired"
+  /**
+   * A recurring rule or annual date whose effective period ends within the diagnostic range but that matches no
+   * day from the reference date (asOf) to that end
+   */
+  | "no-more-matches"
+  /** A holiday provider of a schedule that changes no value (holidayPolicy is not written) */
+  | "holidays-ignored"
   /**
    * A weekday rule of the same options is not part of the counting basis of an nth-business-day rule (that
    * weekday is counted as a business day)
@@ -1236,12 +1244,14 @@ export function dropUnsure(
  * @param c - Receives the issues.
  * @param original - Compiled options without errors.
  * @param isCalendar - true for a business calendar (enables `no-business-day`).
+ * @param asOf - Reference day number of `{ asOf }` (enables `no-more-matches`), or null.
  * @internal
  */
 export function analyze<Value, Kind extends string>(
   c: IssueCollector,
   original: CompiledSchedule<Value, Kind>,
   isCalendar: boolean,
+  asOf: number | null = null,
 ): void {
   // The days that cannot be judged are decided before any rule is evaluated, by evaluating the bases directly
   // (a basis does not depend on recurring rules, so the order of the rules and of the removal does not matter).
@@ -1258,7 +1268,7 @@ export function analyze<Value, Kind extends string>(
   const dated = unjudgeableInDates(compiled);
   const unsure = unsureOf(original, unknown, dated.days);
   const from = c.issues.length;
-  analyzeRules(c, compiled, isCalendar, unsure);
+  analyzeRules(c, compiled, isCalendar, unsure, asOf);
   dropUnsure(c, from, unsure, recorded, {
     days: unknown.days,
     months: new Set([...unknown.months, ...dated.months]),
@@ -1915,14 +1925,72 @@ export function reportNoBusinessDay<Value, Kind extends string>(
       (withDates !== null && inRanges(dateUnits, n) && open(withDates, n));
     return found;
   });
+  const judge = judgeableSpan(compiled.source as HolidaySource<string>);
+  const years = yearsText([{ from: yearOf(judge.from), to: yearOf(judge.to) }]);
   if (!found) {
     c.warning(
       "no-business-day",
       "",
-      `No day is a business day with these options (checked ${window.label}); ` +
-        "searching for a business day throws",
+      `No day of ${years} is a business day with these options (checked ${window.label}); ` +
+        `a search for a business day finds none in ${years}`,
     );
+    return;
   }
+  reportClosedToEdges(ctx, noDates, judge, years);
+}
+
+/**
+ * The part of {@link reportNoBusinessDay} for closed specific dates that run to the edges of the judgeable span
+ * (from on or before its first day, or to on or after its last day): a business day can only lie between them
+ * (lo..hi). Reports `no-business-day` when lo..hi has no judgeable day, or when the rules (judged without the
+ * specific dates) leave no business day in it. The second check is skipped with rules that count nth business
+ * days on the own options and specific dates (the dates move the count). A day whose judgement throws counts as a
+ * possible business day.
+ * @param ctx - The rule context (no openDates).
+ * @param noDates - Resolver of the options without specific dates.
+ * @param judge - {@link judgeableSpan} of the options (not empty).
+ * @param years - Label of the years of `judge`.
+ * @internal
+ * @see decisions.md #30
+ */
+export function reportClosedToEdges<Value, Kind extends string>(
+  ctx: RuleContext<Value, Kind>,
+  noDates: Resolver<Value, Kind>,
+  judge: Range,
+  years: string,
+): void {
+  const { c, compiled } = ctx;
+  const closed = compiled.dates.filter((r) => r.value === false);
+  const left = closed.filter((r) => r.from <= judge.from);
+  const right = closed.filter((r) => r.to >= judge.to);
+  if (left.length === 0 && right.length === 0) return;
+  const from = Math.max(judge.from, ...left.map((r) => r.to + 1));
+  const to = Math.min(judge.to, ...right.map((r) => r.from - 1));
+  if (from > to) {
+    c.warning(
+      "no-business-day",
+      "",
+      `No day of ${years} is a business day with these options: specific dates close every day of these years; ` +
+        `a search for a business day finds none in ${years}`,
+    );
+    return;
+  }
+  if (compiled.recurring.some((r) => r.businessDays !== null && r.basis === null)) return;
+  for (let n = from; n <= to; n++) {
+    try {
+      if (noDates(dateOfDayNumber(n)).day.value === true) return;
+    } catch (error) {
+      if (error instanceof InternalError) throw error;
+      return;
+    }
+  }
+  c.warning(
+    "no-business-day",
+    "",
+    `No day of ${years} is a business day with these options: the rules leave no business day in the years ` +
+      `checked (${yearsText([{ from: yearOf(from), to: yearOf(to) }])}) and specific dates close the other days; ` +
+      `a search for a business day finds none in ${years}`,
+  );
 }
 
 /**
@@ -2392,6 +2460,7 @@ export function decidesOn<Value, Kind extends string>(
  * @param compiled - Compiled options (bases guarded).
  * @param isCalendar - true for a business calendar.
  * @param unsure - Predicate of {@link unsureOf}; such diagnostics are not reported and the rules are not removed.
+ * @param asOf - Reference day number of `{ asOf }` (enables {@link reportNoMoreMatches}), or null.
  * @internal
  * @see decisions.md #16, #17, #30, #31
  */
@@ -2400,6 +2469,7 @@ export function analyzeRules<Value, Kind extends string>(
   compiled: CompiledSchedule<Value, Kind>,
   isCalendar: boolean,
   unsure: (code: string, path: string) => boolean = () => false,
+  asOf: number | null = null,
 ): void {
   if (!checkProviderData(c, compiled.source as HolidaySource<string>)) return;
   const ctx = createRuleContext(c, compiled, unsure);
@@ -2411,6 +2481,189 @@ export function analyzeRules<Value, Kind extends string>(
   reportCountingBasis(ctx);
   if (isCalendar) reportNoBusinessDay(ctx);
   reportRedundant(ctx);
+  if (asOf !== null) reportNoMoreMatches(ctx, asOf);
+}
+
+/**
+ * Whether the holidays every provider involved returns are confirmed through `year`: the providers of the
+ * options and, for an nth-business-day rule with a basis calendar, the providers of that calendar (and of the
+ * bases inside it). A provider without `confirmedThrough` counts as confirmed. A basis whose contents are unknown
+ * (not created by this library) is never confirmed.
+ * @param source - Providers of the options.
+ * @param calendar - The basis calendar of the rule, or null.
+ * @param year - Last year that must be confirmed.
+ * @internal
+ */
+export function holidaysConfirmedThrough(
+  source: HolidaySource<string>,
+  calendar: object | null,
+  year: number,
+): boolean {
+  if (
+    !source.providers.every((p) => p.confirmedThrough === undefined || p.confirmedThrough >= year)
+  )
+    return false;
+  if (calendar === null) return true;
+  const parts = partsOf(calendar);
+  if (parts === undefined) return false;
+  if (Array.isArray(parts))
+    return parts.every((p: object) =>
+      holidaysConfirmedThrough({ providers: [] } as never, p, year),
+    );
+  const inner = parts as CompiledSchedule<unknown, string>;
+  return (
+    holidaysConfirmedThrough(inner.source as HolidaySource<string>, null, year) &&
+    inner.recurring.every(
+      (r) =>
+        r.calendar === null ||
+        holidaysConfirmedThrough({ providers: [] } as never, r.calendar, year),
+    )
+  );
+}
+
+/**
+ * Reports `no-more-matches` (info) for each recurring rule and annual date whose effective period ends from
+ * `asOf` to the end of the judgeable span (within the diagnostic range) and that matches no day from a start day
+ * S to that end. S is `asOf`, moved earlier when a day before `asOf` can still affect results: for
+ * "after-holiday" rules, to the first day of the block of holidays and skipped weekdays that ends the day before
+ * `asOf` (the original day is matched; it moves past the block),
+ * and, for annual dates with rules that count nth business days on the own options, to the first day of the
+ * month of `asOf` (month rules) and 6 days before it (week rules) (as checkExpired moves the end later).
+ * Not reported for a rule already reported, unused or unsure, nor for a rule whose result depends on holidays
+ * (holiday-based or nth business day) unless they are confirmed through its end. A day whose judgement throws
+ * counts as a match.
+ * @param ctx - The rule context.
+ * @param asOf - Reference day number.
+ * @internal
+ * @see decisions.md #13, #16, #30
+ */
+export function reportNoMoreMatches<Value, Kind extends string>(
+  ctx: RuleContext<Value, Kind>,
+  asOf: number,
+): void {
+  const { c, compiled, unused, unsure, lookup, basis, basisNoDates, dateUnits } = ctx;
+  const source = compiled.source as HolidaySource<string>;
+  const judge = judgeableSpan(source);
+  // Only these codes already tell that the rule can be removed or does not take effect (counting-basis and the
+  // like do not)
+  const removable = new Set(["expired", "never-matches", "shadowed", "redundant", "out-of-range"]);
+  const reported = new Set(c.issues.filter((i) => removable.has(i.code)).map((i) => i.path));
+  // A lookup that throws is not hidden (unlike holidayOfSafe): the day counts as a match below
+  const holidayOf = (date: DateString): Holiday<string> | undefined => lookup.holidayOfDate(date);
+  const counting = compiled.recurring.filter((r) => r.businessDays !== null && r.basis === null);
+  let annualStart = asOf;
+  if (counting.some((r) => r.weekStart === null))
+    annualStart = dayNumberOf(`${dateOfDayNumber(asOf).slice(0, 7)}-01`);
+  if (counting.some((r) => r.weekStart !== null)) annualStart = Math.min(annualStart, asOf - 6);
+  // The scan of an "after-holiday" rule starts at the first day of the block that ends the day before asOf (see
+  // moveBlockStart). A block longer than MAX_HOLIDAY_RUN days makes the judgement after it throw; the original
+  // day is then inside the scan and counts as a match
+  const target = (path: string, end: number | null): end is number =>
+    end !== null &&
+    end >= asOf &&
+    end <= judge.to &&
+    !reported.has(path) &&
+    !unsure("never-matches", path);
+  const report = (path: string, end: number): void =>
+    c.info(
+      "no-more-matches",
+      path,
+      `This rule matches no day from ${dateOfDayNumber(asOf)} to the end of its effective period (${dateOfDayNumber(end)}); it no longer affects results and can be removed if the past need not be reproduced`,
+    );
+  for (const rule of compiled.recurring) {
+    const end = rule.effectiveTo;
+    if (unused.has(rule) || !target(rule.path, end)) continue;
+    const holidayBased = isHolidayBasedRule(rule);
+    const businessDayBased = rule.businessDays !== null;
+    if (
+      (holidayBased || businessDayBased) &&
+      !holidaysConfirmedThrough(source, businessDayBased ? rule.calendar : null, yearOf(end))
+    )
+      continue;
+    const from =
+      rule.holidayOverlapPolicy === "after-holiday"
+        ? moveBlockStart(lookup, asOf, rule.skipWeekdays, judge.from)
+        : asOf;
+    if (from === null) continue;
+    const start = Math.max(from, rule.effectiveFrom ?? judge.from, judge.from);
+    let found = false;
+    for (let n = start; n <= end && !found; n++) {
+      const date = dateOfDayNumber(n);
+      try {
+        found = holidayBased
+          ? matchPattern(rule, date, holidayOf, undefined, lookup.fromJp)
+          : businessDayBased
+            ? matchPattern(rule, date, undefined, basis) ||
+              (basisNoDates !== basis &&
+                !inRanges(dateUnits, n) &&
+                matchPattern(rule, date, undefined, basisNoDates))
+            : matchPattern(rule, date);
+      } catch (error) {
+        if (error instanceof InternalError) throw error;
+        found = true;
+      }
+    }
+    if (!found) report(rule.path, end);
+  }
+  for (const rule of compiled.annual) {
+    const end = rule.effectiveTo;
+    if (!target(rule.path, end)) continue;
+    const start = Math.max(annualStart, rule.effectiveFrom ?? judge.from, judge.from);
+    let found = false;
+    for (let n = start; n <= end && !found; n++)
+      found = matchMonthDay(rule, dateOfDayNumber(n).slice(5));
+    if (!found) report(rule.path, end);
+  }
+}
+
+/**
+ * The first day of the block of holidays and skipped weekdays that ends the day before `asOf`. An
+ * "after-holiday" day o moves to the first day on or after it that is neither a holiday nor a skipped weekday, so
+ * it falls on or after `asOf` exactly when every day from o to the day before `asOf` is such a day. Holidays of
+ * every kind count, and so do unconfirmed ones when `lookup` accepts them (a longer block, on the safe side).
+ * @param lookup - Holiday lookup.
+ * @param asOf - Reference day number.
+ * @param skip - Skipped weekdays of the rule, or null.
+ * @param firstDay - First judgeable day number.
+ * @returns `asOf` when the day before it is in no block; null when the block reaches `firstDay` or a lookup throws
+ *   (an earlier day may move past `asOf`).
+ * @throws InternalError on a defect of the lookup.
+ * @internal
+ * @see decisions.md #13, #30
+ */
+export function moveBlockStart<Kind extends string>(
+  lookup: Lookup<Kind>,
+  asOf: number,
+  skip: ReadonlySet<number> | null,
+  firstDay: number,
+): number | null {
+  for (let n = asOf - 1; n >= firstDay; n--) {
+    try {
+      if (
+        lookup.holidayOfDate(dateOfDayNumber(n)) === undefined &&
+        !skip?.has(weekdayOfDayNumber(n))
+      )
+        return n + 1;
+    } catch (error) {
+      if (error instanceof InternalError) throw error;
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Whether the supported years of the holiday providers have no year in common with outOfRangePolicy "throw"
+ * (every judgement throws out-of-range).
+ * @param source - Providers of the options.
+ * @returns true with two or more providers whose supported years do not overlap.
+ * @internal
+ * @see decisions.md #31
+ */
+export function providersDisjoint(source: HolidaySource<string>): boolean {
+  if (source.outOfRangePolicy !== "throw" || source.providers.length < 2) return false;
+  const years = source.providers.map((p) => p.supportedYears);
+  return Math.max(...years.map((y) => y.from)) > Math.min(...years.map((y) => y.to));
 }
 
 /**
@@ -2510,17 +2763,36 @@ export function checkExpired<Value, Kind extends string>(
   // (MAX_HOLIDAY_RUN days later) is taken as the end (on the safe side. decisions.md #30).
   // Recurring rules are not part of the basis of counting rules (the options without recurring rules), so they
   // do not change the count
+  // A block of holidays longer than MAX_HOLIDAY_RUN days makes the judgement of the day after it throw, so the
+  // rule can still change that day (from throwing to a result): it is not reported when the block that ends the
+  // day before asOf starts on or before its last day (0.33.0; holidays are looked up only for this, and only
+  // when the day before asOf is a judgeable day)
+  const source = compiled.source as HolidaySource<string>;
+  const span = judgeableSpan(source);
+  let lookup: Lookup<Kind> | undefined;
+  const longBlockReaches = (skip: ReadonlySet<number> | null, last: number): boolean => {
+    if (source.providers.length === 0 || asOf - 1 > span.to || asOf - 1 < span.from) return false;
+    lookup ??= createHolidayLookup({ ...compiled.source, unconfirmedHolidayPolicy: "accept" });
+    const start = moveBlockStart(lookup, asOf, skip, span.from);
+    return start === null || start <= last;
+  };
   for (const r of compiled.recurring)
-    if (r.effectiveTo !== null)
+    if (r.effectiveTo !== null) {
+      const after = r.holidayOverlapPolicy === "after-holiday";
+      if (
+        after &&
+        r.effectiveTo + MAX_HOLIDAY_RUN < asOf &&
+        longBlockReaches(r.skipWeekdays, r.effectiveTo)
+      )
+        continue;
       ended(
         r.path,
         r.effectiveTo,
         "rule",
-        r.holidayOverlapPolicy === "after-holiday"
-          ? r.effectiveTo + MAX_HOLIDAY_RUN
-          : r.effectiveTo,
+        after ? r.effectiveTo + MAX_HOLIDAY_RUN : r.effectiveTo,
         `a day moved by "after-holiday" falls at most ${MAX_HOLIDAY_RUN} days after it`,
       );
+    }
 }
 
 /**
@@ -2552,7 +2824,9 @@ export function checkUnconfirmedOption<Value, Kind extends string>(
  * @param c - Collector holding the validation issues.
  * @param compiled - Compiled options, or undefined when compilation failed.
  * @param isCalendar - true for a business calendar.
- * @param asOf - Day number for `expired`, or null.
+ * @param asOf - Day number for `expired` and `no-more-matches`, or null.
+ * @param holidayPolicyWritten - For a schedule, whether holidayPolicy (or its old name) was written; without it
+ *   `holidays-ignored` can be reported.
  * @returns Frozen diagnostics. With validation errors, only those. Otherwise `expired`, the
  *   unconfirmedHolidayPolicy check and the rule diagnostics; if a provider throws during the rule diagnostics,
  *   their partial issues are replaced by one error at "holidayProvider" (`out-of-range` or `invalid-provider-data`).
@@ -2565,13 +2839,42 @@ export function run<Value, Kind extends string>(
   compiled: CompiledSchedule<Value, Kind> | undefined,
   isCalendar: boolean,
   asOf: number | null,
+  holidayPolicyWritten = true,
 ): readonly Diagnostic[] {
   if (compiled && !c.hasErrors) {
     if (asOf !== null) checkExpired(c, compiled, asOf);
     checkUnconfirmedOption(c, compiled);
+    const source = compiled.source as HolidaySource<string>;
     const before = c.issues.length;
     try {
-      analyze(c, compiled, isCalendar);
+      if (providersDisjoint(source)) {
+        // No day can be judged: the rule and date checks are not run (they would have no meaning, and the fixes
+        // of their out-of-range items cannot be carried out). The data of the providers is still checked
+        const list = source.providers.map(
+          (p) => `${p.id} ${p.supportedYears.from}-${p.supportedYears.to}`,
+        );
+        c.warning(
+          "out-of-range",
+          "holidayProvider",
+          `The supported years of the holiday providers do not overlap (${list.join(", ")}); evaluating any day throws. Use holiday providers whose supported years overlap, or set outOfRangePolicy: "ignore" to evaluate the days outside them without holidays`,
+        );
+        checkProviderData(c, source);
+      } else {
+        analyze(c, compiled, isCalendar, asOf);
+        if (
+          !isCalendar &&
+          !holidayPolicyWritten &&
+          source.providers.length > 0 &&
+          resultIgnoresHolidays(compiled) &&
+          !c.issues.some((i) => i.severity === "error")
+        ) {
+          c.info(
+            "holidays-ignored",
+            "holidayPolicy",
+            'The holiday provider does not change the values: holidayPolicy is not written, so holidays take the weekday values; write holidayPolicy: { value } or { sameAs } to give holidays their own value, or holidayPolicy: "ignore" to keep this',
+          );
+        }
+      }
     } catch (error) {
       // A defect would be hidden if reported as a provider error, so it is rethrown
       if (error instanceof InternalError) throw error;
@@ -2642,5 +2945,11 @@ export function diagnoseSchedule(
   const { asOf } = compileDiagnoseOptions(diagnoseOptions);
   const c = new IssueCollector();
   const compiled = compileScheduleOptions<unknown, string>(c, options);
-  return run(c, compiled, false, asOf);
+  // holidayPolicy counts as written also under its old name (an explicit undefined is the same as omitting it)
+  const raw = isOptionsObject(options) ? (options as Record<string, unknown>) : {};
+  const written = RENAMED_KEYS.filter((r) => r.place === "schedule" && r.to === "holidayPolicy")
+    .map((r) => r.from)
+    .concat("holidayPolicy")
+    .some((key) => raw[key] !== undefined);
+  return run(c, compiled, false, asOf, written);
 }

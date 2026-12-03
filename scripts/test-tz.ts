@@ -60,6 +60,8 @@ export const TZ_EXCLUDED: Readonly<Record<string, string>> = {
     "テストの側で Date から暦日の文字列を作るだけで、ライブラリには暦日を渡す",
   "test/null-and-holes.test.ts":
     "Temporal の形の時刻は、分の値の誤りの code を確かめるだけで、暦日・瞬間の変換の結果を見ない",
+  "test/diagnose-no-business-day-dates.test.ts":
+    "Date は、確かめる年の日を UTC で並べて日付の文字列を作るためだけに使う（Date.parse の UTC の文字列と toISOString。結果は TZ に依存しない）",
   "test/diagnose.test.ts": "new Date(0) はスケジュールの値として渡すだけ（日付の入力ではない）",
   "test/diagnose-unjudgeable.test.ts":
     "テストの側で UTC の日数から暦日を作るだけで、ライブラリには暦日を渡す",

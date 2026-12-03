@@ -1,14 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createCalendar, isBizdaysError, type CalendarOptions } from "../src/index.ts";
+import {
+  createCalendar,
+  createSchedule,
+  isBizdaysError,
+  type CalendarOptions,
+  type HolidayProvider,
+} from "../src/index.ts";
 import { SHORT_PROVIDER } from "./support/provider.ts";
 import { diagnoseCalendar, diagnoseSchedule } from "../src/diagnose/index.ts";
+import { jp } from "../src/jp/index.ts";
+import { sg } from "../src/sg/index.ts";
 
 const brief = (list: readonly { severity: string; code: string; path: string }[]) =>
   list.map((d) => [d.severity, d.code, d.path]);
 
-// expired follows from comparing day numbers alone and looks up no holiday (decisions.md #30), so it is checked
-// with the short provider (2025-2027)
+// expired follows from comparing day numbers (holidays are looked up only to withhold it after a block of holidays
+// longer than 31 days. decisions.md #30), so it is checked with the short provider (2025-2027)
 const options = {
   holidayProvider: SHORT_PROVIDER,
   closedWeekdays: [0, 6],
@@ -40,11 +48,13 @@ test("asOf: 基準日より前に終わった規則・日付が info の expired
     ["info", "expired", "closedAnnualDates[0]"],
     ["info", "expired", "closedRecurringRules[0]"],
   ]);
-  // A last day equal to the reference date is not expired (effective through that day)
+  // A last day equal to the reference date is not expired (effective through that day). The summer closing of
+  // 2026 (August 13-16) has passed by then, so it matches no day to its end: no-more-matches (0.33.0)
   assert.deepEqual(brief(diagnoseCalendar(options, { asOf: "2026-12-31" })), [
     ["info", "expired", "openDates[0]"],
     ["info", "expired", "closedDates[0]"],
     ["info", "expired", "closedDates[1]"],
+    ["info", "no-more-matches", "closedAnnualDates[0]"],
   ]);
   const d = diagnoseCalendar(options, { asOf: "2027-10-23" }).find(
     (x) => x.path === "closedRecurringRules[0]",
@@ -54,8 +64,10 @@ test("asOf: 基準日より前に終わった規則・日付が info の expired
 });
 
 test("asOf: スケジュールでも同じ。redundant などとは独立に返す", () => {
+  // holidayPolicy "ignore": holidays change no value, which holidays-ignored would report otherwise (0.33.0)
   const schedule = {
     holidayProvider: SHORT_PROVIDER,
+    holidayPolicy: "ignore" as const,
     weekdayValues: [0, 1, 1, 1, 1, 1, 0],
     dates: [{ date: "2026-01-02", value: 0 }],
     annualDates: [{ from: "08-13", to: "08-16", value: 0, effectiveTo: "2026-12-31" }],
@@ -217,4 +229,378 @@ test("asOf: 第 n 営業日を数える規則があれば、日付は数え方�
   assert.deepEqual(brief(diagnoseSchedule(schedule, { asOf: "2026-07-21" })), [
     ["info", "expired", "dates[0]"],
   ]);
+});
+
+// ------------------------------------------------------------
+// no-more-matches (0.33.0. decisions.md #30): a rule whose effective period ends within the diagnostic range but
+// that matches no day from asOf to that end
+// ------------------------------------------------------------
+
+/** A provider of the given holidays (all confirmed unless confirmedThrough says otherwise) */
+const holidaysOf = (
+  dates: readonly string[],
+  extra: Record<string, unknown> = {},
+): HolidayProvider<string> =>
+  ({
+    id: "H",
+    timeZone: "UTC",
+    supportedYears: { from: 1955, to: 2099 },
+    dataVersion: "1",
+    holidaysInYear: (y: number) =>
+      dates
+        .filter((d) => d.startsWith(`${y}-`))
+        .map((date) => ({ date, name: "h", nameEn: "h", kind: "regular", confirmed: true })),
+    ...extra,
+  }) as never;
+/** Consecutive days from `from` */
+const run = (from: string, length: number): string[] =>
+  Array.from({ length }, (_, i) =>
+    new Date(Date.parse(`${from}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10),
+  );
+const MORE = "no-more-matches";
+const codesAt = (list: readonly { code: string; path: string }[], path: string) =>
+  list.filter((d) => d.path === path).map((d) => d.code);
+const afterHoliday = (dayOfMonth: number, months: number[], effectiveTo: string) => ({
+  dayOfMonth,
+  months,
+  holidayOverlapPolicy: "after-holiday" as const,
+  value: "X",
+  effectiveTo,
+});
+const scheduleOf = (provider: HolidayProvider<string>, rule: object) => ({
+  holidayProvider: provider,
+  holidayPolicy: { value: "H" },
+  weekdayValues: ["A", "A", "A", "A", "A", "A", "A"],
+  recurringRules: [rule],
+});
+
+test("no-more-matches: 有効期間が診断の範囲の中で終わり、asOf からその終わりまでに当たる日がない規則に info を出す", () => {
+  const feb29 = {
+    closedRecurringRules: [{ dayOfMonth: 29, months: [2], effectiveTo: "2027-12-31" }],
+  };
+  const list = diagnoseCalendar(feb29 as never, { asOf: "2026-03-01" });
+  assert.deepEqual(brief(list), [["info", MORE, "closedRecurringRules[0]"]]);
+  assert.equal(
+    list[0]!.message,
+    "This rule matches no day from 2026-03-01 to the end of its effective period (2027-12-31); it no longer affects results and can be removed if the past need not be reproduced",
+  );
+  // Not without asOf, nor when a day from asOf matches (2028-02-29)
+  assert.deepEqual(brief(diagnoseCalendar(feb29 as never)), []);
+  assert.deepEqual(
+    brief(
+      diagnoseCalendar(
+        { closedRecurringRules: [{ dayOfMonth: 29, months: [2], effectiveTo: "2028-12-31" }] },
+        { asOf: "2026-03-01" },
+      ),
+    ),
+    [],
+  );
+});
+
+test("no-more-matches: 終わりのない規則と、診断の範囲の外で終わる規則は調べない（範囲の外で当たるかは分からない）", () => {
+  const rows: [string, object, string][] = [
+    ["期限なし", { closedRecurringRules: [{ dayOfMonth: 29, months: [2] }] }, "2026-03-01"],
+    [
+      "期限なし・asOf が範囲の終わりの近く",
+      { closedRecurringRules: [{ weekday: 2 }] },
+      "2099-12-30",
+    ],
+    [
+      "範囲の外で終わる",
+      { closedRecurringRules: [{ weekday: 2, months: [1], effectiveTo: "2100-06-30" }] },
+      "2099-02-01",
+    ],
+  ];
+  for (const [label, options, asOf] of rows)
+    assert.deepEqual(brief(diagnoseCalendar(options as never, { asOf })), [], label);
+  // A rule ending exactly on the last judgeable day is examined (2099-12-31; Singapore with "throw": 2027-12-31)
+  const last = (options: object, asOf: string) =>
+    codesAt(diagnoseCalendar(options as never, { asOf }), "closedRecurringRules[0]");
+  assert.deepEqual(
+    last(
+      { closedRecurringRules: [{ weekday: 2, months: [1], effectiveTo: "2099-12-31" }] },
+      "2099-02-01",
+    ),
+    [MORE],
+  );
+  assert.deepEqual(
+    last(
+      {
+        holidayProvider: sg,
+        closedRecurringRules: [{ weekday: 2, months: [1], effectiveTo: "2027-12-31" }],
+      },
+      "2027-02-01",
+    ),
+    [MORE],
+  );
+});
+
+test("no-more-matches: 祝日に従う規則は、終わりの年まで祝日が確定しているときだけ（日本の提供元は 2027 年まで確定）", () => {
+  const options = (effectiveTo: string) =>
+    ({
+      holidayProvider: jp,
+      holidayPolicy: "open",
+      closedRecurringRules: [{ holiday: true, months: [5], effectiveTo }],
+    }) as never;
+  assert.deepEqual(
+    codesAt(
+      diagnoseCalendar(options("2027-12-31"), { asOf: "2027-06-01" }),
+      "closedRecurringRules[0]",
+    ),
+    [MORE],
+  );
+  assert.deepEqual(
+    codesAt(
+      diagnoseCalendar(options("2027-12-31"), { asOf: "2027-05-01" }),
+      "closedRecurringRules[0]",
+    ),
+    [],
+  );
+  assert.deepEqual(
+    codesAt(
+      diagnoseCalendar(options("2028-03-31"), { asOf: "2027-06-01" }),
+      "closedRecurringRules[0]",
+    ),
+    [],
+  );
+  // Schedules: a rule on holidays and a rule on the day after a holiday
+  for (const rule of [
+    { holiday: true, months: [5], value: "X", effectiveTo: "2027-12-31" },
+    { dayAfterHoliday: true, months: [5], value: "X", effectiveTo: "2027-12-31" },
+  ]) {
+    const schedule = {
+      holidayProvider: jp,
+      holidayPolicy: { value: "H" },
+      weekdayValues: [0, 1, 1, 1, 1, 1, 0],
+      recurringRules: [rule],
+    };
+    assert.deepEqual(
+      codesAt(diagnoseSchedule(schedule as never, { asOf: "2027-06-01" }), "recurringRules[0]"),
+      [MORE],
+      JSON.stringify(rule),
+    );
+    assert.deepEqual(
+      codesAt(diagnoseSchedule(schedule as never, { asOf: "2027-05-01" }), "recurringRules[0]"),
+      [],
+      JSON.stringify(rule),
+    );
+  }
+});
+
+test("no-more-matches: 第 n 営業日の規則も、関わる提供元の祝日が終わりの年まで確定しているときだけ（基準のカレンダーの提供元を含む）", () => {
+  // March 2028 has 23 weekdays; with the holiday of 2028-03-20 the rule decides no day of January to March
+  const own = (confirmedThrough: number) =>
+    ({
+      holidayProvider: holidaysOf(["2028-03-20"], { confirmedThrough }),
+      closedWeekdays: [0, 6],
+      closedRecurringRules: [{ businessDayOfMonth: 23, effectiveTo: "2028-03-31" }],
+    }) as never;
+  assert.deepEqual(brief(diagnoseCalendar(own(2027), { asOf: "2028-01-01" })), []);
+  assert.deepEqual(brief(diagnoseCalendar(own(2028), { asOf: "2028-01-01" })), [
+    ["info", MORE, "closedRecurringRules[0]"],
+  ]);
+  const withBasis = (confirmedThrough: number) =>
+    ({
+      weekdayValues: [0, 1, 1, 1, 1, 1, 0],
+      recurringRules: [
+        {
+          businessDayOfMonth: 23,
+          calendar: createCalendar({
+            holidayProvider: holidaysOf(["2028-03-20"], { confirmedThrough }),
+            closedWeekdays: [0, 6],
+          }),
+          value: 9,
+          effectiveTo: "2028-03-31",
+        },
+      ],
+    }) as never;
+  assert.deepEqual(brief(diagnoseSchedule(withBasis(2027), { asOf: "2028-01-01" })), []);
+  assert.deepEqual(brief(diagnoseSchedule(withBasis(2030), { asOf: "2028-01-01" })), [
+    ["info", MORE, "recurringRules[0]"],
+  ]);
+});
+
+test('no-more-matches: "after-holiday" の規則は振り替える前の日で見て、asOf の前日で終わる祝日の続きの初日から調べる', () => {
+  // Japan: May 3-5, 2027 are holidays; the rule of May 3 moves to May 6
+  const may3 = (effectiveTo: string) => scheduleOf(jp, afterHoliday(3, [5], effectiveTo));
+  const at = (effectiveTo: string, asOf: string) =>
+    codesAt(diagnoseSchedule(may3(effectiveTo) as never, { asOf }), "recurringRules[0]");
+  assert.deepEqual(at("2027-05-31", "2027-05-06"), []);
+  assert.deepEqual(at("2027-05-31", "2027-05-07"), [MORE], "the moved day is before asOf");
+  assert.deepEqual(at("2027-07-31", "2027-06-15"), [MORE]);
+  // effectiveTo before the moved day: the rule still decides May 6 (judged on the original day)
+  assert.deepEqual(at("2027-05-04", "2027-05-04"), []);
+  assert.equal(createSchedule(may3("2027-05-04") as never).valueOn("2027-05-06"), "X");
+  // A block of 46 holidays (longer than 31 days): the judgement of the day after it throws with the rule, so the
+  // rule is not reported (it still changes that day)
+  const long = holidaysOf(run("2026-03-01", 46));
+  for (const options of [scheduleOf(long, afterHoliday(1, [3], "2026-12-31"))]) {
+    const list = diagnoseSchedule(options as never, { asOf: "2026-04-05" });
+    assert.deepEqual(codesAt(list, "recurringRules[0]"), ["holiday-run-too-long"]);
+    assert.throws(() => createSchedule(options as never).valueOn("2026-04-16"));
+  }
+  const calendar = {
+    holidayProvider: long,
+    holidayPolicy: "open",
+    closedRecurringRules: [
+      {
+        dayOfMonth: 1,
+        months: [3],
+        holidayOverlapPolicy: "after-holiday",
+        effectiveTo: "2026-12-31",
+      },
+    ],
+  };
+  assert.deepEqual(
+    codesAt(diagnoseCalendar(calendar as never, { asOf: "2026-04-05" }), "closedRecurringRules[0]"),
+    ["holiday-run-too-long"],
+  );
+});
+
+test("no-more-matches: 毎年の月日は、自分の設定を基準に数える規則があれば、asOf の月の初日（週の規則なら 6 日前）から調べる", () => {
+  const options = (rule: object) =>
+    ({
+      closedWeekdays: [0, 6],
+      closedAnnualDates: [{ date: "06-02", effectiveTo: "2027-12-31" }],
+      closedRecurringRules: [rule],
+    }) as never;
+  const at = (rule: object, asOf: string) =>
+    codesAt(diagnoseCalendar(options(rule), { asOf }), "closedAnnualDates[0]");
+  assert.deepEqual(at({ businessDayOfMonth: 3 }, "2027-06-10"), []);
+  assert.deepEqual(at({ businessDayOfMonth: 3 }, "2027-07-10"), [MORE]);
+  assert.deepEqual(at({ businessDayOfWeek: 1, weekStart: 1 }, "2027-06-08"), []);
+  assert.deepEqual(at({ businessDayOfWeek: 1, weekStart: 1 }, "2027-06-09"), [MORE]);
+  // An nth-business-day rule inside a long closed date range: matched also without the specific dates outside
+  // the months and weeks around them (as for never-matches), so not reported
+  const long = {
+    closedWeekdays: [0, 6],
+    closedRecurringRules: [{ businessDayOfMonth: 1, months: [9], effectiveTo: "2027-12-31" }],
+    closedDates: [{ from: "2027-05-01", to: "2027-12-31" }],
+  };
+  assert.deepEqual(
+    codesAt(diagnoseCalendar(long as never, { asOf: "2027-06-15" }), "closedRecurringRules[0]"),
+    [],
+  );
+  // An annual date on the last day of its effective period still matches
+  assert.deepEqual(
+    codesAt(
+      diagnoseCalendar(
+        { closedAnnualDates: [{ date: "06-30", effectiveTo: "2027-06-30" }] } as never,
+        {
+          asOf: "2027-06-10",
+        },
+      ),
+      "closedAnnualDates[0]",
+    ),
+    [],
+  );
+  // A rule that counts no business days does not move the start: from asOf
+  assert.deepEqual(at({ weekday: 3 }, "2027-06-10"), [MORE]);
+  // Nor does a rule of a schedule that counts on a basis calendar (not on the own options)
+  const schedule = {
+    weekdayValues: ["c", "o", "o", "o", "o", "o", "c"],
+    annualDates: [{ date: "06-02", effectiveTo: "2027-12-31", value: "c" }],
+    recurringRules: [
+      { businessDayOfMonth: 3, calendar: createCalendar({ closedWeekdays: [0, 6] }), value: "x" },
+    ],
+  };
+  assert.deepEqual(
+    codesAt(diagnoseSchedule(schedule as never, { asOf: "2027-06-10" }), "annualDates[0]"),
+    [MORE],
+  );
+});
+
+test("no-more-matches: 判定が投げる日は当たるかもしれない日（祝日の検索も同じ）。取り除ける項目の code が出た規則には出さず、ほかの code では止めない", () => {
+  // Singapore: the judgement of 2027-12-31 looks up 2028-01-01, outside the supported years
+  const before = {
+    holidayProvider: sg,
+    closedRecurringRules: [{ dayBeforeHoliday: true, months: [12], effectiveTo: "2027-12-31" }],
+  };
+  assert.deepEqual(brief(diagnoseCalendar(before as never, { asOf: "2027-12-30" })), []);
+  assert.throws(() => createCalendar(before as never).isBusinessDay("2027-12-31"));
+  // counting-basis on the same rule does not stop it
+  const counted = {
+    closedWeekdays: [0, 6],
+    closedRecurringRules: [{ businessDayOfMonth: 23, effectiveTo: "2026-06-30" }, { weekday: 3 }],
+  };
+  assert.deepEqual(
+    codesAt(diagnoseCalendar(counted as never, { asOf: "2026-04-01" }), "closedRecurringRules[0]"),
+    ["counting-basis", MORE],
+  );
+  // A rule already reported shadowed is not reported again
+  const shadowed = {
+    closedRecurringRules: [
+      { dayOfMonth: 29 },
+      { dayOfMonth: 29, months: [2], effectiveTo: "2027-12-31" },
+    ],
+  };
+  assert.deepEqual(
+    codesAt(diagnoseCalendar(shadowed as never, { asOf: "2026-03-01" }), "closedRecurringRules[1]"),
+    ["shadowed"],
+  );
+});
+
+// ------------------------------------------------------------
+// expired of "after-holiday" rules after a block of holidays longer than 31 days (E1 of 0.33.0. decisions.md #30)
+// ------------------------------------------------------------
+
+test('expired: "after-holiday" の規則は、31 日より長い祝日の続きが asOf の前日まで届き、その続きが終わり以前に始まるなら出さない', () => {
+  const calendar = (dates: readonly string[]) =>
+    ({
+      holidayProvider: holidaysOf(dates),
+      holidayPolicy: "open",
+      closedRecurringRules: [
+        {
+          dayOfMonth: 1,
+          months: [3],
+          holidayOverlapPolicy: "after-holiday",
+          effectiveTo: "2026-03-01",
+        },
+      ],
+    }) as never;
+  const at = (dates: readonly string[], asOf: string) =>
+    codesAt(diagnoseCalendar(calendar(dates), { asOf }), "closedRecurringRules[0]");
+  const long = run("2026-03-01", 46);
+  assert.deepEqual(at(long, "2026-04-05"), ["holiday-run-too-long"]);
+  assert.deepEqual(at(long, "2026-04-16"), ["holiday-run-too-long"]);
+  assert.deepEqual(at(long, "2026-04-17"), ["expired", "holiday-run-too-long"]);
+  assert.deepEqual(at(run("2026-03-01", 20), "2026-04-05"), ["expired"]);
+  assert.deepEqual(at([], "2026-04-05"), ["expired"]);
+  assert.throws(() => createCalendar(calendar(long)).isBusinessDay("2026-04-16"));
+  const schedule = scheduleOf(holidaysOf(long), afterHoliday(1, [3], "2026-03-01"));
+  assert.deepEqual(
+    codesAt(diagnoseSchedule(schedule as never, { asOf: "2026-04-05" }), "recurringRules[0]"),
+    ["holiday-run-too-long"],
+  );
+});
+
+test("expired: 31 日より長い祝日の続きを引くのは、asOf の前日が判定できる日の範囲（提供元の対応年）の中にあるときだけ", () => {
+  const expiredAt = (provider: HolidayProvider<string>, rule: object, asOf: string) =>
+    codesAt(
+      diagnoseCalendar(
+        {
+          holidayProvider: provider,
+          holidayPolicy: "open",
+          closedRecurringRules: [{ ...rule, holidayOverlapPolicy: "after-holiday" }],
+        } as never,
+        { asOf },
+      ),
+      "closedRecurringRules[0]",
+    ).includes("expired");
+  // The last judgeable day is 2026-12-31: a block of 46 holidays to it
+  const toEnd = holidaysOf(run("2026-11-16", 46), { supportedYears: { from: 1955, to: 2026 } });
+  const nov16 = { dayOfMonth: 16, months: [11], effectiveTo: "2026-11-16" };
+  assert.equal(expiredAt(toEnd, nov16, "2027-01-01"), false, "the day before asOf is the last day");
+  assert.equal(expiredAt(toEnd, nov16, "2027-01-02"), true, "the day before asOf is after it");
+  // The first judgeable day is 2026-01-01, a holiday
+  const fromStart = holidaysOf(["2026-01-01"], { supportedYears: { from: 2026, to: 2099 } });
+  const nov30 = { dayOfMonth: 30, months: [11], effectiveTo: "2025-11-30" };
+  assert.equal(
+    expiredAt(fromStart, nov30, "2026-01-02"),
+    false,
+    "the day before asOf is the first day",
+  );
+  const noHoliday = holidaysOf([], { supportedYears: { from: 2026, to: 2099 } });
+  assert.equal(expiredAt(noHoliday, nov30, "2026-01-02"), true, "the first day is not a holiday");
+  assert.equal(expiredAt(fromStart, nov30, "2026-01-01"), true, "the day before asOf is before it");
 });

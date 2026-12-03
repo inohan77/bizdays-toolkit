@@ -112,7 +112,12 @@ test("0.32.10 C2: redundant の relatedPath は、その規則が決めていた
     closedRecurringRules: [{ weekday: 3, months: [1] }, { weekday: 3 }],
     closedDates: [{ from: "1955-01-01", to: "2099-12-31" }],
   };
-  assert.deepEqual(items(covered), ["info redundant closedRecurringRules[0]"]);
+  // The date closes every day of the diagnostic range, so no-business-day is reported too (0.33.0: closed dates
+  // that run to the edges of the judgeable days are part of that check)
+  assert.deepEqual(items(covered), [
+    "warning no-business-day ",
+    "info redundant closedRecurringRules[0]",
+  ]);
   // A specific date covers only some of its days: the days it decided are decided by the later rule
   const partly = { ...covered, closedDates: [{ from: "2001-01-01", to: "2001-01-31" }] };
   assert.deepEqual(items(partly), [

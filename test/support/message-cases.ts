@@ -73,6 +73,7 @@ const UTC = createCalendar({ timeZone: "UTC" });
 const TOKYO = createCalendar({ timeZone: "Asia/Tokyo" });
 const NEW_YORK = createCalendar({ timeZone: "America/New_York" });
 const CLOSED = { closedWeekdays: [0, 1, 2, 3, 4, 5, 6] };
+const ALL_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const custom = (over: Obj = {}): HolidayProvider<string> =>
   ({
     id: "X",
@@ -589,6 +590,46 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
   ["no-business-day", () => cal(CLOSED, "")],
   ["no-business-day (with a provider)", () => cal({ ...CLOSED, holidayProvider: sg }, "")],
   [
+    "no-business-day (one year)",
+    () =>
+      cal({ ...CLOSED, holidayProvider: custom({ supportedYears: { from: 2020, to: 2020 } }) }, ""),
+  ],
+  [
+    "no-business-day: dates close every day",
+    () => cal({ closedDates: [{ from: "1000-01-01", to: "9999-12-31" }] }, ""),
+  ],
+  [
+    "no-business-day: dates close every day (with a provider)",
+    () => cal({ holidayProvider: sg, closedDates: [{ from: "2020-01-01", to: "2027-12-31" }] }, ""),
+  ],
+  [
+    "no-business-day: rules and dates",
+    () =>
+      cal(
+        {
+          closedRecurringRules: [{ dayOfMonth: ALL_DAYS, effectiveTo: "2030-12-31" }],
+          closedDates: [{ from: "2031-01-01", to: "9999-12-31" }],
+        },
+        "",
+      ),
+  ],
+  [
+    "no-business-day: rules and dates (one year)",
+    () =>
+      cal(
+        {
+          closedRecurringRules: [
+            { dayOfMonth: ALL_DAYS, effectiveFrom: "2026-01-01", effectiveTo: "2026-12-31" },
+          ],
+          closedDates: [
+            { from: "1000-01-01", to: "2026-03-01" },
+            { from: "2026-06-01", to: "9999-12-31" },
+          ],
+        },
+        "",
+      ),
+  ],
+  [
     "redundant: date never used",
     () =>
       sch(
@@ -666,6 +707,24 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
     "diagnose options: asOf (number)",
     () => thrown(() => diagnoseCalendar({}, { asOf: 20260101 } as never)),
   ],
+  [
+    "no-more-matches: rule",
+    () =>
+      cal2(
+        { closedRecurringRules: [{ dayOfMonth: 29, months: [2], effectiveTo: "2027-12-31" }] },
+        "2026-03-01",
+        "closedRecurringRules[0]",
+      ),
+  ],
+  [
+    "no-more-matches: annual date",
+    () =>
+      cal2(
+        { closedAnnualDates: [{ from: "08-13", to: "08-16", effectiveTo: "2026-12-31" }] },
+        "2026-09-01",
+        "closedAnnualDates[0]",
+      ),
+  ],
   ["expired: date", () => cal2({ closedDates: ["2026-01-05"] }, "2026-02-01", "closedDates[0]")],
   [
     "expired: date range",
@@ -720,6 +779,36 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
         "unconfirmedHolidayPolicy",
       ),
   ],
+  [
+    "out-of-range: providers whose years do not overlap",
+    () =>
+      cal(
+        {
+          holidayProvider: [
+            custom({ id: "A", supportedYears: { from: 2000, to: 2010 } }),
+            custom({ id: "B", supportedYears: { from: 2020, to: 2030 } }),
+          ],
+        },
+        "holidayProvider",
+      ),
+  ],
+  [
+    "out-of-range: providers whose years do not overlap (three)",
+    () =>
+      cal(
+        {
+          holidayProvider: [
+            custom({ id: "P", supportedYears: { from: 1990, to: 1999 } }),
+            sg,
+            custom({ id: "Q", supportedYears: { from: 2030, to: 2040 } }),
+          ],
+          timeZone: "UTC",
+        },
+        "holidayProvider",
+      ),
+  ],
+  ["holidays-ignored (JP)", () => sch({ holidayProvider: jp }, "holidayPolicy")],
+  ["holidays-ignored (UK)", () => sch({ holidayProvider: england }, "holidayPolicy")],
   [
     "deprecated national with JP",
     () =>

@@ -85,6 +85,13 @@
       "reason": "Passes on an error of a judgement that is neither out-of-range at an end of the window nor holiday-run-too-long. With the options made by this library no other error is left (the lookup accepts unconfirmed holidays, and a calendar has no basis calendar), so it is reached only with a mistake in the options: a holiday provider that throws after its data were checked (for example from a later call on); run then reports invalid-provider-data"
     },
     {
+      "function": "reportClosedToEdges",
+      "first": "if (error instanceof InternalError) throw error;",
+      "lines": 1,
+      "kind": "unreachable",
+      "reason": "Rethrows an internal error from a judgement between the closed dates to the edges; an internal error is thrown only on a defect of the library (the guards of dropUnsure and reportRedundant), so no input reaches it. Any other error counts as a possible business day (the line after is run)"
+    },
+    {
       "function": "reportRedundant",
       "first": "return decided?.get(rule) ?? new Set();",
       "lines": 1,
@@ -120,6 +127,20 @@
       "reason": "Stops the rule diagnostics after invalid-provider-data was reported (the line above); the promise checks use providers whose data are valid"
     },
     {
+      "function": "reportNoMoreMatches",
+      "first": "if (error instanceof InternalError) throw error;",
+      "lines": 1,
+      "kind": "unreachable",
+      "reason": "Rethrows an internal error from a judgement while a rule is matched from asOf to its end; an internal error is thrown only on a defect of the library (the guards of dropUnsure and reportRedundant), so no input reaches it. Any other error counts as a match (the line after is run)"
+    },
+    {
+      "function": "moveBlockStart",
+      "first": "} catch (error) {",
+      "lines": 4,
+      "kind": "option-error",
+      "reason": "Takes a holiday lookup that throws while the block before asOf is read as a block of unknown start. The days read lie in the judgeable span, and the lookup of the rule diagnostics has already read their years without an error (checkLostShifts reads every year for an \"after-holiday\" rule), so with valid providers nothing throws; checkExpired reads them with a lookup of its own before the other checks, and a holiday provider that throws there is caught here (test/catch-paths.test.ts covers such providers)"
+    },
+    {
       "function": "compileDiagnoseOptions",
       "first": "if (!isOptionsObject(options)) {",
       "lines": 6,
@@ -153,6 +174,13 @@
       "lines": 4,
       "kind": "option-error",
       "reason": "Adds the suggestion of a known key to an unknown-option (a misspelled option name); the promise checks build no misspelled names"
+    },
+    {
+      "function": "diagnoseSchedule",
+      "first": "const raw = isOptionsObject(options) ? (options as Record<string, unknown>) : {};",
+      "lines": 1,
+      "kind": "option-error",
+      "reason": "Options that are not an object (reported as an invalid option by compileScheduleOptions) have no holidayPolicy; the promise checks build objects"
     }
   ]
 }

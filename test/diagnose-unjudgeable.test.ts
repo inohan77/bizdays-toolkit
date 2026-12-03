@@ -247,8 +247,11 @@ const juneThrows = createCalendar({
   closedWeekdays: [0, 6],
   unconfirmedHolidayPolicy: "throw",
 });
+// holidayPolicy "ignore" here and in the runs below: the own holidays change no value (the rules count on a basis
+// calendar), which holidays-ignored would report otherwise (0.33.0); it is not the subject of these tests
 const sequential = (list: readonly object[]) => ({
   holidayProvider: oneUnconfirmed,
+  holidayPolicy: "ignore" as const,
   outOfRangePolicy: "ignore" as const,
   weekdayValues: ["c", "o", "o", "o", "o", "o", "c"] as const,
   recurringRules: list as never,
@@ -321,6 +324,7 @@ test("判定できない月の範囲: 月の規則は窓の外の月に左右さ
   const run = (recurringRules: object[]) =>
     diagnoseSchedule({
       holidayProvider: jp,
+      holidayPolicy: "ignore",
       weekdayValues: ["a", "a", "a", "a", "a", "a", "a"],
       recurringRules: recurringRules as never,
     }).map((d) => [d.code, d.path, d.relatedPath ?? null]);
@@ -367,6 +371,7 @@ test("判定できない月の範囲: 基準を求める月は、規則が基準
   const run = (first: object) =>
     diagnoseSchedule({
       holidayProvider: jp,
+      holidayPolicy: "ignore",
       weekdayValues: ["closed", "a", "a", "a", "a", "a", "a"],
       recurringRules: [first, { weekday: 0, value: "closed" }] as never,
     }).map((d) => [d.code, d.path]);
@@ -392,6 +397,7 @@ test("判定できない月の範囲: 窓の月は有効期間で絞る（1970 �
   const run = (rule: object) =>
     diagnoseSchedule({
       holidayProvider: jp,
+      holidayPolicy: "ignore",
       weekdayValues: ["a", "a", "a", "a", "a", "a", "a"],
       annualDates: [{ date: "05-05", value: "a" }],
       recurringRules: [rule] as never,
@@ -420,6 +426,7 @@ test("判定できない日（日の単位）: 1970-01-05 始まりの週の規�
   const run = (rule: object) =>
     diagnoseSchedule({
       holidayProvider: jp,
+      holidayPolicy: "ignore",
       weekdayValues: ["a", "a", "a", "a", "a", "a", "a"],
       recurringRules: [rule] as never,
     })

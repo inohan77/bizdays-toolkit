@@ -410,9 +410,36 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
+  diagnose-ends:
+    # 0.33.0 で足した診断の乱数の確かめの全件を、ここで動かす（pnpm check は抜き出し。DIAGNOSE_ENDS_FULL）: holidays-ignored の約束
+    # （test/diagnose-holidays-ignored.test.ts）、端まで続く臨時休業日の no-business-day の約束 (2)（test/diagnose-no-business-day-dates.test.ts）、
+    # no-more-matches と expired の厳しい確かめ（test/diagnose-as-of-random.test.ts。例外から値への変化も数える）。
+    # 最後に、ジョブの時間を直近 3 回の main の実行と比べる（scripts/job-time.ts。actions: read はそのため）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-toolchain
+        with:
+          node-version: "26.13.1"
+      - run: node --import ./scripts/strict-warnings.ts --test --test-name-pattern="約束|厳しい確かめ" test/diagnose-holidays-ignored.test.ts test/diagnose-no-business-day-dates.test.ts test/diagnose-as-of-random.test.ts
+        env:
+          DIAGNOSE_ENDS_FULL: "1"
+      - name: Compare the job time with recent main runs
+        run: node scripts/job-time.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
   promise-inventory:
     # 診断の約束の棚卸し（scripts/promise-inventory.ts）の全件を、1 ジョブの時間を RELEASING.md の決まり（10 分以内）に
-    # 収めるため 4 つに分けて動かす（pnpm check は 100 件に 1 件の抜き出し）。約束と違う設定（FINDING）が 1 つでもあれば失敗。
+    # 収めるため 4 つに分けて動かす（pnpm check は 100 件に 1 件の抜き出し）。グループは順に配り、0.33.0 で足した端の形のグループ
+    # （cal-ends-1・sch-ends-1）だけは、設定を番号で 4 つの分に配る（どの分も、表の条件をすべて作るため）。
+    # 約束と違う設定（FINDING）が 1 つでもあれば失敗。
     # 最後に、ジョブの時間を同じ分の直近 3 回の main の実行と比べる（scripts/job-time.ts。actions: read はそのため）
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -495,7 +522,7 @@ jobs:
 
   promise-coverage-part:
     # 約束を確かめるテスト（診断の性質のテストの全件と、棚卸しの全件）だけを V8 のブロックの被覆で動かす。被覆を取ると約 2 倍
-    # かかるので、実行（性質のテストの 2 つと、棚卸しのグループごとの 14）を 7 つの分に分ける（分け方は scripts/promise-parts.ts
+    # かかるので、実行（性質のテストの 2 つと、棚卸しのグループごとの 16）を 7 つの分に分ける（分け方は scripts/promise-parts.ts
     # の COVERAGE_PARTS。1 ジョブの時間を RELEASING.md の決まり（10 分以内）に収める）。被覆のファイルは、次の promise-coverage が
     # 集めて表と照らす。表は Node.js 22.23.5 で作ったので、同じバージョンで動かす。最後に、ジョブの時間を同じ分の直近 3 回の main
     # の実行と比べる（scripts/job-time.ts。actions: read はそのため）

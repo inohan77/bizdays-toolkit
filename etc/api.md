@@ -1202,7 +1202,7 @@ export type DiagnosticSeverity = "error" | "warning" | "info";
 ### KnownDiagnosticCode (@public)
 
 ```ts
-export type KnownDiagnosticCode = KnownErrorCode | "unknown-option" | "deprecated-option" | "shadowed" | "never-matches" | "redundant" | "expired" | "counting-basis";
+export type KnownDiagnosticCode = KnownErrorCode | "unknown-option" | "deprecated-option" | "shadowed" | "never-matches" | "redundant" | "expired" | "no-more-matches" | "holidays-ignored" | "counting-basis";
 ```
 
 ### migrateCalendarOptions (@public)

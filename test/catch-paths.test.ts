@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { diagnoseCalendar, diagnoseSchedule } from "../src/diagnose/index.ts";
-import { throwingAfter } from "./support/faulty.ts";
+import { throwingAfter, throwingInYear } from "./support/faulty.ts";
 
 /**
  * Options with rules that depend on holidays, nth-business-day rules, moves, specific dates and rules compared by
@@ -92,5 +92,40 @@ test("診断の catch 節: 途中から投げた例外の code が out-of-range 
       (d) => d.severity === "error" && d.code === "out-of-range" && d.path === "holidayProvider",
     ),
     JSON.stringify(list),
+  );
+});
+
+test('診断の catch 節: asOf つきの expired で、"after-holiday" の規則の祝日の続きを引く提供元が投げても、診断は例外を投げない', () => {
+  // checkExpired runs before the other checks and outside their catch clause; for an "after-holiday" rule that
+  // ended more than 31 days before asOf it looks up the block of holidays before asOf (moveBlockStart). A provider
+  // that throws in that year makes the block unknown: expired is not reported (on the safe side), and the error
+  // of the provider is reported by the data check
+  const rule = {
+    dayOfMonth: 1,
+    months: [3],
+    holidayOverlapPolicy: "after-holiday",
+    effectiveTo: "2026-03-01",
+  };
+  const expected = [["error", "invalid-provider-data", "holidayProvider"]];
+  const calendar = diagnoseCalendar(
+    { holidayProvider: throwingInYear(2026), closedRecurringRules: [rule] },
+    { asOf: "2026-06-01" },
+  );
+  assert.deepEqual(
+    calendar.map((d) => [d.severity, d.code, d.path]),
+    expected,
+  );
+  const schedule = diagnoseSchedule(
+    {
+      holidayProvider: throwingInYear(2026),
+      weekdayValues: ["c", "o", "o", "o", "o", "o", "c"],
+      holidayPolicy: { value: "h" },
+      recurringRules: [{ ...rule, value: "x" }],
+    },
+    { asOf: "2026-06-01" },
+  );
+  assert.deepEqual(
+    schedule.map((d) => [d.severity, d.code, d.path]),
+    expected,
   );
 });

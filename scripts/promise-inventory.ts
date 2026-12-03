@@ -22,7 +22,9 @@ import "./strict-warnings.ts";
  * printed as FINDING with what is needed to reproduce them, and make the exit code 1.
  *
  *   node scripts/promise-inventory.ts                  ... the full set (every group)
- *   node scripts/promise-inventory.ts --shard 1/4      ... the groups of one shard (CI splits the full set)
+ *   node scripts/promise-inventory.ts --shard 1/4      ... the groups of one shard (CI splits the full set; the
+ *                                                          groups of the ends are in every shard, 1 in 4 of
+ *                                                          their options each)
  *   node scripts/promise-inventory.ts --every 100       ... builds every option but checks 1 in 100 (pnpm check)
  *   node scripts/promise-inventory.ts --dimensions     ... builds the options of the full set without running the
  *                                                          diagnostics and checks the cells against
@@ -89,7 +91,11 @@ type Group = InventoryGroup;
 
 /** The full set: the groups of {@link INVENTORY_GROUPS} */
 export const GROUPS: readonly Group[] = INVENTORY_GROUPS;
-/** The number of shards of CI (--shard i/4): the groups are dealt out in order */
+/**
+ * The number of shards of CI (--shard i/4): the groups are dealt out in order, except the groups of the ends
+ * (`ends`), whose options are dealt out by their number to every shard: each shard checks every condition of the
+ * table (the ends make calendar-only and schedule-only conditions, and there is one group of each kind)
+ */
 const SHARDS = 4;
 
 const RANGE: Years = DIAGNOSTIC_YEARS;
@@ -152,12 +158,15 @@ const everyText = argValue("--every") ?? "1";
 const EVERY = Number(everyText);
 if (!Number.isInteger(EVERY) || EVERY < 1) usage(`--every: invalid value ${everyText}`);
 let groups = [...GROUPS];
+/** The shard (1 to SHARDS) with --shard, or 0 */
+let SHARD = 0;
 const shardText = argValue("--shard");
 if (shardText !== undefined) {
   const m = /^(\d+)\/(\d+)$/.exec(shardText);
   if (!m || Number(m[2]) !== SHARDS || Number(m[1]) < 1 || Number(m[1]) > SHARDS)
     usage(`--shard: invalid value ${shardText} (1/${SHARDS} to ${SHARDS}/${SHARDS})`);
-  groups = groups.filter((_, i) => i % SHARDS === Number(m![1]) - 1);
+  SHARD = Number(m![1]);
+  groups = groups.filter((g, i) => g.ends === true || i % SHARDS === SHARD - 1);
 }
 const groupText = argValue("--group");
 if (groupText !== undefined) {
@@ -318,6 +327,8 @@ interface Made {
     | readonly [name: string, policy: "throw" | "ignore", unconfirmed: boolean];
   readonly objValues: boolean;
   readonly asOf: string | undefined;
+  /** The shape of the ends made in a group with `ends` (0.33.0), or undefined */
+  readonly ends?: string;
 }
 
 /**
@@ -327,6 +338,278 @@ interface Made {
  * @returns The options and how to complete them.
  */
 function build(p: Picker, group: Group): Made {
+  const made = buildBase(p, group);
+  return group.ends ? shapeEnds(p, group, made) : made;
+}
+
+/** Providers whose supported years do not overlap (every judgement throws with "throw"; decisions.md #31) */
+const DISJOINT: (typeof SOURCES)[number] = [
+  "two: 1960-2090 + 2200-2300",
+  () => [custom("I", 1960, 2090), custom("O", 2200, 2300)],
+  // No common year: taken as outside the diagnostic range
+  { from: 2200, to: 2090 },
+];
+/**
+ * A provider with a block of 46 holidays from `start` (longer than an "after-holiday" rule can be moved, so the
+ * judgement of the day after it throws) and January 1 of every year.
+ * @param start - The first day of the block.
+ * @returns The provider.
+ */
+const longBlock = (start: string): Obj => {
+  const block = new Set(Array.from({ length: 46 }, (_, i) => addDays(start, i)));
+  return {
+    id: "L",
+    timeZone: "UTC",
+    supportedYears: { from: 1955, to: 2099 },
+    dataVersion: "1",
+    holidaysInYear: (y: number) =>
+      // Sorted, and January 1 once when the block covers it
+      [...new Set([`${pad4(y)}-01-01`, ...[...block].filter((d) => d.startsWith(`${pad4(y)}-`))])]
+        .sort()
+        .map((date) => ({
+          date,
+          name: "L",
+          nameEn: "L",
+          kind: "regular",
+          confirmed: true,
+        })),
+  };
+};
+const ALL_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
+
+/**
+ * Adds one of the shapes of the ends (0.33.0) to options of a group with `ends`, with asOf in 2026-2027:
+ * providers whose supported years do not overlap; closed dates to the edges of the judgeable days (ending before
+ * 9999-12-31, of a provider with "throw", or with the days between them closed by a rule); rules ending soon after
+ * asOf that match few days (February 29, months, holidays, the day after holidays, "after-holiday", nth business
+ * days with specific dates or with a combined basis, one made from a schedule or one whose contents cannot be read,
+ * annual dates), also past the years
+ * whose holidays are confirmed; rules at the edges of the judgeable days (Singapore with "throw": asOf from
+ * 2020-01-01, or a rule on the day before a holiday ending on 2027-12-31); a block of 46 holidays with an "after-holiday" rule on its first day; and, for schedules,
+ * holidayPolicy not written (half of them without recurring rules).
+ * The shapes are taken in turn (7 for calendars, 5 for schedules: numbers prime to the 4 shards of CI, among
+ * which the options are dealt out by their number, so that every shard makes every shape).
+ * @param p - The random picker of the group.
+ * @param group - The group.
+ * @param made - The options built as in the other groups.
+ * @returns The options with the shape.
+ */
+function shapeEnds(p: Picker, group: Group, made: Made): Made {
+  const cal = group.kind === "calendar";
+  const options: Obj = { ...made.options };
+  const RK = cal ? "closedRecurringRules" : "recurringRules";
+  const val = (): Obj => (cal ? {} : { value: p.pick(["A", "B", "closed"]) });
+  const append = (key: string, items: unknown[]): void => {
+    options[key] = [...((options[key] as unknown[] | undefined) ?? []), ...items];
+  };
+  let asOf = `${p.pick([2026, 2027])}-${String(p.int(1, 12)).padStart(2, "0")}-${String(p.int(1, 28)).padStart(2, "0")}`;
+  const ymd = (from: number, to: number): string =>
+    `${pad4(p.int(from, to))}-${String(p.int(1, 12)).padStart(2, "0")}-${String(p.int(1, 28)).padStart(2, "0")}`;
+  const shapes = cal
+    ? [
+        "disjoint providers",
+        "dates to the edges",
+        "dates to the edges of supported years (throw)",
+        "rules between dates to the edges",
+        "rules ending soon after asOf",
+        "rules ending soon at the edges of the judgeable days",
+        "long block of holidays",
+      ]
+    : [
+        "disjoint providers",
+        "rules ending soon after asOf",
+        "rules ending soon at the edges of the judgeable days",
+        "long block of holidays",
+        "holidayPolicy not written",
+      ];
+  const ends = shapes[endsShapes++ % shapes.length]!;
+  let { source, policy, unconfirmed, basisKind, basisThrows, basisCopy, basisSource } = made;
+  switch (ends) {
+    case "disjoint providers":
+      source = DISJOINT;
+      policy = "throw";
+      break;
+    case "dates to the edges":
+      delete options["openDates"];
+      options["closedDates"] = [
+        { from: p.pick(["1000-01-01", "1955-01-01", "1950-03-01"]), to: ymd(1955, 2099) },
+        ...(p.chance(0.7)
+          ? [{ from: ymd(1955, 2099), to: p.pick(["2099-12-31", "2120-06-30", "9999-12-31"]) }]
+          : []),
+      ];
+      break;
+    case "dates to the edges of supported years (throw)":
+      delete options["openDates"];
+      source = SOURCES.find((s) => s[0] === "sg")!;
+      policy = "throw";
+      options["closedDates"] = [
+        { from: "2020-01-01", to: ymd(2020, 2027) },
+        ...(p.chance(0.7) ? [{ from: ymd(2020, 2027), to: "2027-12-31" }] : []),
+      ];
+      break;
+    case "rules between dates to the edges": {
+      delete options["openDates"];
+      const y = p.int(1960, 2090);
+      options["closedRecurringRules"] = [{ dayOfMonth: ALL_DAYS, effectiveTo: `${pad4(y)}-12-31` }];
+      options["closedDates"] = [
+        {
+          from: `${pad4(y + p.pick([1, 1, 2]))}-01-01`,
+          to: p.pick(["2099-12-31", "2150-12-31", "9999-12-31"]),
+        },
+      ];
+      break;
+    }
+    case "rules ending soon after asOf": {
+      // Most end within 60 days, before the month the rules name (about 3 months after asOf), so that they
+      // match no day; the others end up to about 2.5 years later, past the confirmed years of Japan (2027)
+      let end = addDays(asOf, p.chance(0.6) ? p.int(0, 60) : p.int(0, 900));
+      const month = Number(addDays(asOf, 90).slice(5, 7));
+      if (source[0] === "none" && p.chance(0.5)) {
+        source = SOURCES.find((s) => s[0] === "jp")!;
+        policy = "throw";
+      }
+      // The forms in turn (schedules take the two nth-business-day forms, with the kinds of basis, more often)
+      const forms = cal
+        ? [0, 1, 2, 3, 4, 5, 6, 7, 8]
+        : [6, 7, 0, 1, 6, 7, 2, 3, 6, 7, 4, 5, 6, 7, 8];
+      const form = forms[endsForms++ % forms.length]!;
+      if (form === 8) {
+        // An annual date (February 29, December 31 or a day of a month) without effectiveFrom
+        const md = ["02-29", "12-31", `${String(month).padStart(2, "0")}-15`][endsAnnual++ % 3]!;
+        append(cal ? "closedAnnualDates" : "annualDates", [
+          { from: md, to: md, effectiveTo: end, ...val() },
+        ]);
+        break;
+      }
+      const rule: Obj = [
+        { dayOfMonth: 29, months: [2] },
+        { dayOfMonth: 31, months: [p.pick([1, 3, 5, 7, 8, 10, 12])] },
+        { weekday: p.int(0, 6), nth: 5, months: [month] },
+        { holiday: true, months: [month] },
+        { dayAfterHoliday: true, months: [month] },
+        {
+          dayOfMonth: p.int(1, 28),
+          months: [month],
+          holidayOverlapPolicy: "after-holiday",
+          ...(p.chance(0.5) ? { skipWeekdays: [0, 6] } : {}),
+        },
+        { businessDayOfMonth: p.pick([1, 23, -1]), months: [month] },
+        { businessDayOfWeek: p.pick([1, -1]), weekStart: 1, months: [month] },
+      ][form]!;
+      if (
+        (rule["holiday"] === true || rule["dayAfterHoliday"] === true) &&
+        endsHolidays++ % 2 === 1
+      ) {
+        // Every other rule that follows holidays ends in 2028, past the confirmed years of Japan: not reported
+        source = SOURCES.find((s) => s[0] === "jp")!;
+        policy = "throw";
+        end = `2028-${String(month).padStart(2, "0")}-01`;
+      }
+      if (rule["businessDayOfMonth"] !== undefined || rule["businessDayOfWeek"] !== undefined) {
+        if (cal) {
+          // A specific date near asOf: the count is checked with and without the specific dates
+          append("closedDates", [addDays(asOf, p.int(0, 60))]);
+        } else {
+          rule["calendar"] = CALENDAR_REF;
+          // In turn, a combined basis, a basis made from a schedule, an object shaped like a calendar that throws
+          // nothing and a copy made with spread (the last two cannot be read): whether their holidays are
+          // confirmed is read from their parts, and is unknown for the last two. Within 60 days, so that the
+          // holidays of the schedule are confirmed through the end
+          const turn = endsBases++ % 4;
+          basisKind = (["combined", "from schedule", "not readable", "not readable"] as const)[
+            turn
+          ]!;
+          if (basisKind === "not readable") {
+            basisThrows = "nothing";
+            basisCopy = turn === 3;
+          }
+          end = addDays(asOf, p.int(0, 60));
+          // The provider of Japan, also for the basis: a basis with other providers often makes the months
+          // unjudgeable, and the rule is then not examined
+          source = SOURCES.find((s) => s[0] === "jp")!;
+          policy = "throw";
+          basisSource = "same";
+          unconfirmed = false;
+        }
+      }
+      append(RK, [{ ...rule, effectiveTo: end, ...val() }]);
+      break;
+    }
+    case "rules ending soon at the edges of the judgeable days": {
+      // The supported years of Singapore with "throw" (2020-2027). Half with asOf on its first days (2020-01-01 is
+      // a holiday): the block of holidays before asOf reaches the first judgeable day. The others with a rule on
+      // the day before a holiday that ends on its last day: the judgement of 2027-12-31 looks up 2028-01-01,
+      // outside the supported years, and throws
+      source = SOURCES.find((s) => s[0] === "sg")!;
+      policy = "throw";
+      if (p.chance(0.5)) {
+        asOf = addDays("2020-01-01", p.int(0, 2));
+        append(RK, [
+          {
+            dayOfMonth: p.int(1, 28),
+            months: [p.int(1, 6)],
+            holidayOverlapPolicy: "after-holiday",
+            ...(p.chance(0.5) ? { skipWeekdays: [0, 6] } : {}),
+            effectiveTo: addDays(asOf, p.int(0, 200)),
+            ...val(),
+          },
+        ]);
+      } else {
+        asOf = addDays("2027-12-31", -p.int(0, 20));
+        append(RK, [{ dayBeforeHoliday: true, months: [12], effectiveTo: "2027-12-31", ...val() }]);
+      }
+      break;
+    }
+    case "long block of holidays": {
+      // Every other one ends on the first day of the block, more than 31 days before asOf, with the block to the
+      // day before asOf (expired is not reported); the others at random
+      const e1 = endsBlocks++ % 2 === 1;
+      const start = addDays(asOf, -(e1 ? p.int(33, 46) : p.int(0, 50)));
+      source = ["long block 1955-2099", () => longBlock(start), { from: 1955, to: 2099 }];
+      policy = p.pick(["throw", "ignore"]);
+      append(RK, [
+        {
+          dayOfMonth: Number(start.slice(8)),
+          months: [Number(start.slice(5, 7))],
+          holidayOverlapPolicy: "after-holiday",
+          effectiveTo: e1 ? start : addDays(asOf, p.int(-45, 60)),
+          ...val(),
+        },
+      ]);
+      if (!cal) options["holidayPolicy"] = { value: "H" };
+      break;
+    }
+    case "holidayPolicy not written":
+      delete options["holidayPolicy"];
+      // Half without recurring rules: no rule uses holidays, so holidays-ignored is reported (with the rules of
+      // the other groups, a rule that uses holidays is common)
+      if (p.chance(0.5)) delete options["recurringRules"];
+      if (source[0] === "none") source = SOURCES.find((s) => s[0] === "jp")!;
+      if (policy === "-") policy = "throw";
+      break;
+  }
+  return {
+    ...made,
+    options,
+    source,
+    policy,
+    unconfirmed,
+    basisKind,
+    basisThrows,
+    basisCopy,
+    basisSource,
+    asOf,
+    ends,
+  };
+}
+
+/**
+ * Builds one set of options as in the groups without `ends`.
+ * @param p - The random picker of the group.
+ * @param group - The group.
+ * @returns The options and how to complete them.
+ */
+function buildBase(p: Picker, group: Group): Made {
   const cal = group.kind === "calendar";
   // The cell is chosen first (each value of a dimension equally often), then options of that cell are built
   // (a class without a source is not chosen; the check of the dimensions then finds its cells empty)
@@ -556,6 +839,15 @@ function shapeYears(
 let foreignBases = 0;
 /** The number of options built so far in the group (decides the provider of the next basis) */
 let basisSources = 0;
+/** The number of options with a shape of the ends built so far in the group (decides the next shape) */
+let endsShapes = 0;
+/** The number of basis calendars of the shapes of the ends built so far in the group (decides the next kind) */
+let endsBases = 0;
+/** The numbers of rules ending soon, annual dates, rules that follow holidays and long blocks built so far */
+let endsForms = 0;
+let endsAnnual = 0;
+let endsHolidays = 0;
+let endsBlocks = 0;
 /**
  * The provider and the policies of the basis calendar of a schedule.
  * @param made - What was built.
@@ -883,6 +1175,13 @@ function conditionsOf(
       `policy: holidayPolicy ${typeof options["holidayPolicy"] === "object" ? "object" : String(options["holidayPolicy"])}`,
     );
   if (made.asOf !== undefined) found.add("asOf");
+  if (made.ends !== undefined) found.add(`ends: ${made.ends}`);
+  if (
+    list.some(
+      (d) => d.code === "out-of-range" && d.path === "holidayProvider" && d.severity === "warning",
+    )
+  )
+    found.add("result: out-of-range at holidayProvider");
   // The basis of a schedule
   if (!cal && rules.some((r) => r["calendar"] !== undefined)) {
     found.add(`basis: ${made.basisKind}`);
@@ -921,7 +1220,9 @@ function providerNameOf(provider: unknown): string {
         ? "sg"
         : p.id === "R"
           ? `runs ${p.years}`
-          : `custom ${p.years}`;
+          : p.id === "L"
+            ? `long block ${p.years}`
+            : `custom ${p.years}`;
   if (!Array.isArray(provider)) return single(part(provider));
   const [a, b] = (provider as unknown[]).map(part) as [
     { id: string; years: string },
@@ -1121,8 +1422,18 @@ for (const group of groups) {
   // one shard of CI can be reproduced with --group
   foreignBases = 0;
   basisSources = 0;
+  endsShapes = 0;
+  endsBases = 0;
+  endsForms = 0;
+  endsAnnual = 0;
+  endsHolidays = 0;
+  endsBlocks = 0;
   const cal = group.kind === "calendar";
-  const p = picker(random(group.seed * 104729 + (cal ? 11 : 12) + (group.asOf ? 100 : 0)));
+  const p = picker(
+    random(
+      group.seed * 104729 + (cal ? 11 : 12) + (group.asOf ? 100 : 0) + (group.ends ? 1000 : 0),
+    ),
+  );
   for (let run = 0; run < group.runs; run++) {
     const made = build(p, group);
     let options: Obj;
@@ -1145,7 +1456,13 @@ for (const group of groups) {
       years: yearClass(made.options, RANGE),
     });
     cells.set(key, (cells.get(key) ?? 0) + 1);
-    if (DIMENSIONS || run % EVERY !== 0 || run % PART.m !== PART.k - 1) continue;
+    if (
+      DIMENSIONS ||
+      run % EVERY !== 0 ||
+      run % PART.m !== PART.k - 1 ||
+      (SHARD !== 0 && group.ends === true && run % SHARDS !== SHARD - 1)
+    )
+      continue;
     bump("options checked");
     // Without asOf, the second argument is omitted, or an object without asOf
     const asOfArg = made.asOf === undefined ? (run % 2 ? {} : undefined) : { asOf: made.asOf };

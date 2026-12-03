@@ -1225,7 +1225,7 @@ test("境目の外側（有効期間）: 診断の範囲の外まで続く個別
   assert.deepEqual(
     diagnoseCalendar(options).map((d) => `${d.code} ${d.path} ${d.message}`),
     [
-      `no-business-day  No day is a business day with these options (checked ${RANGE}); searching for a business day throws`,
+      `no-business-day  No day of ${RANGE} is a business day with these options (checked ${RANGE}); a search for a business day finds none in ${RANGE}`,
       `redundant closedDates[0] Removing this rule does not change any result (checked ${RANGE} only)`,
     ],
   );
@@ -1234,9 +1234,9 @@ test("境目の外側（有効期間）: 診断の範囲の外まで続く個別
     createCalendar(without(options, "closedDates", 0)).isBusinessDay("2301-01-05"),
     true,
   );
-  // With the rules ending inside the range, the date decides days of the range and is not reported.
-  // no-business-day is not reported either: it is judged without the specific dates (reported only when no day
-  // is a business day, never the other way round)
+  // With the rules ending inside the range, the date decides days of the range and is not reported. Still no
+  // day is a business day: the date runs to the end of the range and the rules close every day before it, so
+  // no-business-day is reported (0.33.0; before, the check removed every specific date and did not report it)
   const inside: CalendarOptions = {
     ...options,
     closedRecurringRules: options.closedRecurringRules!.map((r) => ({
@@ -1244,7 +1244,12 @@ test("境目の外側（有効期間）: 診断の範囲の外まで続く個別
       effectiveTo: "2050-12-31",
     })),
   };
-  assert.deepEqual(diagnoseCalendar(inside), []);
+  assert.deepEqual(
+    diagnoseCalendar(inside).map((d) => `${d.code} ${d.path} ${d.message}`),
+    [
+      `no-business-day  No day of ${RANGE} is a business day with these options: the rules leave no business day in the years checked (1955-2026) and specific dates close the other days; a search for a business day finds none in ${RANGE}`,
+    ],
+  );
 });
 
 test('境目の外側（"ignore" の提供元）: "ignore" の提供元の対応年の外だけで効く規則を redundant と出さない', () => {

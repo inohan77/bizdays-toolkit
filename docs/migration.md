@@ -29,6 +29,28 @@
 
 診断コード `deprecated-option` も 1.0.0 で削除します。1.0.0 では旧名は `invalid-option` になり、診断は `error` として返します。`deprecated-option` を期待値に書いたテストや、このコードで分岐するコードは、1.0.0 より前に設定の旧名を書き換えてから外してください。
 
+## 0.33.0
+
+英語の手順は CHANGELOG の 0.33.0 の Migration にあります（同じ内容）。作業が要るのは、次のいずれかに当たる場合です。カレンダーとスケジュールの判定の結果は変わりません。
+
+- **`diagnoseCalendar`・`diagnoseSchedule` の結果の全体を比べている**（`assert.deepEqual(diagnoseSchedule(options), [])` など）: 0.32.11 では返さなかった項目を返すことがあります。`holidays-ignored`（祝日の提供元を渡し、`holidayPolicy` を書かず、祝日を使う規則もないスケジュール）、`holidayProvider` の `out-of-range`（提供元どうしの対応年が重ならない）、`no-business-day`（判定できる日の範囲の端まで続く臨時休業日で、営業日がない）、`asOf` を渡したときの `no-more-matches`（有効期間の終わりまでに当たる日がない規則）です。期待の値に足すか、設定を直します（`holidays-ignored` は `holidayPolicy: "ignore"` と書けば出ません）
+
+```ts
+import { diagnoseSchedule } from "bizdays-toolkit/diagnose";
+import { jp } from "bizdays-toolkit/jp";
+
+const hours = {
+  holidayProvider: jp,
+  weekdayValues: [null, "9-17", "9-17", "9-17", "9-17", "9-17", null],
+};
+diagnoseSchedule(hours).map((d) => d.code); // ["holidays-ignored"]
+diagnoseSchedule({ ...hours, holidayPolicy: "ignore" }).map((d) => d.code); // []
+```
+
+- **`no-business-day` のメッセージを読んでいる**: 文が変わりました（判定できる日の範囲の年に営業日がないことを言い、「営業日を探すと例外になる」とは言いません）。`code` で分岐します（メッセージは API に含みません）
+- **対応年の重ならない祝日の提供元を使っている**: `shadowed` などの規則と個別の日付の項目は出なくなり、代わりに `holidayProvider` の `out-of-range` が出ます（知らないキーの項目、基準日より前に終わった規則・日付の項目、提供元のデータの誤りは今までどおり出ます）。提供元を直してから診断し直します
+- **31 日を超えて続く祝日を返す自作の提供元と、`"after-holiday"` の規則と `asOf` を使っている**: その続きが基準日の前日まで続き、規則の有効期間の終わり以前に始まる間は、その規則に `expired` が出なくなります（続きの後の日の判定が例外になり、規則はまだ結果を変えているため）。同梱の提供元は当たりません
+
 ## 0.32.0
 
 英語の手順は CHANGELOG の 0.32.0 の Migration にあります（同じ内容）。作業が要るのは、次のどれかに当たる場合だけです。

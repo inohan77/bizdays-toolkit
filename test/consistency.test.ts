@@ -545,8 +545,11 @@ test("整合 8: 基準のカレンダーが投げる月がある設定（合成�
   // Singapore "ignore")
   for (const [name, calendar] of specialBases())
     for (const effectiveFrom of [undefined, "2026-01-01", "2030-01-01"]) {
+      // holidayPolicy "ignore": the own holidays change no value (the basis has its own), so without it the
+      // diagnostics report holidays-ignored (0.33.0), which is not the subject of this test
       const options = {
         holidayProvider: jp,
+        holidayPolicy: "ignore",
         timeZone: "Asia/Tokyo",
         weekdayValues: WEEKDAY_VALUES,
         recurringRules: [{ businessDayOfMonth: 1, value: "x", calendar, effectiveFrom }],

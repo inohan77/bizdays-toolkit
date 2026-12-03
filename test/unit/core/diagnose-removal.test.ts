@@ -175,7 +175,7 @@ describe("reportNoBusinessDay", () => {
     assert.deepEqual(issuesOf(ctx), ["warning no-business-day "]);
     assert.equal(
       messagesOf(ctx)[0],
-      `No day is a business day with these options (checked ${ctx.window!.label}); searching for a business day throws`,
+      `No day of 1955-2099 is a business day with these options (checked ${ctx.window!.label}); a search for a business day finds none in 1955-2099`,
     );
     assert.deepEqual(
       issuesOf(
@@ -220,8 +220,11 @@ describe("reportNoBusinessDay", () => {
     assert.deepEqual(issuesOf(report(calendarOf({ ...apart, weekdayValues: ALL_CLOSED }))), []);
   });
   test("the window is judged without the specific dates: dates that close days do not make a calendar without business days", () => {
-    const closure = { dates: [{ from: "1955-01-01", to: "2099-12-31", value: false }] };
+    // Dates that do not run to the edges of the judgeable days (the ones that do: reportClosedToEdges, 0.33.0)
+    const closure = { dates: [{ from: "1955-01-02", to: "2099-12-30", value: false }] };
     assert.deepEqual(issuesOf(report(calendarOf(closure))), []);
+    const toEdges = { dates: [{ from: "1955-01-01", to: "2099-12-31", value: false }] };
+    assert.deepEqual(issuesOf(report(calendarOf(toEdges))), ["warning no-business-day "]);
   });
   test("with date units their days are judged with the specific dates", () => {
     const closed = calendarOf(
@@ -1177,6 +1180,58 @@ describe("checkExpired", () => {
       `info expired recurringRules[0]: This rule ended on 2026-11-23 (it could affect results until 2026-12-24: a day moved by "after-holiday" falls at most 31 days after it), before 2026-12-25; ${TAIL}`,
     ]);
   });
+  test("an after-holiday rule is not expired while a block of holidays longer than 31 days that starts on or before its end runs to the day before asOf", () => {
+    // Holidays from 2026-03-01 to 04-15 (46 days); the rule ends on March 1 (a holiday). The judgement of 04-16
+    // throws with the rule (it cannot be moved that far), so the rule still changes that day
+    const rule = {
+      dayOfMonth: 1,
+      months: [3],
+      value: "R",
+      effectiveTo: "2026-03-01",
+      holidayOverlapPolicy: "after-holiday",
+    };
+    const compiled = (holidays: ReturnType<typeof holiday>[]) =>
+      compiledOf({ holidayProvider: provider("H", 1955, 2099, holidays), recurringRules: [rule] });
+    const long = compiled(holidayRun("2026-03-01", 46));
+    assert.deepEqual(expired(long, "2026-04-05"), []);
+    assert.deepEqual(expired(long, "2026-04-16"), []);
+    assert.equal(expired(long, "2026-04-17").length, 1, "the block ended on 04-15");
+    // A shorter block, and no holidays: as before
+    assert.equal(expired(compiled(holidayRun("2026-03-01", 20)), "2026-04-05").length, 1);
+    assert.equal(expired(compiled([]), "2026-04-05").length, 1);
+  });
+  test("the block is looked up only with providers and when the day before asOf is a judgeable day", () => {
+    const rule = {
+      dayOfMonth: 1,
+      months: [3],
+      value: "R",
+      effectiveTo: "2026-03-01",
+      holidayOverlapPolicy: "after-holiday",
+    };
+    // Supported years end in 2026: asOf in 2027 is outside them, so the rule is expired as before
+    const short = compiledOf({
+      holidayProvider: provider("H", 2000, 2026, holidayRun("2026-03-01", 46)),
+      recurringRules: [rule],
+    });
+    assert.equal(expired(short, "2027-06-01").length, 1);
+    // The day before asOf before the supported years
+    const late = compiledOf({
+      holidayProvider: provider("H", 2027, 2099),
+      recurringRules: [{ ...rule, effectiveTo: "2000-03-01" }],
+    });
+    assert.equal(expired(late, "2001-01-01").length, 1);
+    // A lookup that throws withholds expired (an earlier day may move past asOf)
+    const throwing = compiledOf({
+      holidayProvider: provider("H", 1955, 2099, [], {
+        holidaysInYear: (y: number) => {
+          if (y === 2026) throw new RangeError("x");
+          return [];
+        },
+      }),
+      recurringRules: [rule],
+    });
+    assert.deepEqual(expired(throwing, "2026-06-01"), []);
+  });
 });
 
 describe("checkUnconfirmedOption", () => {
@@ -1289,6 +1344,87 @@ describe("run", () => {
       "info redundant unconfirmedHolidayPolicy",
       "info redundant dates[0]",
     ]);
+  });
+  test("providers whose supported years do not overlap: out-of-range at holidayProvider, the data of the providers is checked, and the rule and date checks are not run", () => {
+    const options = (holidays: ReturnType<typeof holiday>[] = []) => ({
+      weekdayValues: WEEK,
+      holidayProvider: [provider("A", 2000, 2010, holidays), provider("B", 2020, 2030)],
+      recurringRules: [
+        { weekday: 1, value: "A" },
+        { weekday: 1, value: "B" },
+      ],
+    });
+    const found = diagnose(options());
+    assert.deepEqual(summary(found), ["warning out-of-range holidayProvider"]);
+    assert.equal(
+      found[0]!.message,
+      'The supported years of the holiday providers do not overlap (A 2000-2010, B 2020-2030); evaluating any day throws. Use holiday providers whose supported years overlap, or set outOfRangePolicy: "ignore" to evaluate the days outside them without holidays',
+    );
+    assert.deepEqual(summary(diagnose(options([holiday("2005-13-01")]))), [
+      "warning out-of-range holidayProvider",
+      "error invalid-provider-data holidayProvider[0]",
+    ]);
+    // holidays-ignored is not reported either
+    assert.deepEqual(
+      summary(
+        run(
+          new IssueCollector(),
+          compileScheduleOptions(new IssueCollector(), options()),
+          false,
+          null,
+          false,
+        ),
+      ),
+      ["warning out-of-range holidayProvider"],
+    );
+  });
+  test("holidays-ignored for a schedule with providers, holidayPolicy not written, holidays not used and no error", () => {
+    const run2 = (options: Record<string, unknown>, written: boolean, isCalendar = false) => {
+      const c = new IssueCollector();
+      const compiled = compileScheduleOptions<unknown, string>(c, {
+        weekdayValues: WEEK,
+        ...options,
+      });
+      return summary(run(c, compiled, isCalendar, null, written));
+    };
+    const withProvider = { holidayProvider: provider("H", 1955, 2099) };
+    assert.deepEqual(run2(withProvider, false), ["info holidays-ignored holidayPolicy"]);
+    assert.deepEqual(run2(withProvider, true), [], "written");
+    // Without the argument, holidayPolicy counts as written (the callers other than diagnoseSchedule)
+    {
+      const c = new IssueCollector();
+      const compiled = compileScheduleOptions<unknown, string>(c, {
+        weekdayValues: WEEK,
+        ...withProvider,
+      });
+      assert.deepEqual(summary(run(c, compiled, false, null)), [], "the default");
+    }
+    assert.deepEqual(run2({}, false), [], "no provider");
+    assert.deepEqual(
+      run2(
+        { ...withProvider, weekdayValues: [false, true, true, true, true, true, false] },
+        false,
+        true,
+      ),
+      [],
+      "a calendar",
+    );
+    assert.deepEqual(
+      run2(
+        {
+          holidayProvider: provider("H", 1955, 2099, [holiday("2026-05-05")]),
+          recurringRules: [{ holiday: true, value: "H" }],
+        },
+        false,
+      ),
+      [],
+      "a rule uses holidays",
+    );
+    assert.deepEqual(
+      run2({ holidayProvider: provider("H", 1955, 2099, [holiday("2026-13-01")]) }, false),
+      ["error invalid-provider-data holidayProvider"],
+      "an error",
+    );
   });
   test("no-business-day for a business calendar", () => {
     assert.deepEqual(summary(diagnose({ weekdayValues: ALL_CLOSED }, null, true)), [
@@ -1503,6 +1639,20 @@ describe("diagnoseSchedule", () => {
       ["warning shadowed recurringRules[1]"],
     );
     assert.deepEqual(summary(diagnoseSchedule({ weekdayValues: ALL_CLOSED })), []);
+  });
+  test("holidayPolicy counts as written also under its old name; an explicit undefined is the same as omitting it", () => {
+    const options = { weekdayValues: WEEK, holidayProvider: provider("H", 1955, 2099) };
+    const ignored = ["info holidays-ignored holidayPolicy"];
+    assert.deepEqual(summary(diagnoseSchedule(options)), ignored);
+    assert.deepEqual(summary(diagnoseSchedule({ ...options, holidayPolicy: undefined })), ignored);
+    assert.deepEqual(summary(diagnoseSchedule({ ...options, holidayPolicy: "ignore" })), []);
+    assert.deepEqual(
+      summary(diagnoseSchedule({ ...options, holiday: "weekday" } as never)).filter((i) =>
+        i.includes("holidays-ignored"),
+      ),
+      [],
+    );
+    assert.deepEqual(summary(diagnoseSchedule(null as never)), ["error invalid-option "]);
   });
   test("values are compared by content for arrays and plain objects and by Object.is otherwise", () => {
     const week = (value: unknown) => [value, value, value, value, value, value, value];

@@ -166,7 +166,7 @@ test("被覆の実行の分け方: どの実行もちょうど 1 つの分に入
     "properties-others",
     ...INVENTORY_GROUPS.map((g) => `inventory-${g.name}`),
   ]);
-  assert.equal(INVENTORY_GROUPS.length, 14);
+  assert.equal(INVENTORY_GROUPS.length, 16);
 });
 
 const block = (first: string, lines = 1): CoverageBlock => ({

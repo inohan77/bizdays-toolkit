@@ -273,7 +273,12 @@ export function removablePaths(
   list: readonly { code: string; path: string; relatedPath?: string }[],
   withExpired = false,
 ): string[] {
-  const codes = ["shadowed", "never-matches", "redundant", ...(withExpired ? ["expired"] : [])];
+  const codes = [
+    "shadowed",
+    "never-matches",
+    "redundant",
+    ...(withExpired ? ["expired", "no-more-matches"] : []),
+  ];
   return [
     ...new Set(
       list

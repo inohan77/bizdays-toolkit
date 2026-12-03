@@ -6,6 +6,32 @@ Entries from 0.31.0 are in English. Earlier entries remain in Japanese (their **
 
 ## [Unreleased]
 
+## [0.33.0] - YYYY-MM-DD
+
+This minor version makes the option diagnostics report four more kinds of settings and changes two existing items. Results of calendars and schedules do not change. Tests that compare the whole diagnostics need a check; see Migration.
+
+### Added
+
+- `diagnoseSchedule` reports `info` `holidays-ignored` (path `holidayPolicy`) when a holiday provider is given, `holidayPolicy` is not written and no rule uses holidays: holidays then take the weekday values, unlike the default of a calendar. Write `holidayPolicy: "ignore"` to keep this without the item (design decisions 19)
+- The diagnostics report `warning` `out-of-range` with path `holidayProvider` when the supported years of the holiday providers have no year in common with `outOfRangePolicy: "throw"`, so that every evaluation throws. Nothing was reported before (design decisions 31)
+- With `{ asOf }`, the diagnostics report `info` `no-more-matches` for a recurring rule or annual date whose effective period ends within the diagnostic range but that matches no day from `asOf` to that end (for example February 29 with `effectiveTo: "2027-12-31"`, from `asOf: "2026-03-01"`). Rules whose result depends on holidays (holiday-based and nth-business-day rules) are reported only when the holidays are confirmed through that end, and an `"after-holiday"` rule is matched on its original day from the start of the run of holidays before `asOf` (design decisions 30)
+
+### Changed
+
+- `no-business-day` is also reported when closed specific dates that run past the ends of the days that can be evaluated (the diagnostic range 1955-2099, narrowed to the supported years of the holiday providers with `outOfRangePolicy: "throw"`) close every day that the rules leave open, for example `closedDates: [{ from: "1000-01-01", to: "9999-12-31" }]` (design decisions 30)
+- The message of `no-business-day` now names the years that can be evaluated and says that no day of them is a business day (the years examined stay in parentheses); it no longer says that a search throws, since a business day may exist after the diagnostic range
+- With holiday providers whose supported years do not overlap (above), the rule and date checks (`shadowed`, `never-matches`, `redundant` of rules and dates, `counting-basis`, `no-business-day`, `no-more-matches` and the `out-of-range` items of rules and dates) are no longer reported: no day can be evaluated, so they have no meaning until the providers are fixed. The data of the providers is still checked (`invalid-provider-data`)
+- With `{ asOf }`, `expired` is no longer reported for an `"after-holiday"` rule when a run of holidays longer than 31 days lasts until the day before `asOf` and starts on or before the end of the rule: the evaluation of the day after the run throws with the rule and gives a result without it, so the rule still affects results (design decisions 30). Only holiday providers with such long runs are affected
+
+### Migration
+
+Check your code if one of these applies; otherwise no work is needed. The same steps are in [docs/migration.md](./docs/migration.md) (in Japanese).
+
+- **You compare the whole result of `diagnoseCalendar` or `diagnoseSchedule` (such as `assert.deepEqual(diagnoseSchedule(options), [])`).** The diagnostics may return items they did not return before: `holidays-ignored`, `out-of-range` at `holidayProvider`, `no-business-day` and, with `asOf`, `no-more-matches`. Add them to the expected result, or change the options (`holidayPolicy: "ignore"` for `holidays-ignored`)
+- **You read the message of `no-business-day`.** Its wording changed; branch on `code` (messages are not part of the API)
+- **You use holiday providers whose supported years do not overlap.** `shadowed` and the other rule items are no longer reported; fix the providers and diagnose again
+- **You use your own holiday provider that returns holidays on more than 31 consecutive days, together with `"after-holiday"` rules and `asOf`.** `expired` may no longer be reported for such a rule while the run lasts
+
 ## [0.32.11] - 2026-12-02
 
 ### Data
@@ -1097,7 +1123,8 @@ This version rebuilds the `redundant` diagnostic so that the reported rules can 
 
 - 日本: 2026 年 2 月の官報（2027 年の春分・秋分の日）まで反映（`dataVersion: "2026-02"`、`confirmedThrough: 2027`）
 
-[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.11...HEAD
+[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.11...v0.33.0
 [0.32.11]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.10...v0.32.11
 [0.32.10]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.9...v0.32.10
 [0.32.9]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.8...v0.32.9
