@@ -6,6 +6,20 @@ Entries from 0.31.0 are in English. Earlier entries remain in Japanese (their **
 
 ## [Unreleased]
 
+## [0.33.1] - 2026-12-05
+
+This patch version fixes a diagnostic item reported from predicted holidays and an error message, and corrects documents. The results of calendars and schedules do not change.
+
+### Fixed
+
+- With `{ asOf }`, `no-more-matches` was reported from predicted holidays when a holiday provider had no `confirmedThrough`: such a provider counted as confirmed in every year. A year of such a provider now counts as confirmed only when none of its holidays has `confirmed: false`, so a rule whose result depends on holidays is no longer reported while the years it checks contain predictions (design decisions 24, 30). The bundled providers are not affected
+- `addDays` with an `n` so large that the result is beyond what `Date` can hold (about 275,000 years) said "Year out of range (1000-9999): NaN". It now names the input ("Year out of range (1000-9999): 2026-01-01 + 1000000000000000 days"); the code `out-of-range` is unchanged
+- Documents (the results do not change):
+  - The guide's priority list for business-day calendars and the order of a schedule did not say that level 4 (`"over-holiday"` rules and holiday rules) applies only on a holiday of the providers (whatever the `holidayPolicy`). On a day that is not a holiday, every recurring rule is one level: `openRecurringRules` first, each in array order (in a schedule, the array order), as before (design decisions 11)
+  - The guide called the options of `combineCalendars` options of a method; `combineCalendars` is a function, and an error in its options is `invalid-option`
+  - The guide and the `DateInput` type description now say that the offset of a date-time string is `Z` (or `z`), ±HH:MM or ±HHMM; ±HH is an `invalid-time`, while the `timeZone` option accepts it
+  - The provider guide and the `confirmedThrough` type description now say what `confirmedThrough` means and that it can be left out when every year is confirmed
+
 ## [0.33.0] - 2026-12-04
 
 This minor version makes the option diagnostics report four more kinds of settings and changes two existing items. It also limits the search within the month of the modified conventions by `searchDayLimit`, and makes `combineCalendars` validate the time zone of each calendar. Other results of calendars and schedules do not change. Tests that compare the whole diagnostics need a check; see Migration.
@@ -1127,7 +1141,8 @@ This version rebuilds the `redundant` diagnostic so that the reported rules can 
 
 - 日本: 2026 年 2 月の官報（2027 年の春分・秋分の日）まで反映（`dataVersion: "2026-02"`、`confirmedThrough: 2027`）
 
-[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.1...HEAD
+[0.33.1]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.11...v0.33.0
 [0.32.11]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.10...v0.32.11
 [0.32.10]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.9...v0.32.10

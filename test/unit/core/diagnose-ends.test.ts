@@ -13,6 +13,7 @@ import {
   providersDisjoint,
   reportClosedToEdges,
   reportNoMoreMatches,
+  returnsPrediction,
   yearOf,
   yearsText,
 } from "../../../src/core/diagnose.ts";
@@ -157,6 +158,38 @@ describe("reportClosedToEdges", () => {
   });
 });
 
+describe("returnsPrediction", () => {
+  const predicted = (date: string) =>
+    ({ date, name: "p", nameEn: "p", kind: "regular", confirmed: false }) as const;
+  test("true when a supported year from `from` to `to` returns a holiday with confirmed: false", () => {
+    const p = provider("P", 2020, 2035, [predicted("2029-05-01")]);
+    assert.equal(returnsPrediction(p, 2028, 2030), true);
+    assert.equal(returnsPrediction(p, 2029, 2029), true);
+    assert.equal(returnsPrediction(p, 2030, 2035), false);
+    assert.equal(returnsPrediction(p, 2020, 2028), false);
+  });
+  test("does not read years outside the supported years", () => {
+    const read: number[] = [];
+    const p = {
+      ...provider("P", 2020, 2025),
+      holidaysInYear: (y: number) => (read.push(y), []),
+    } as never;
+    assert.equal(returnsPrediction(p, 2018, 2030), false);
+    assert.deepEqual(read, [2020, 2021, 2022, 2023, 2024, 2025]);
+  });
+  test("a year whose holidays cannot be read counts as returning one", () => {
+    const p = {
+      ...provider("P", 2020, 2035),
+      holidaysInYear: (y: number) => {
+        if (y === 2029) throw new Error("no data");
+        return [];
+      },
+    } as never;
+    assert.equal(returnsPrediction(p, 2028, 2030), true);
+    assert.equal(returnsPrediction(p, 2030, 2031), false);
+  });
+});
+
 describe("holidaysConfirmedThrough", () => {
   const source = (...confirmed: (number | undefined)[]) =>
     ({
@@ -164,10 +197,25 @@ describe("holidaysConfirmedThrough", () => {
         provider(`P${i}`, 1955, 2099, [], c === undefined ? {} : { confirmedThrough: c }),
       ),
     }) as unknown as HolidaySource<string>;
-  test("true when every provider is confirmed through the year; a provider without confirmedThrough counts as confirmed", () => {
+  test("true when every provider is confirmed through the year; a provider without confirmedThrough counts as confirmed when it returns no prediction", () => {
     assert.equal(holidaysConfirmedThrough(source(2027, undefined), null, 2027), true);
     assert.equal(holidaysConfirmedThrough(source(2027, 2030), null, 2028), false);
     assert.equal(holidaysConfirmedThrough(source(), null, 2099), true);
+  });
+  test("a provider without confirmedThrough is confirmed only when no year from `from` to the year returns confirmed: false (0.33.1)", () => {
+    const predicted2029 = {
+      providers: [
+        provider("P", 1955, 2099, [
+          { date: "2029-05-01", name: "p", nameEn: "p", kind: "regular", confirmed: false },
+        ]),
+      ],
+    } as unknown as HolidaySource<string>;
+    assert.equal(holidaysConfirmedThrough(predicted2029, null, 2030, 2028), false);
+    assert.equal(holidaysConfirmedThrough(predicted2029, null, 2028, 2026), true);
+    assert.equal(holidaysConfirmedThrough(predicted2029, null, 2031, 2030), true);
+    // `from` defaults to the year
+    assert.equal(holidaysConfirmedThrough(predicted2029, null, 2029), false);
+    assert.equal(holidaysConfirmedThrough(predicted2029, null, 2030), true);
   });
   test("the providers of a basis calendar, and of the bases inside it, count too", () => {
     const basis = createCalendar({

@@ -33,7 +33,7 @@
       },
       {
         "code": "}",
-        "reason": "The day itself is not on a weekday of skipWeekdays (checked before the loop) and the day 7 steps away is on the same weekday, so the loop returns at the 7th step at the latest; the limit of the loop is 31"
+        "reason": "The day itself is not on a weekday of skipWeekdays (checked before the loop) and the day 7 steps away is on the same weekday, so the loop returns at the 7th step at the latest; the limit of the loop is 7 (0.32.10; it was 31 and the line after the loop was return false;)"
       }
     ],
     "src/core/diagnose.ts#canCover": [

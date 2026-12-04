@@ -22,6 +22,7 @@ import {
   removePaths,
   resultsOf,
 } from "./support/promise-days.ts";
+import { flagEnv } from "./support/env.ts";
 
 type Obj = Record<string, unknown>;
 const days = promiseDays();
@@ -238,7 +239,7 @@ const SMALL_RUNS = 3000;
 const EXTRACT = 300;
 /** In pnpm check, these runs too: the trials that found a change of src/core/diagnose.ts that the smaller sample alone did not find, in the measurement after 0.32.10 (docs/development-log.md) */
 const T5_KEPT: ReadonlySet<number> = new Set([100, 1900, 2000]);
-const FULL = process.env["SMALL_OVERLAP_FULL"] === "1";
+const FULL = flagEnv("SMALL_OVERLAP_FULL");
 const partText = process.env["SMALL_OVERLAP_PART"] ?? "1/1";
 const partMatch = /^(\d+)\/(\d+)$/.exec(partText);
 if (!partMatch || Number(partMatch[1]) < 1 || Number(partMatch[1]) > Number(partMatch[2]))

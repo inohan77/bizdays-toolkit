@@ -36,7 +36,8 @@ export interface TemporalInstantLike {
 }
 
 /**
- * Inputs accepted as a date or date-time.
+ * Inputs accepted as a date or date-time. The offset of a date-time string is Z (or z), ±HH:MM or ±HHMM; ±HH is an
+ * invalid-time (the timeZone option accepts it).
  * @public
  */
 export type DateInput = string | Date | TemporalDateLike | TemporalInstantLike;

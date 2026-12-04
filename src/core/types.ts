@@ -69,7 +69,10 @@ export interface HolidayProvider<Kind extends string = string> {
   readonly supportedYears: { readonly from: number; readonly to: number };
   /** Version of the reflected data (e.g. year and month of the reflected official gazette, "2026-02") */
   readonly dataVersion: string;
-  /** Officially confirmed through this year (later years may contain confirmed: false) */
+  /**
+   * Officially confirmed through this year (later years may contain confirmed: false). Leave it out when every year is
+   * confirmed; without it, whether a year is confirmed follows the confirmed of its holidays.
+   */
   readonly confirmedThrough?: number;
   /** Holidays of the year (at most one per date; any order) */
   holidaysInYear(year: number): readonly Holiday<Kind>[];

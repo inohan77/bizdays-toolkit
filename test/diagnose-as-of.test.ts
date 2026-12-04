@@ -420,6 +420,108 @@ test("no-more-matches: 第 n 営業日の規則も、関わる提供元の祝日
   ]);
 });
 
+/**
+ * A provider without confirmedThrough (0.33.1): May 10 is the holiday of key "x" until 2027; from 2028 May 11 is
+ * the holiday of key "z" (confirmed). The years in `predicted` return a predicted holiday of key "y" on May 11
+ * instead (confirmed: false), and the year `throwsIn` throws
+ */
+const holidayOf = (y: number, key: string, day: number, confirmed: boolean) => ({
+  date: `${y}-05-${day}`,
+  name: key,
+  nameEn: key,
+  kind: "regular",
+  confirmed,
+  key,
+});
+const withoutConfirmedThrough = (
+  predicted: readonly number[],
+  throwsIn?: number,
+): HolidayProvider<string> =>
+  ({
+    id: "P",
+    timeZone: "UTC",
+    supportedYears: { from: 2020, to: 2035 },
+    dataVersion: "1",
+    holidaysInYear: (y: number) => {
+      if (y === throwsIn) throw new Error(`no data for ${y}`);
+      if (predicted.includes(y)) return [holidayOf(y, "y", 11, false)];
+      return [y <= 2027 ? holidayOf(y, "x", 10, true) : holidayOf(y, "z", 11, true)];
+    },
+  }) as never;
+
+test("no-more-matches: confirmedThrough のない提供元は、調べる年の祝日に confirmed: false があれば確定していない（0.33.1。decisions.md #24・#30）", () => {
+  const options = (provider: HolidayProvider<string>) =>
+    ({
+      holidayProvider: provider,
+      holidayPolicy: "open",
+      closedRecurringRules: [{ holiday: true, keys: ["x"], effectiveTo: "2030-12-31" }],
+    }) as never;
+  const at = (provider: HolidayProvider<string>) =>
+    brief(diagnoseCalendar(options(provider), { asOf: "2028-01-01" }));
+  // Predictions from 2028 (0.33.0 reported the rule from them)
+  assert.deepEqual(at(withoutConfirmedThrough([2028, 2029, 2030, 2031])), []);
+  // A prediction only in the first year checked (the years are checked from the start of the check, asOf)
+  assert.deepEqual(at(withoutConfirmedThrough([2028])), []);
+  // Every year confirmed (the holiday of "x" ends in 2027): the provider counts as confirmed without confirmedThrough
+  assert.deepEqual(at(withoutConfirmedThrough([])), [["info", MORE, "closedRecurringRules[0]"]]);
+  // Predictions only after the end of the rule, or only before the start of the check
+  assert.deepEqual(at(withoutConfirmedThrough([2031, 2032])), [
+    ["info", MORE, "closedRecurringRules[0]"],
+  ]);
+  assert.deepEqual(at(withoutConfirmedThrough([2026, 2027])), [
+    ["info", MORE, "closedRecurringRules[0]"],
+  ]);
+  // The basis calendar of an nth-business-day rule: its provider decides the same way (March 2028 has 23
+  // weekdays; with the holiday of 2028-03-20 the rule decides no day of January to March)
+  const march20 = (confirmed: boolean): HolidayProvider<string> =>
+    ({
+      ...holidaysOf([]),
+      holidaysInYear: (y: number) =>
+        y === 2028
+          ? [{ date: "2028-03-20", name: "h", nameEn: "h", kind: "regular", confirmed }]
+          : [],
+    }) as never;
+  const withBasis = (confirmed: boolean) =>
+    ({
+      weekdayValues: [0, 1, 1, 1, 1, 1, 0],
+      recurringRules: [
+        {
+          businessDayOfMonth: 23,
+          calendar: createCalendar({
+            holidayProvider: march20(confirmed),
+            closedWeekdays: [0, 6],
+          }),
+          value: 9,
+          effectiveTo: "2028-03-31",
+        },
+      ],
+    }) as never;
+  assert.deepEqual(brief(diagnoseSchedule(withBasis(false), { asOf: "2028-01-01" })), []);
+  assert.deepEqual(brief(diagnoseSchedule(withBasis(true), { asOf: "2028-01-01" })), [
+    ["info", MORE, "recurringRules[0]"],
+  ]);
+  // A provider that breaks the contract of the same result every time: it throws from the third read of 2029, after
+  // the check of the provider data and the holiday lookup (which keeps the year) have read it, so only the check of
+  // the confirmed years meets the exception. The diagnostics do not throw (decisions.md #30), and the year counts as
+  // not confirmed, so no-more-matches is not reported (counting it as confirmed would report it)
+  const reads = new Map<number, number>();
+  const flaky = {
+    ...withoutConfirmedThrough([]),
+    holidaysInYear: (y: number) => {
+      reads.set(y, (reads.get(y) ?? 0) + 1);
+      if (y === 2029 && reads.get(y)! > 2) throw new Error("no data any more");
+      return withoutConfirmedThrough([]).holidaysInYear(y);
+    },
+  } as never;
+  assert.deepEqual(at(flaky), []);
+  // A provider that throws in a year: the check of the provider data reports it, and no-more-matches is not
+  // reported (the same in 0.33.0)
+  assert.deepEqual(
+    at(withoutConfirmedThrough([], 2029)).map(([severity, code]) => [severity, code]),
+    [["error", "invalid-provider-data"]],
+  );
+});
+
 test('no-more-matches: "after-holiday" の規則は振り替える前の日で見て、asOf の前日で終わる祝日の続きの初日から調べる', () => {
   // Japan: May 3-5, 2027 are holidays; the rule of May 3 moves to May 6
   const may3 = (effectiveTo: string) => scheduleOf(jp, afterHoliday(3, [5], effectiveTo));

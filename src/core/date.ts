@@ -158,7 +158,11 @@ export function addDays(date: DateString, n: number): DateString {
   if (!Number.isInteger(n)) {
     throw rangeError("invalid-argument", `n must be an integer: ${describeValue(n)}`);
   }
-  return fromDayNumber(toDayNumber(date) + n);
+  const result = toDayNumber(date) + n;
+  // Beyond 100,000,000 days from 1970-01-01, Date cannot hold the day and its year would be NaN
+  if (Math.abs(result) > 1e8)
+    throw rangeError("out-of-range", `Year out of range (1000-9999): ${date} + ${n} days`);
+  return fromDayNumber(result);
 }
 
 /**

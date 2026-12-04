@@ -37,7 +37,6 @@
     "modified": "説明のために略した調整の名前の一部（modified-following・modified-preceding をまとめて言う）",
     "new-years": "key の付け方の規則をそのまま当てたときにできる、使わない key の例（実際の key は new-year）",
     "no-explicit-any": "oxlint の規則の名前",
-    "ORACLE_TARGET": "診断のオラクルのテストの環境変数（テストのコードが読む。テストの文字列は数えないので一覧に載せる）",
     "oxfmt": "使っている整形の道具の名前",
     "oxlint": "使っている lint の道具の名前",
     "oxlintrc": "oxlint の設定ファイルの名前（.oxlintrc.json）の一部",

@@ -199,20 +199,20 @@ shipping.daysBetween("2026-12-30", "2027-01-04").map((d) => d.open); // [true, f
 
 `createCalendar`・`createSchedule` は作る時点で設定を検証するので、作ったものを使い回すのが基本です。作成も軽く（日本の祝日を使う営業日カレンダー・スケジュールとも 1 ミリ秒を大きく下回る）、呼び出しのたびに作っても実用上の問題はありません。
 
-値を `undefined` と書いた項目は、どの段（設定・規則・個別の日付・毎年の月日、`dueDate`・`combineCalendars` などのメソッドのオプション）でも書かなかったのと同じです。`skipWeekdays: shop.skipsWeekend ? [0, 6] : undefined` のように条件で組み立てられます。例外はスケジュールの `value` で、`value: undefined` は値 `undefined` です。値が `undefined` でも、知らないキーは `unknown-option`、改名の前の旧名は `deprecated-option` で、診断が知らせます。
+値を `undefined` と書いた項目は、どの段（設定・規則・個別の日付・毎年の月日、`dueDate` などのメソッドと `combineCalendars` のオプション）でも書かなかったのと同じです。`skipWeekdays: shop.skipsWeekend ? [0, 6] : undefined` のように条件で組み立てられます。例外はスケジュールの `value` で、`value: undefined` は値 `undefined` です。値が `undefined` でも、知らないキーは `unknown-option`、改名の前の旧名は `deprecated-option` で、診断が知らせます。
 
 1 日の判定は次の優先順位で行います（上が優先）。
 
 1. `openDates`（臨時営業日）
 2. `closedDates`（臨時休業日）
 3. `closedAnnualDates`（毎年の休業日）
-4. `openRecurringRules`・`closedRecurringRules` のうち `holidayOverlapPolicy: "over-holiday"` の規則（祝日でも当てはめる）と、祝日の規則（`{ holiday: true }`）
+4. 提供元の祝日の日（`holidayPolicy` によらない。`"ignore"` でも）: `openRecurringRules`・`closedRecurringRules` のうち `holidayOverlapPolicy: "over-holiday"` の規則（祝日でも当てはめる）と、祝日の規則（`{ holiday: true }`）
 5. 祝日（`holidayPolicy` に従う。`"open"` は定休日の曜日より優先して営業日にする）
 6. `openRecurringRules`・`closedRecurringRules`（既定の `"under-holiday"` と、`"after-holiday"` の振替先）
 7. `closedWeekdays`（定休日の曜日）
 8. それ以外は営業日
 
-この順番は固定です。繰り返しの規則と祝日の関係だけは、規則ごとに `holidayOverlapPolicy` で選べます（次の節）。
+この順番は固定です。繰り返しの規則と祝日の関係だけは、規則ごとに `holidayOverlapPolicy` で選べます（次の節）。提供元の祝日でない日は、4 と 6 を分けず、すべての繰り返しの規則を 1 つの段で判定します（`holidayOverlapPolicy` によらない。`openRecurringRules` が先で、それぞれ配列の順）。
 
 ## 繰り返しの規則
 
@@ -626,7 +626,7 @@ storeHours
 
 `reason` は値を決めた規則で、`optionPath`（`dates`・`annualDates`・`recurringRules`）はその設定の中の位置です。`holidayPolicy: "ignore"`（祝日も曜日どおり）のときは、祝日でも `reason` は `"weekday"` になるので、祝日かどうかは `holiday` の有無で判定します。`holiday` だけで絞ると、`dates`・`annualDates` で値を決めた祝日（元日の特別営業など）も含まれます。祝日の扱いに従う祝日だけを一覧にする場合は、最後の例のように、`reason` が `"date"`・`"annual"` の日も除きます。祝日かどうかは `holiday` で、どの規則が値を決めたかは `reason` で見る、という分担です。
 
-値は `dates`（個別の日付・期間）→ `annualDates`（毎年の月日・期間）→ `recurringRules`（`"over-holiday"`）→ 祝日 → `recurringRules`（既定・振替先）→ `weekdayValues`（曜日）の順に決まります。同じ種類の規則が重なる場合は、配列で先に書いたものが優先です。
+値は `dates`（個別の日付・期間）→ `annualDates`（毎年の月日・期間）→ `recurringRules`（`"over-holiday"`。提供元の祝日の日だけ。`holidayPolicy` によらない）→ 祝日 → `recurringRules`（既定・振替先。提供元の祝日でない日は、すべての規則を配列の順）→ `weekdayValues`（曜日）の順に決まります。同じ種類の規則が重なる場合は、配列で先に書いたものが優先です。
 
 「今、営業時間内か」のような時刻の範囲の判定は、業種ごとの決まり（深夜をまたぐ営業、休憩時間など）があるためライブラリでは行いません。`civilOf` でタイムゾーンでの暦日と時刻を取り出せば、アプリ側で簡単に書けます。
 
@@ -687,7 +687,7 @@ calendar.dayInfoOn("2027-01-04");
 | Temporal の `PlainDate`・`PlainDateTime`             | 暦日・日時（Temporal への依存はありません）    |
 | Temporal の `Instant`・`ZonedDateTime`               | 瞬間                                           |
 
-日付と時刻の区切りは `T` か `t` だけです（ISO 8601・RFC 3339 の区切り）。型 `DateTimeInput` が表すのは大文字の `T` だけなので、小文字の `t` では `civilOf` が返す `time` の型が `string | null` になります。空白で区切った文字列（`"2026-11-23 10:00"`）は `invalid-time` の例外になります。Temporal のオブジェクトは形で判別するので、Temporal には依存しません。CI では、Temporal を備えた実行環境で、本物の Temporal のオブジェクトでも確かめています（どの環境に Temporal があったかは CI のログに出ます）。
+日時の文字列の時差は `Z`（`z`）・±HH:MM・±HHMM だけで、±HH は `invalid-time` です（`timeZone` の設定では受け付けます）。日付と時刻の区切りは `T` か `t` だけです（ISO 8601・RFC 3339 の区切り）。型 `DateTimeInput` が表すのは大文字の `T` だけなので、小文字の `t` では `civilOf` が返す `time` の型が `string | null` になります。空白で区切った文字列（`"2026-11-23 10:00"`）は `invalid-time` の例外になります。Temporal のオブジェクトは形で判別するので、Temporal には依存しません。CI では、Temporal を備えた実行環境で、本物の Temporal のオブジェクトでも確かめています（どの環境に Temporal があったかは CI のログに出ます）。
 
 カレンダーのタイムゾーンは、`timeZone` オプション、祝日の提供元のタイムゾーン、`"UTC"` の順に決まります。`calendar.timeZone`（`schedule.timeZone` も同じ）が返すのは、実行環境の `Intl` がそのタイムゾーンに返す名前です。設定に書いた綴りと違うことがあり、実行環境によっても違います（`"Asia/Kolkata"` は、Node.js では `"Asia/Calcutta"`、Bun では `"Asia/Kolkata"` で返ります）。2 つのタイムゾーンが同じかどうか（合成するカレンダーどうし、1 つの設定の祝日の提供元どうし、スケジュールと第 n 営業日の規則の基準のカレンダー）は、次のように決めます。名前が同じなら同じタイムゾーンです。名前が違えば、実行環境に `Temporal` があれば Temporal の比較で決めます。そのため、同じタイムゾーンの別名どうし（`"UTC"` と `"Etc/UTC"`、`"Asia/Kolkata"` と `"Asia/Calcutta"`、`"Japan"` と `"Asia/Tokyo"`）は、Temporal のある実行環境ではどこでも同じタイムゾーンです。Temporal のない実行環境では、名前が違えば別のタイムゾーンなので、別名どうしが同じになるのは `Intl` が 1 つの名前に直す実行環境だけです（Node.js と Cloudflare Workers は直します。Temporal のない Safari は直さないので、別名どうしは `time-zone-conflict` になります）。タイムゾーンが同じでなければならないところに同じ綴りを書けば、どの実行環境でも通ります（`jp` を使うカレンダーと合成するカレンダーなら、提供元と同じ `"Asia/Tokyo"`）。`timeZone` が返す名前は表示のための値で、タイムゾーンを比べるための値ではありません。UTC からの時差（`"+09:00"`・`"+0900"`・`"+09"`）もタイムゾーンとして書け、`"+09:00"` の形で返ります。`"UTC+9"` のような形は `invalid-time-zone` で、時差と名前のタイムゾーンは別のタイムゾーンです（`"+09:00"` と `"Asia/Tokyo"` は `time-zone-conflict`）。
 

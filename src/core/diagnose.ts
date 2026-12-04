@@ -69,7 +69,7 @@ import {
   dateOfDayNumber,
   dayNumberOf,
 } from "./schedule.ts";
-import type { Holiday } from "./types.ts";
+import type { Holiday, HolidayProvider } from "./types.ts";
 
 // ------------------------------------------------------------
 // Public types
@@ -2487,20 +2487,28 @@ export function analyzeRules<Value, Kind extends string>(
 /**
  * Whether the holidays every provider involved returns are confirmed through `year`: the providers of the
  * options and, for an nth-business-day rule with a basis calendar, the providers of that calendar (and of the
- * bases inside it). A provider without `confirmedThrough` counts as confirmed. A basis whose contents are unknown
- * (not created by this library) is never confirmed.
+ * bases inside it). A provider without `confirmedThrough` counts as confirmed only when it returns no holiday with
+ * `confirmed: false` from `from` to `year` (0.33.1; it counted as confirmed in every year before). A basis whose
+ * contents are unknown (not created by this library) is never confirmed.
  * @param source - Providers of the options.
  * @param calendar - The basis calendar of the rule, or null.
  * @param year - Last year that must be confirmed.
+ * @param from - First year checked for a provider without `confirmedThrough` (default `year`).
  * @internal
+ * @see decisions.md #24, #30
  */
 export function holidaysConfirmedThrough(
   source: HolidaySource<string>,
   calendar: object | null,
   year: number,
+  from: number = year,
 ): boolean {
   if (
-    !source.providers.every((p) => p.confirmedThrough === undefined || p.confirmedThrough >= year)
+    !source.providers.every((p) =>
+      p.confirmedThrough === undefined
+        ? !returnsPrediction(p, from, year)
+        : p.confirmedThrough >= year,
+    )
   )
     return false;
   if (calendar === null) return true;
@@ -2508,17 +2516,45 @@ export function holidaysConfirmedThrough(
   if (parts === undefined) return false;
   if (Array.isArray(parts))
     return parts.every((p: object) =>
-      holidaysConfirmedThrough({ providers: [] } as never, p, year),
+      holidaysConfirmedThrough({ providers: [] } as never, p, year, from),
     );
   const inner = parts as CompiledSchedule<unknown, string>;
   return (
-    holidaysConfirmedThrough(inner.source as HolidaySource<string>, null, year) &&
+    holidaysConfirmedThrough(inner.source as HolidaySource<string>, null, year, from) &&
     inner.recurring.every(
       (r) =>
         r.calendar === null ||
-        holidaysConfirmedThrough({ providers: [] } as never, r.calendar, year),
+        holidaysConfirmedThrough({ providers: [] } as never, r.calendar, year, from),
     )
   );
+}
+
+/**
+ * Whether a provider without `confirmedThrough` returns a holiday with `confirmed: false` in a supported year from
+ * `from` to `to`. A year whose holidays cannot be read counts as returning one (the diagnostics then stay silent;
+ * the check of the provider data reports the error first, so this is not reached with a provider that keeps its
+ * contract of the same result for the same year).
+ * @param provider - A holiday provider.
+ * @param from - First year.
+ * @param to - Last year.
+ * @returns True when a year in range returns a predicted holiday or throws.
+ * @internal
+ * @see decisions.md #24
+ */
+export function returnsPrediction(
+  provider: HolidayProvider<string>,
+  from: number,
+  to: number,
+): boolean {
+  const last = Math.min(to, provider.supportedYears.to);
+  for (let y = Math.max(from, provider.supportedYears.from); y <= last; y++) {
+    try {
+      if (provider.holidaysInYear(y).some((h) => h.confirmed === false)) return true;
+    } catch {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -2575,17 +2611,22 @@ export function reportNoMoreMatches<Value, Kind extends string>(
     if (unused.has(rule) || !target(rule.path, end)) continue;
     const holidayBased = isHolidayBasedRule(rule);
     const businessDayBased = rule.businessDays !== null;
-    if (
-      (holidayBased || businessDayBased) &&
-      !holidaysConfirmedThrough(source, businessDayBased ? rule.calendar : null, yearOf(end))
-    )
-      continue;
     const from =
       rule.holidayOverlapPolicy === "after-holiday"
         ? moveBlockStart(lookup, asOf, rule.skipWeekdays, judge.from)
         : asOf;
     if (from === null) continue;
     const start = Math.max(from, rule.effectiveFrom ?? judge.from, judge.from);
+    if (
+      (holidayBased || businessDayBased) &&
+      !holidaysConfirmedThrough(
+        source,
+        businessDayBased ? rule.calendar : null,
+        yearOf(end),
+        yearOf(start),
+      )
+    )
+      continue;
     let found = false;
     for (let n = start; n <= end && !found; n++) {
       const date = dateOfDayNumber(n);

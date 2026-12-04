@@ -100,6 +100,42 @@ test("祝日の上（over-holiday）は、祝日でも当てはめる", () => {
   assert.equal(day.holiday?.name, "成人の日", "祝日の情報は付く");
 });
 
+// The levels 4 and 6 of the guide's priority list (decisions.md #11; written in the documents from 0.33.1): on a
+// holiday of the providers (whatever the holidayPolicy) an "over-holiday" rule comes first; on a day that is not a
+// holiday every recurring rule is one level (open rules first in a calendar, the array order in a schedule)
+test("順位の 4 は提供元の祝日の日だけ: 祝日でない日は、開く既定の規則が閉じる over-holiday の規則より先（0.33.1 で文書に書いた）", () => {
+  for (const holidayPolicy of ["closed", "open", "ignore"] as const) {
+    const cal = closedOn([{ weekday: 1, holidayOverlapPolicy: "over-holiday" }], {
+      holidayPolicy,
+      openRecurringRules: [{ dayOfMonth: 12 }],
+    });
+    // 2026-10-12: Sports Day (a Monday holiday); 2027-04-12: a Monday that is not a holiday
+    const onHoliday = cal.dayInfoOn("2026-10-12");
+    assert.equal(onHoliday.open, false, `${holidayPolicy}: a holiday`);
+    assert.equal(onHoliday.optionPath, "closedRecurringRules[0]", `${holidayPolicy}: a holiday`);
+    const onWeekday = cal.dayInfoOn("2027-04-12");
+    assert.equal(onWeekday.open, true, `${holidayPolicy}: not a holiday`);
+    assert.equal(onWeekday.optionPath, "openRecurringRules[0]", `${holidayPolicy}: not a holiday`);
+  }
+});
+
+test("順位の 4 は提供元の祝日の日だけ: スケジュールで既定の規則を over-holiday の規則より前に書くと、祝日でない日は前の規則（0.33.1 で文書に書いた）", () => {
+  for (const holidayPolicy of [{ value: "holiday" }, "ignore"] as const) {
+    const schedule = createSchedule({
+      holidayProvider: jp,
+      holidayPolicy,
+      weekdayValues: ["w", "w", "w", "w", "w", "w", "w"],
+      recurringRules: [
+        { dayOfMonth: 12, value: "under" },
+        { weekday: 1, holidayOverlapPolicy: "over-holiday", value: "over" },
+      ],
+    });
+    const label = JSON.stringify(holidayPolicy);
+    assert.equal(schedule.valueOn("2026-10-12"), "over", `${label}: a holiday`);
+    assert.equal(schedule.valueOn("2027-04-12"), "under", `${label}: not a holiday`);
+  }
+});
+
 test("祝日の後（after-holiday）: 月曜休館・祝日の場合は次の祝日でない日", () => {
   const museum = closedOn(
     [{ weekday: 1, name: "月曜休館", holidayOverlapPolicy: "after-holiday" }],

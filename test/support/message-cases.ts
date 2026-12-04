@@ -310,6 +310,14 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
   ["date: month 13", () => thrown(() => diffDays("2026-13-01", "2026-01-01"))],
   ["year out of range: 10000", () => thrown(() => addDays("9999-12-31", 1))],
   ["year out of range: 999", () => thrown(() => addDays("1000-01-01", -1))],
+  [
+    "year out of range: beyond Date (2026-01-01 + 1e15)",
+    () => thrown(() => addDays("2026-01-01", 1e15)),
+  ],
+  [
+    "year out of range: beyond Date (1500-06-30 - 2^53)",
+    () => thrown(() => addDays("1500-06-30", -(2 ** 53))),
+  ],
   ["month: 13", () => thrown(() => lengthOfMonth(2026, 13))],
   ["month: 0", () => thrown(() => lengthOfMonth(2026, 0))],
   ["addDays: n 1.5", () => thrown(() => addDays("2026-01-01", 1.5))],

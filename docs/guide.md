@@ -199,20 +199,20 @@ Until 1.0.0 the result also carries the deprecated `businessDay` (same as `open`
 
 `createCalendar` and `createSchedule` validate the options when they are created, so the usual pattern is to create them once and reuse them. Creating is also cheap (well under a millisecond for a calendar or a schedule with Japanese holidays), so creating one per request is not a problem in practice.
 
-An option written as `undefined` is the same as an option left out, at every level (the options, each rule, each specific or annual date, and the options of methods such as `dueDate` and `combineCalendars`), so options can be built with conditions such as `skipWeekdays: shop.skipsWeekend ? [0, 6] : undefined`. The one exception is `value` in a schedule: `value: undefined` is the value `undefined`. Even when the value is `undefined`, the diagnostics still report an unknown key (`unknown-option`) and an old name from before the renaming (`deprecated-option`).
+An option written as `undefined` is the same as an option left out, at every level (the options, each rule, each specific or annual date, and the options of methods such as `dueDate`, and of `combineCalendars`), so options can be built with conditions such as `skipWeekdays: shop.skipsWeekend ? [0, 6] : undefined`. The one exception is `value` in a schedule: `value: undefined` is the value `undefined`. Even when the value is `undefined`, the diagnostics still report an unknown key (`unknown-option`) and an old name from before the renaming (`deprecated-option`).
 
 Each day is decided in this order of priority (top first).
 
 1. `openDates` (specific open days)
 2. `closedDates` (specific closed days)
 3. `closedAnnualDates` (annual closures)
-4. `openRecurringRules` and `closedRecurringRules` rules with `holidayOverlapPolicy: "over-holiday"` (applied even on holidays), and holiday rules (`{ holiday: true }`)
+4. On a holiday of the providers (whatever the `holidayPolicy`, `"ignore"` included): `openRecurringRules` and `closedRecurringRules` rules with `holidayOverlapPolicy: "over-holiday"` (applied even on holidays), and holiday rules (`{ holiday: true }`)
 5. Holidays (according to `holidayPolicy`; `"open"` makes them business days even on closed weekdays)
 6. `openRecurringRules` and `closedRecurringRules` (the default `"under-holiday"`, and the days moved to by `"after-holiday"`)
 7. `closedWeekdays` (closed weekdays)
 8. Otherwise a business day
 
-This order is fixed. Only the relation between a recurring rule and holidays can be chosen per rule with `holidayOverlapPolicy` (next section).
+This order is fixed. Only the relation between a recurring rule and holidays can be chosen per rule with `holidayOverlapPolicy` (next section). On a day that is not a holiday of the providers, levels 4 and 6 are one level: every recurring rule is applied there, whatever its `holidayOverlapPolicy` (`openRecurringRules` first, each in array order).
 
 ## Recurring rules
 
@@ -635,7 +635,7 @@ storeHours
 
 `reason` is the rule that decided the value, and `optionPath` (for `dates`, `annualDates` and `recurringRules`) its position in the options. With `holidayPolicy: "ignore"` (holidays follow the weekday rule), a holiday has `reason: "weekday"`, so check `holiday` to know whether a day is a holiday. Filtering by `holiday` alone also keeps holidays whose value is set by `dates` or `annualDates` (such as special hours on New Year's Day). To list only holidays that follow the holiday handling, also exclude `reason` `"date"` and `"annual"`, as in the last example: `holiday` tells whether the day is a holiday, and `reason` tells which rule decided the value.
 
-Values are decided in the order `dates` (specific dates and ranges) → `annualDates` (annual dates and ranges) → `recurringRules` (`"over-holiday"`) → holidays → `recurringRules` (default and moved days) → `weekdayValues` (weekday). When rules of the same type overlap, the one written first in the array wins.
+Values are decided in the order `dates` (specific dates and ranges) → `annualDates` (annual dates and ranges) → `recurringRules` (`"over-holiday"`; only on a holiday of the providers, whatever the `holidayPolicy`) → holidays → `recurringRules` (default and moved days; on a day that is not a holiday of the providers, every rule in array order) → `weekdayValues` (weekday). When rules of the same type overlap, the one written first in the array wins.
 
 Checking a time range such as "is the store open now" is left to your app, because industries differ (opening past midnight, breaks and so on). With `civilOf` you get the civil date and time in the time zone, and the check is short.
 
@@ -696,7 +696,7 @@ Every method accepts the following inputs. Returned dates are always `"YYYY-MM-D
 | Temporal `PlainDate`, `PlainDateTime`                | A civil date or date and time (no dependency on Temporal)         |
 | Temporal `Instant`, `ZonedDateTime`                  | An instant                                                        |
 
-The separator between the date and the time is `T` or `t` (ISO 8601 and RFC 3339). The `DateTimeInput` type describes only the upper-case `T`, so with a lower-case `t` the `time` returned by `civilOf` is typed `string | null`. A space (`"2026-11-23 10:00"`) is an `invalid-time` error. Temporal objects are recognized by their shape, so the package does not depend on Temporal. CI also checks real Temporal objects in the runtimes that provide Temporal (the CI log shows whether each runtime had it).
+The offset of a date-time string is `Z` (or `z`), ±HH:MM or ±HHMM; ±HH is an `invalid-time` (the `timeZone` option accepts it). The separator between the date and the time is `T` or `t` (ISO 8601 and RFC 3339). The `DateTimeInput` type describes only the upper-case `T`, so with a lower-case `t` the `time` returned by `civilOf` is typed `string | null`. A space (`"2026-11-23 10:00"`) is an `invalid-time` error. Temporal objects are recognized by their shape, so the package does not depend on Temporal. CI also checks real Temporal objects in the runtimes that provide Temporal (the CI log shows whether each runtime had it).
 
 The calendar's time zone is the `timeZone` option, then the holiday provider's time zone, then `"UTC"`. `calendar.timeZone` (and `schedule.timeZone`) returns the name that the runtime's `Intl` reports for that time zone, which can differ from the spelling you wrote and from one runtime to another: `"Asia/Kolkata"` is returned as `"Asia/Calcutta"` on Node.js and as `"Asia/Kolkata"` on Bun. Whether two time zones are the same (the calendars of a combination, the holiday providers of one set of options, and a schedule and the counting calendar of its nth-business-day rule) is decided as follows. The same name is the same time zone. Different names are compared with the runtime's `Temporal` when it has one, so aliases of one time zone (`"UTC"` and `"Etc/UTC"`, `"Asia/Kolkata"` and `"Asia/Calcutta"`, `"Japan"` and `"Asia/Tokyo"`) are the same time zone on every runtime with Temporal. On a runtime without Temporal, different names are different time zones, so aliases are the same only where `Intl` turns them into one name (Node.js and Cloudflare Workers do; Safari without Temporal does not, and aliases are a `time-zone-conflict` there). Writing the same spelling wherever time zones must match works on every runtime (for a calendar combined with one that uses `jp`, the provider's own `"Asia/Tokyo"`). The name `timeZone` returns is for display, not for comparing time zones. An offset from UTC (`"+09:00"`, `"+0900"` or `"+09"`) is also accepted as a time zone and is returned as `"+09:00"`; other forms such as `"UTC+9"` are an `invalid-time-zone`, and an offset and a named time zone are different time zones (`"+09:00"` and `"Asia/Tokyo"` are a `time-zone-conflict`).
 

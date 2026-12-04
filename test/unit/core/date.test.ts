@@ -194,6 +194,31 @@ describe("addDays", () => {
     assert.throws(() => addDays("9999-12-31", 1), { code: "out-of-range" });
     assert.throws(() => addDays("1000-01-01", -1), { code: "out-of-range" });
   });
+  test("beyond what Date can hold (more than 100,000,000 days from 1970-01-01), the message names the input instead of a year of NaN (0.33.1)", () => {
+    // 2026-01-01 is day 20454: 99,979,546 days later is day 100,000,000 (the last day Date holds)
+    assert.throws(() => addDays("2026-01-01", 99_979_546), {
+      code: "out-of-range",
+      message: "Year out of range (1000-9999): 275760",
+    });
+    assert.throws(() => addDays("2026-01-01", 99_979_547), {
+      code: "out-of-range",
+      message: "Year out of range (1000-9999): 2026-01-01 + 99979547 days",
+    });
+    // The negative side: day -100,000,000 is the first day Date holds
+    assert.throws(() => addDays("2026-01-01", -100_020_454), {
+      code: "out-of-range",
+      message: "Year out of range (1000-9999): -271821",
+    });
+    assert.throws(() => addDays("2026-01-01", -100_020_455), {
+      code: "out-of-range",
+      message: "Year out of range (1000-9999): 2026-01-01 + -100020455 days",
+    });
+    for (const n of [1e15, -1e15, 2 ** 53])
+      assert.throws(() => addDays("2026-01-01", n), {
+        code: "out-of-range",
+        message: `Year out of range (1000-9999): 2026-01-01 + ${n} days`,
+      });
+  });
 });
 
 describe("diffDays", () => {

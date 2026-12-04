@@ -181,6 +181,13 @@
       "lines": 1,
       "kind": "option-error",
       "reason": "Options that are not an object (reported as an invalid option by compileScheduleOptions) have no holidayPolicy; the promise checks build objects"
+    },
+    {
+      "function": "returnsPrediction",
+      "first": "} catch {",
+      "lines": 3,
+      "kind": "unreachable",
+      "reason": "The check of the provider data reads every supported year before this function and reports invalid-provider-data for a year that throws, so a provider that keeps its contract (the same result for the same year every time) never throws here. Only a provider that breaks it (throwing from the third read of the same year) reaches it; test/diagnose-as-of.test.ts covers that case and the catch coverage check sees it taken (0.33.1)"
     }
   ]
 }

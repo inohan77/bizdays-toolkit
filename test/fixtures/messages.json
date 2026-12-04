@@ -56,6 +56,8 @@
   "date: month 13": "invalid-date: Invalid date: \"2026-13-01\"",
   "year out of range: 10000": "out-of-range: Year out of range (1000-9999): 10000",
   "year out of range: 999": "out-of-range: Year out of range (1000-9999): 999",
+  "year out of range: beyond Date (2026-01-01 + 1e15)": "out-of-range: Year out of range (1000-9999): 2026-01-01 + 1000000000000000 days",
+  "year out of range: beyond Date (1500-06-30 - 2^53)": "out-of-range: Year out of range (1000-9999): 1500-06-30 + -9007199254740992 days",
   "month: 13": "invalid-argument: month must be an integer from 1 to 12: 13",
   "month: 0": "invalid-argument: month must be an integer from 1 to 12: 0",
   "addDays: n 1.5": "invalid-argument: n must be an integer: 1.5",
