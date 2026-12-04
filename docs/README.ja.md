@@ -6,12 +6,13 @@
 </h1>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/bizdays-toolkit"><img src="https://img.shields.io/npm/v/bizdays-toolkit" alt="npm version"></a>
-  <a href="https://github.com/inohan77/bizdays-toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/inohan77/bizdays-toolkit/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
-  <a href="https://github.com/inohan77/bizdays-toolkit/blob/main/LICENSE"><img src="https://img.shields.io/npm/l/bizdays-toolkit" alt="license"></a>
-  <img src="https://img.shields.io/node/v/bizdays-toolkit" alt="Node.js version">
-  <img src="https://img.shields.io/badge/dependencies-0-brightgreen" alt="zero dependencies">
-  <img src="https://img.shields.io/badge/types-included-blue" alt="TypeScript types included">
+  <a href="https://www.npmjs.com/package/bizdays-toolkit"><img src="https://img.shields.io/npm/v/bizdays-toolkit?logo=npm" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/bizdays-toolkit"><img src="https://img.shields.io/npm/d18m/bizdays-toolkit?logo=npm&color=orange" alt="npm downloads"></a>
+  <a href="https://github.com/inohan77/bizdays-toolkit/blob/main/LICENSE"><img src="https://img.shields.io/npm/l/bizdays-toolkit?logo=npm&color=orange" alt="license"></a>
+  <a href="https://github.com/inohan77/bizdays-toolkit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/inohan77/bizdays-toolkit/ci.yml?logo=github&branch=main&amp;label=CI" alt="CI status"></a>
+  <img src="https://img.shields.io/node/v/bizdays-toolkit?logo=Node.js" alt="Node.js version">
+  <img src="https://img.shields.io/badge/types-included-blue?logo=TypeScript&logoColor=f5f5f5" alt="TypeScript types included">
+  <img src="https://img.shields.io/badge/dependencies-0-blue" alt="zero dependencies">
 </p>
 
 <p align="center"><a href="../README.md">English</a> | <b>日本語</b></p>
