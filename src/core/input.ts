@@ -221,10 +221,10 @@ export function wallParts(
   timeZone: string,
 ): { year: number; month: number; day: number; hour: number; minute: number } {
   // The offset form ("+09:00") is read by passing the instant plus the offset to the UTC formatter (no formatter
-  // per offset; the offset is fixed, so the result is the same). A spelling that was not validated (when objects
-  // shaped like calendars, not created by createCalendar, are combined) is also turned into the name returned by
-  // Intl before reading (no formatter per spelling; the result, and the error Intl throws for an unusable
-  // spelling, are the same)
+  // per offset; the offset is fixed, so the result is the same). The calendars pass names they validated
+  // (combineCalendars validates the time zone of each calendar from 0.33.0); any other spelling is also turned
+  // into the name returned by Intl before reading (no formatter per spelling; the result, and the error Intl
+  // throws for an unusable spelling, are the same)
   const zone = zoneNameOf(timeZone);
   const offset = OFFSET_ZONE_RE.exec(zone);
   const parts = formatterFor(offset ? "UTC" : zone).formatToParts(

@@ -614,6 +614,25 @@ describe("checkCombineArguments", () => {
       code: "time-zone-conflict",
     });
   });
+  test("the time zone of each calendar is validated and compared in the form Intl returns", () => {
+    const tokyo = createCalendar({ timeZone: "Asia/Tokyo" });
+    const like = (timeZone: unknown) => ({ ...tokyo, timeZone }) as never;
+    assert.equal(
+      checkCombineArguments([like("asia/tokyo"), tokyo], { open: "all" }).zone,
+      "Asia/Tokyo",
+    );
+    assert.throws(() => checkCombineArguments([tokyo, like("Nowhere/X")], { open: "all" }), {
+      name: "RangeError",
+      code: "invalid-time-zone",
+      message: 'calendars[1].timeZone: Invalid time zone: "Nowhere/X"',
+    });
+    // An unusable spelling is reported before the conflict of the other calendars
+    const london = createCalendar({ timeZone: "Europe/London" });
+    assert.throws(() => checkCombineArguments([london, tokyo, like("")], { open: "all" }), {
+      code: "invalid-time-zone",
+      message: 'calendars[2].timeZone: Invalid time zone: ""',
+    });
+  });
 });
 
 describe("mergeHolidayLists", () => {

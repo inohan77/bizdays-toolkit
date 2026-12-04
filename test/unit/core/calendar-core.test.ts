@@ -66,6 +66,16 @@ describe("noBusinessDay", () => {
     assert.equal((error as unknown as { code: string }).code, "no-business-day");
     assert.equal(error.message, "No business day found within 30 days from 2026-11-07");
   });
+  test('a search within the month adds "in its month"', () => {
+    assert.equal(
+      noBusinessDay(core([], 3), "2026-10-31", true).message,
+      "No business day found within 3 days from 2026-10-31 in its month",
+    );
+    assert.equal(
+      noBusinessDay(core([], 3), "2026-10-31", false).message,
+      "No business day found within 3 days from 2026-10-31",
+    );
+  });
 });
 
 describe("searchDay", () => {
@@ -147,7 +157,7 @@ describe("searchInMonth", () => {
     assert.throws(() => searchInMonth(core(closed, 5), "2026-11-03", 1, true), {
       name: "RangeError",
       code: "no-business-day",
-      message: "No business day found within 5 days from 2026-11-03",
+      message: "No business day found within 5 days from 2026-11-03 in its month",
     });
     // The 3rd to the 6th are closed and the 7th and 8th are a weekend: the 9th is the seventh day examined
     const week = ["2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06"];
@@ -156,9 +166,15 @@ describe("searchInMonth", () => {
       code: "no-business-day",
     });
   });
-  test("not limited: the whole rest of the month is examined", () => {
+  test("not limited: the whole rest of the month is examined; a business day beyond searchDayLimit throws", () => {
+    // Only the 30th is open: the 28th day examined from the 3rd
     const closed = monthDays("2026-11", 29);
-    assert.equal(searchInMonth(core(closed, 5), "2026-11-03", 1, false), "2026-11-30");
+    assert.equal(searchInMonth(core(closed, 28), "2026-11-03", 1, false), "2026-11-30");
+    assert.throws(() => searchInMonth(core(closed, 27), "2026-11-03", 1, false), {
+      code: "no-business-day",
+      message: "No business day found within 27 days from 2026-11-03 in its month",
+    });
+    // A month without a business day: undefined, whatever the limit
     assert.equal(
       searchInMonth(core(monthDays("2026-11", 30), 5), "2026-11-03", 1, false),
       undefined,
@@ -218,7 +234,7 @@ describe("adjustDate", () => {
       "2026-10-30",
     );
   });
-  test("modified conventions: the first search is limited by searchDayLimit, the opposite one is not", () => {
+  test("modified conventions: the first search stops after searchDayLimit days; the opposite one examines the month, and throws for a business day beyond the limit", () => {
     // Closed from the 10th to the end of the month: with a limit of 5 the forward search throws
     const closed = monthDays("2026-11", 30).slice(9);
     assert.throws(
@@ -233,7 +249,7 @@ describe("adjustDate", () => {
       adjustDate(core(early, 400), "2026-11-28", { convention: "modified-following" }),
       "2026-11-30",
     );
-    // The backward search of modified-following is not limited: the 28th (a Saturday) goes back past 5 days
+    // The backward search of modified-following from the 28th (a Saturday) finds the 20th, the 9th day examined
     const late = [
       "2026-11-30",
       "2026-11-27",
@@ -243,8 +259,15 @@ describe("adjustDate", () => {
       "2026-11-23",
     ];
     assert.equal(
-      adjustDate(core(late, 3), "2026-11-28", { convention: "modified-following" }),
+      adjustDate(core(late, 9), "2026-11-28", { convention: "modified-following" }),
       "2026-11-20",
+    );
+    assert.throws(
+      () => adjustDate(core(late, 8), "2026-11-28", { convention: "modified-following" }),
+      {
+        code: "no-business-day",
+        message: "No business day found within 8 days from 2026-11-28 in its month",
+      },
     );
   });
   test("invalid-argument for a missing or unknown convention, before the date is judged", () => {

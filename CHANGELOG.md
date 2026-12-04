@@ -6,9 +6,9 @@ Entries from 0.31.0 are in English. Earlier entries remain in Japanese (their **
 
 ## [Unreleased]
 
-## [0.33.0] - YYYY-MM-DD
+## [0.33.0] - 2026-12-04
 
-This minor version makes the option diagnostics report four more kinds of settings and changes two existing items. Results of calendars and schedules do not change. Tests that compare the whole diagnostics need a check; see Migration.
+This minor version makes the option diagnostics report four more kinds of settings and changes two existing items. It also limits the search within the month of the modified conventions by `searchDayLimit`, and makes `combineCalendars` validate the time zone of each calendar. Other results of calendars and schedules do not change. Tests that compare the whole diagnostics need a check; see Migration.
 
 ### Added
 
@@ -22,6 +22,8 @@ This minor version makes the option diagnostics report four more kinds of settin
 - The message of `no-business-day` now names the years that can be evaluated and says that no day of them is a business day (the years examined stay in parentheses); it no longer says that a search throws, since a business day may exist after the diagnostic range
 - With holiday providers whose supported years do not overlap (above), the rule and date checks (`shadowed`, `never-matches`, `redundant` of rules and dates, `counting-basis`, `no-business-day`, `no-more-matches` and the `out-of-range` items of rules and dates) are no longer reported: no day can be evaluated, so they have no meaning until the providers are fixed. The data of the providers is still checked (`invalid-provider-data`)
 - With `{ asOf }`, `expired` is no longer reported for an `"after-holiday"` rule when a run of holidays longer than 31 days lasts until the day before `asOf` and starts on or before the end of the rule: the evaluation of the day after the run throws with the rule and gives a result without it, so the rule still affects results (design decisions 30). Only holiday providers with such long runs are affected
+- With `searchDayLimit` below 31, `"modified-following"` and `"modified-preceding"` now throw `no-business-day` when the only business day in the month is farther than `searchDayLimit` days in the opposite direction; they used to return it. This applies to `adjust`, `dueDate`, and `closingMonth` / `closingPeriod` with a convention. The message of a search within the month ends with "in its month" (design decisions 41).
+- `combineCalendars` validates the time zone of each calendar when it is created (`invalid-time-zone`, as `createCalendar` does) and returns the name Intl returns (a lowercase spelling of `"Asia/Tokyo"` becomes `"Asia/Tokyo"`). Only objects shaped like calendars that were not created by this library are affected (design decisions 16, 18).
 
 ### Migration
 
@@ -31,6 +33,8 @@ Check your code if one of these applies; otherwise no work is needed. The same s
 - **You read the message of `no-business-day`.** Its wording changed; branch on `code` (messages are not part of the API)
 - **You use holiday providers whose supported years do not overlap.** `shadowed` and the other rule items are no longer reported; fix the providers and diagnose again
 - **You use your own holiday provider that returns holidays on more than 31 consecutive days, together with `"after-holiday"` rules and `asOf`.** `expired` may no longer be reported for such a rule while the run lasts
+- **You set `searchDayLimit` below 31 and use `"modified-following"` or `"modified-preceding"`.** A call that returned a business day farther than `searchDayLimit` days in the opposite direction now throws `no-business-day`. Compare the results of 0.32.11 and 0.33.0 for the same days; to keep the old values, set `searchDayLimit` to 31 or more
+- **You pass objects shaped like calendars, not made by this library, to `combineCalendars`.** The returned `timeZone` is the name Intl returns, an unusable spelling is `invalid-time-zone` when the combination is created, and, on runtimes without `Temporal`, calendars whose spellings differ only in form (such as `"Asia/Tokyo"` and its lowercase spelling) now combine instead of `time-zone-conflict` (runtimes with `Temporal` already combined them)
 
 ## [0.32.11] - 2026-12-02
 

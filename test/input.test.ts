@@ -296,7 +296,7 @@ const calendarLike = (timeZone: string) => ({
 const combinedOf = (timeZone: string) =>
   combineCalendars([calendarLike(timeZone), calendarLike(timeZone)], { open: "all" });
 
-test("合成の経路でも書式が増えない（検証を通っていない綴りも、名前に直してから読む）", () => {
+test("合成の経路でも書式が増えない（綴りは作成時の検証で名前に直す）", () => {
   const name = "America/Argentina/Buenos_Aires";
   const { made } = countFormatters(() => {
     for (let n = 0; n < 2000; n++) {
@@ -316,43 +316,188 @@ test("合成の経路でも書式が増えない（検証を通っていない�
   for (const o of wall) assert.equal(o.timeZone, "UTC");
 });
 
-test("合成の経路の結果と例外は 0.32.2 と同じ（返す timeZone は書いた綴りのまま。使えない綴りは code のない RangeError）", () => {
+test("合成は構成カレンダーの timeZone を作成時に検証し、Intl の名前にそろえる（0.33.0。使えない綴りは invalid-time-zone）", () => {
+  // A spelling that is not canonical is returned in the form Intl returns
   for (const [written, zone] of [
     ["asia/tokyo", "Asia/Tokyo"],
     ["+0900", "+09:00"],
     ["AMERICA/NEW_YORK", "America/New_York"],
+    ["+09:00", "+09:00"],
+    ["Asia/Tokyo", "Asia/Tokyo"],
   ] as const) {
     const combined = combinedOf(written);
-    assert.equal(combined.timeZone, written);
+    assert.equal(combined.timeZone, zone, written);
     const real = createCalendar({ timeZone: zone });
     assert.equal(combined.today(at), real.today(at), written);
     assert.equal(combined.dateOf(at), real.dateOf(at), written);
   }
-  // An unusable spelling: the combination can be created, the judgement of a date string passes, and the
-  // judgement of a Date stays Intl's error (the current behaviour is fixed until N4 decides the handling)
-  let intlMessage = "";
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: "Nowhere/X" });
-  } catch (e) {
-    intlMessage = (e as Error).message;
-  }
-  assert.notEqual(intlMessage, "");
-  const broken = combinedOf("Nowhere/X");
-  assert.equal(broken.isBusinessDay("2026-11-17"), true);
-  assert.throws(
-    () => broken.isBusinessDay(at),
-    (e: unknown) =>
-      e instanceof RangeError && !isBizdaysError(e) && (e as Error).message === intlMessage,
+  const tokyo = createCalendar({ closedWeekdays: [0, 6], timeZone: "Asia/Tokyo" });
+  const outcome = (list: readonly object[]): string => {
+    try {
+      return `ok ${combineCalendars(list as never, { open: "all" }).timeZone}`;
+    } catch (e) {
+      return `${String((e as { code?: unknown }).code)}: ${(e as Error).message}`;
+    }
+  };
+  // With a calendar made for "Asia/Tokyo": the same zone in another spelling now combines (before 0.33.0, runtimes
+  // without Temporal threw time-zone-conflict); "+09:00" is another zone
+  assert.equal(outcome([tokyo, calendarLike("asia/tokyo")]), "ok Asia/Tokyo");
+  assert.equal(outcome([calendarLike("asia/tokyo"), tokyo]), "ok Asia/Tokyo");
+  assert.equal(
+    outcome([tokyo, calendarLike("+0900")]),
+    "time-zone-conflict: Calendars use different time zones (Asia/Tokyo, +09:00); combine calendars with the same time zone",
+  );
+  // An unusable spelling is invalid-time-zone when the combination is created, before time-zone-conflict, for
+  // the first such calendar in the list
+  assert.equal(
+    outcome([calendarLike("Nowhere/X"), calendarLike("Nowhere/X")]),
+    'invalid-time-zone: calendars[0].timeZone: Invalid time zone: "Nowhere/X"',
+  );
+  assert.equal(
+    outcome([tokyo, calendarLike("")]),
+    'invalid-time-zone: calendars[1].timeZone: Invalid time zone: ""',
+  );
+  assert.equal(
+    outcome([tokyo, calendarLike("Nowhere/X"), calendarLike("")]),
+    'invalid-time-zone: calendars[1].timeZone: Invalid time zone: "Nowhere/X"',
   );
   // An instant outside the years 1000-9999 is out-of-range before the time zone is read (the lower side from
-  // 0.32.2; the upper side from 0.32.3, which put the check of the upper year before formatting. In 0.32.2 an
-  // instant whose UTC year is after 10000 was Intl's error)
+  // 0.32.2; the upper side from 0.32.3)
+  const combined = combinedOf("asia/tokyo");
   for (const ms of [8.64e15, -8.64e15, Date.UTC(10001, 0, 1)]) {
     assert.throws(
-      () => broken.isBusinessDay(new Date(ms)),
+      () => combined.isBusinessDay(new Date(ms)),
       (e: unknown) => e instanceof RangeError && isBizdaysError(e) && e.code === "out-of-range",
       String(ms),
     );
+  }
+});
+
+test("作ったカレンダーどうしの合成は 0.32.11 と同じ（綴り 10 通りの組。成否・返す timeZone・Date の判定）", () => {
+  // The expectations of the 8 spellings that are not aliases were taken with 0.32.11 (ab08e4b): a calendar made
+  // by createCalendar already has the name Intl returns, so validating it again changes nothing
+  const spellings = [
+    "Asia/Tokyo",
+    "asia/tokyo",
+    "UTC",
+    "+09:00",
+    "+0900",
+    "-05:00",
+    "America/New_York",
+    "Europe/London",
+  ];
+  const expected = [
+    [
+      "Asia/Tokyo 2026-04-01 true",
+      "Asia/Tokyo 2026-04-01 true",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+    ],
+    [
+      "Asia/Tokyo 2026-04-01 true",
+      "Asia/Tokyo 2026-04-01 true",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+    ],
+    [
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "UTC 2026-03-31 true",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+    ],
+    [
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "+09:00 2026-04-01 true",
+      "+09:00 2026-04-01 true",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+    ],
+    [
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "+09:00 2026-04-01 true",
+      "+09:00 2026-04-01 true",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+    ],
+    [
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "-05:00 2026-03-31 true",
+      "time-zone-conflict",
+      "time-zone-conflict",
+    ],
+    [
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "America/New_York 2026-03-31 true",
+      "time-zone-conflict",
+    ],
+    [
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "time-zone-conflict",
+      "Europe/London 2026-03-31 true",
+    ],
+  ];
+  const outcome = (a: string, b: string): string => {
+    try {
+      const c = combineCalendars(
+        [createCalendar({ timeZone: a }), createCalendar({ timeZone: b })],
+        {
+          open: "all",
+        },
+      );
+      return `${c.timeZone} ${c.dateOf(at)} ${c.isBusinessDay(at)}`;
+    } catch (e) {
+      return String((e as { code?: unknown }).code);
+    }
+  };
+  spellings.forEach((a, i) =>
+    spellings.forEach((b, j) => assert.equal(outcome(a, b), expected[i]![j], `${a} + ${b}`)),
+  );
+  // Aliases ("Japan", "Etc/UTC"): the name depends on the runtime, so only that the combination succeeds exactly
+  // when createCalendar gives the same name, and returns it (decisions.md #18)
+  const all = [...spellings, "Japan", "Etc/UTC"];
+  for (const a of all) {
+    for (const b of all) {
+      if (!["Japan", "Etc/UTC"].includes(a) && !["Japan", "Etc/UTC"].includes(b)) continue;
+      const [za, zb] = [
+        createCalendar({ timeZone: a }).timeZone,
+        createCalendar({ timeZone: b }).timeZone,
+      ];
+      const result = outcome(a, b);
+      if (za === zb) assert.ok(result.startsWith(`${za} `), `${a} + ${b}: ${result}`);
+      else assert.equal(result, "time-zone-conflict", `${a} + ${b}`);
+    }
   }
 });
 

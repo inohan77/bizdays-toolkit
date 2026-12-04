@@ -112,6 +112,28 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
       ),
   ],
   [
+    "no-business-day (in its month, 3 days)",
+    () =>
+      thrown(() =>
+        createCalendar({
+          closedWeekdays: [],
+          closedDates: [{ from: "2026-10-11", to: "2026-10-31" }],
+          searchDayLimit: 3,
+        }).adjust("2026-10-31", { convention: "modified-following" }),
+      ),
+  ],
+  [
+    "no-business-day (in its month, 9 days)",
+    () =>
+      thrown(() =>
+        createCalendar({
+          closedWeekdays: [],
+          closedDates: [{ from: "2027-03-01", to: "2027-03-20" }],
+          searchDayLimit: 9,
+        }).adjust("2027-03-01", { convention: "modified-preceding" }),
+      ),
+  ],
+  [
     "no-closed-day (5 days)",
     () =>
       thrown(() =>
@@ -233,6 +255,15 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
   [
     "combineCalendars: time zones (New York, Tokyo)",
     () => thrown(() => combineCalendars([NEW_YORK, TOKYO], { open: "any" })),
+  ],
+  [
+    "combineCalendars: invalid time zone (calendars[0])",
+    () =>
+      thrown(() => combineCalendars([{ ...TOKYO, timeZone: "Nowhere/X" }, TOKYO], { open: "all" })),
+  ],
+  [
+    "combineCalendars: invalid time zone (calendars[1])",
+    () => thrown(() => combineCalendars([TOKYO, { ...TOKYO, timeZone: "" }], { open: "all" })),
   ],
   [
     "createCalendarFromSchedule: schedule",

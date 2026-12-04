@@ -49,30 +49,65 @@ test("T8: nextClosedDay・previousClosedDay は 1 日ずつ探し、最初の営
   assert.equal(withDate.previousClosedDay("2026-11-27"), "2026-11-25");
 });
 
-test("T9: adjust の modified の調整は、決めた向きの月の中の探索だけを searchDayLimit で止め、反対の向きの月の中は止めない", () => {
-  // Closed from 2026-12-01 to 2026-12-10; 2026-12-11 is a Friday
-  const options: CalendarOptions = {
-    closedWeekdays: [0, 6],
-    closedDates: [{ from: "2026-12-01", to: "2026-12-10" }],
-    searchDayLimit: 5,
+test("T9: modified の調整は、反対の向きの月の中で見つけた営業日も searchDayLimit 日目まで（それより遠ければ in its month の no-business-day）", () => {
+  const messageOf = (f: () => unknown): string => {
+    try {
+      return `value ${JSON.stringify(f())}`;
+    } catch (e) {
+      return `${String((e as { code?: unknown }).code)}: ${(e as Error).message}`;
+    }
   };
-  const c = createCalendar(options);
-  // modified-preceding from the 3rd: three days back to the 1st (within the limit), then forward without a limit
-  assert.equal(c.adjust("2026-12-03", { convention: "modified-preceding" }), "2026-12-11");
-  // From the 10th, the search back reaches the limit within the month
+  // Closed from 2026-10-11 to 2026-10-31: the only business days of the month are before
+  const lateClosed = (searchDayLimit: number) =>
+    createCalendar({
+      closedWeekdays: [],
+      closedDates: [{ from: "2026-10-11", to: "2026-10-31" }],
+      searchDayLimit,
+    });
+  const four = (c: ReturnType<typeof createCalendar>) => [
+    messageOf(() => c.adjust("2026-10-31", { convention: "modified-following" })),
+    messageOf(() => c.dueDate("2026-10", { dayOfMonth: -1, convention: "modified-following" })),
+    messageOf(() => c.closingMonth("2026-10-15", 31, { convention: "modified-following" })),
+    messageOf(() => c.closingPeriod("2026-10", 31, { convention: "modified-following" })),
+  ];
+  // 2026-10-10 is the 22nd day counting 2026-10-31 as the first
+  for (const limit of [3, 21]) {
+    const thrown = `no-business-day: No business day found within ${limit} days from 2026-10-31 in its month`;
+    assert.deepEqual(four(lateClosed(limit)), [thrown, thrown, thrown, thrown], `limit ${limit}`);
+  }
+  assert.deepEqual(four(lateClosed(22)), [
+    'value "2026-10-10"',
+    'value "2026-10-10"',
+    'value "2026-11"',
+    'value {"from":"2026-10-01","to":"2026-10-10"}',
+  ]);
+  // The search across the month (preceding) is not "in its month"
   assert.equal(
-    codeOf(() => c.adjust("2026-12-10", { convention: "modified-preceding" })),
-    "no-business-day",
+    messageOf(() => lateClosed(3).adjust("2026-10-31", { convention: "preceding" })),
+    "no-business-day: No business day found within 3 days from 2026-10-31",
   );
-  // modified-following: closed from 2026-12-21 to 2026-12-31 (2026-12-18 is a Friday)
-  const end = createCalendar({
-    ...options,
-    closedDates: [{ from: "2026-12-21", to: "2026-12-31" }],
+  // A month closed entirely: the search crosses the month in the convention's direction, as before
+  const august = createCalendar({
+    closedWeekdays: [],
+    closedDates: [{ from: "2026-08-01", to: "2026-08-31" }],
+    searchDayLimit: 14,
   });
-  assert.equal(end.adjust("2026-12-29", { convention: "modified-following" }), "2026-12-18");
+  assert.equal(august.adjust("2026-08-31", { convention: "modified-following" }), "2026-09-01");
+  assert.equal(august.adjust("2026-08-01", { convention: "modified-preceding" }), "2026-07-31");
+  // The mirror: closed from 2026-10-01 to 2026-10-21
+  const early = createCalendar({
+    closedWeekdays: [],
+    closedDates: [{ from: "2026-10-01", to: "2026-10-21" }],
+    searchDayLimit: 3,
+  });
   assert.equal(
-    codeOf(() => end.adjust("2026-12-21", { convention: "modified-following" })),
-    "no-business-day",
+    messageOf(() => early.adjust("2026-10-01", { convention: "modified-preceding" })),
+    "no-business-day: No business day found within 3 days from 2026-10-01 in its month",
+  );
+  // The search in the convention's direction stops after 3 days (as before), now also "in its month"
+  assert.equal(
+    messageOf(() => early.adjust("2026-10-01", { convention: "modified-following" })),
+    "no-business-day: No business day found within 3 days from 2026-10-01 in its month",
   );
 });
 

@@ -23,6 +23,7 @@ import { isOptionsObject } from "./options.ts";
 import { renameKeys, writtenKey } from "./renamed.ts";
 import {
   distinctTimeZones,
+  validateTimeZone,
   parseTimeOfDaySeconds,
   toCivil,
   type CivilDateTime,
@@ -420,8 +421,9 @@ export interface Calendar<Kind extends string = string> extends HolidayLookup<Ki
    *   convention's direction and then in the opposite direction; only when that month has no business day does the
    *   search cross the month in the convention's direction.
    * @throws RangeError `invalid-argument` for options that are not an object or an unknown convention;
-   *   `no-business-day` when searchDayLimit days were examined without a business day (the opposite-direction search
-   *   inside the month is not limited); `out-of-range`; any error of judging a day on the way.
+   *   `no-business-day` when searchDayLimit days were examined without a business day, or when the business day
+   *   found in the month in the opposite direction lies beyond searchDayLimit days ("… in its month"); `out-of-range`;
+   *   any error of judging a day on the way.
    * @see decisions.md #17, #21
    */
   adjust(input: DateInput, options: AdjustOptions): DateString;
@@ -721,10 +723,10 @@ export const CONVENTIONS: readonly BusinessDayConvention[] = [
  * Creates the `no-business-day` RangeError for a search that started at `start`.
  * @internal
  */
-export function noBusinessDay(core: CalendarCore, start: DateString): RangeError {
+export function noBusinessDay(core: CalendarCore, start: DateString, inMonth = false): RangeError {
   return rangeError(
     "no-business-day",
-    `No business day found within ${core.searchDayLimit} days from ${start}`,
+    `No business day found within ${core.searchDayLimit} days from ${start}${inMonth ? " in its month" : ""}`,
   );
 }
 
@@ -776,9 +778,11 @@ export function countOpen(core: CalendarCore, from: number, toExclusive: number)
  * @param core - Judgement and limit.
  * @param start - First day examined.
  * @param step - 1 or -1.
- * @param limited - true to throw after searchDayLimit days were examined.
+ * @param limited - true to throw after searchDayLimit days were examined; false to examine up to the end of the
+ *   month (a business day found beyond searchDayLimit days still throws).
  * @returns The date, or undefined when the end of the month is reached.
- * @throws RangeError `no-business-day` (only with `limited`); any error of `isOpen`.
+ * @throws RangeError `no-business-day` ("… in its month") when the business day lies beyond searchDayLimit
+ *   days, or with `limited` when searchDayLimit days were examined; any error of `isOpen`.
  * @internal
  */
 export function searchInMonth(
@@ -793,9 +797,12 @@ export function searchInMonth(
   const last = first + lengthOfMonth(year, month) - 1;
   let n = dayNumberOf(start);
   for (let i = 0; n >= first && n <= last; i++, n += step) {
-    if (limited && i >= searchDayLimit) throw noBusinessDay(core, start);
+    if (limited && i >= searchDayLimit) throw noBusinessDay(core, start, true);
     const date = dateOfDayNumber(n);
-    if (isOpen(date)) return date;
+    if (isOpen(date)) {
+      if (i >= searchDayLimit) throw noBusinessDay(core, start, true);
+      return date;
+    }
   }
   return undefined;
 }
@@ -807,7 +814,8 @@ export function searchInMonth(
  * @param options - Must have a valid `convention`.
  * @returns `date` when it is a business day; otherwise per convention. Modified conventions: search within the
  *   month in the convention's direction (limited by searchDayLimit), then within the month in the opposite
- *   direction (not limited), then across the month in the convention's direction.
+ *   direction (to the end of the month; a business day found beyond searchDayLimit days throws), then across the
+ *   month in the convention's direction.
  * @throws RangeError `invalid-argument` for a missing or unknown convention; the errors of {@link searchDay}.
  * @internal
  * @see decisions.md #17, #21
@@ -1216,9 +1224,10 @@ export const isCalendarLike = (v: unknown): v is Calendar =>
  * @param calendars - The argument as given.
  * @param options - The argument as given (old key names are read as the new ones).
  * @returns `list`: a frozen copy of the calendars; `mode`; `searchDayLimit` (default 3660); `zone`: the common
- *   time zone.
+ *   time zone (the name Intl returns for the first calendar).
  * @throws RangeError `invalid-argument` (not an array of two or more distinct calendars), `invalid-option`
- *   (options that are not an object, or with a wrong `open` or `searchDayLimit`), `time-zone-conflict`.
+ *   (options that are not an object, or with a wrong `open` or `searchDayLimit`), `invalid-time-zone` (a calendar
+ *   whose `timeZone` is not usable), `time-zone-conflict`.
  * @internal
  * @see decisions.md #4, #6
  */
@@ -1263,7 +1272,18 @@ export function checkCombineArguments<Kind extends string>(
   if (!Number.isInteger(searchDayLimit) || searchDayLimit < 1) {
     throw rangeError("invalid-option", "searchDayLimit must be a positive integer");
   }
-  const zones = distinctTimeZones(list.map((c) => c.timeZone));
+  const zones = distinctTimeZones(
+    list.map((c, i) => {
+      try {
+        return validateTimeZone(c.timeZone);
+      } catch {
+        throw rangeError(
+          "invalid-time-zone",
+          `calendars[${i}].timeZone: Invalid time zone: ${describeValue(c.timeZone)}`,
+        );
+      }
+    }),
+  );
   if (zones.length > 1) {
     throw rangeError(
       "time-zone-conflict",
@@ -1347,7 +1367,8 @@ export function combinedDayInfo<Kind extends string>(
  *   `decidedByPath`. Holidays are taken per date from the first calendar that has one. A combined calendar can be
  *   combined again; it cannot be diagnosed (diagnose the options of its parts).
  * @throws RangeError `invalid-argument` when `calendars` is not an array of two or more calendars or contains the
- *   same calendar twice; `invalid-option` for invalid options; `time-zone-conflict` when the time zones differ.
+ *   same calendar twice; `invalid-option` for invalid options; `invalid-time-zone` when the time zone of a calendar
+ *   is not usable; `time-zone-conflict` when the time zones differ.
  * @public
  * @see decisions.md #4, #6, #17
  */

@@ -31,7 +31,7 @@
 
 ## 0.33.0
 
-英語の手順は CHANGELOG の 0.33.0 の Migration にあります（同じ内容）。作業が要るのは、次のいずれかに当たる場合です。カレンダーとスケジュールの判定の結果は変わりません。
+英語の手順は CHANGELOG の 0.33.0 の Migration にあります（同じ内容）。作業が要るのは、次のいずれかに当たる場合です。カレンダーとスケジュールの判定の結果は、下の `modified-…` の調整と `combineCalendars` のほかは変わりません。
 
 - **`diagnoseCalendar`・`diagnoseSchedule` の結果の全体を比べている**（`assert.deepEqual(diagnoseSchedule(options), [])` など）: 0.32.11 では返さなかった項目を返すことがあります。`holidays-ignored`（祝日の提供元を渡し、`holidayPolicy` を書かず、祝日を使う規則もないスケジュール）、`holidayProvider` の `out-of-range`（提供元どうしの対応年が重ならない）、`no-business-day`（判定できる日の範囲の端まで続く臨時休業日で、営業日がない）、`asOf` を渡したときの `no-more-matches`（有効期間の終わりまでに当たる日がない規則）です。期待の値に足すか、設定を直します（`holidays-ignored` は `holidayPolicy: "ignore"` と書けば出ません）
 
@@ -50,6 +50,8 @@ diagnoseSchedule({ ...hours, holidayPolicy: "ignore" }).map((d) => d.code); // [
 - **`no-business-day` のメッセージを読んでいる**: 文が変わりました（判定できる日の範囲の年に営業日がないことを言い、「営業日を探すと例外になる」とは言いません）。`code` で分岐します（メッセージは API に含みません）
 - **対応年の重ならない祝日の提供元を使っている**: `shadowed` などの規則と個別の日付の項目は出なくなり、代わりに `holidayProvider` の `out-of-range` が出ます（知らないキーの項目、基準日より前に終わった規則・日付の項目、提供元のデータの誤りは今までどおり出ます）。提供元を直してから診断し直します
 - **31 日を超えて続く祝日を返す自作の提供元と、`"after-holiday"` の規則と `asOf` を使っている**: その続きが基準日の前日まで続き、規則の有効期間の終わり以前に始まる間は、その規則に `expired` が出なくなります（続きの後の日の判定が例外になり、規則はまだ結果を変えているため）。同梱の提供元は当たりません
+- **`searchDayLimit` を 31 未満にして、`"modified-following"`・`"modified-preceding"` の調整を使っている**: 月の中を反対向きに探して、`searchDayLimit` 日より遠い営業日を返していた呼び出し（`adjust`・`dueDate`・調整の方法を渡した `closingMonth`・`closingPeriod`）が、`no-business-day` になります（メッセージの末尾は「in its month」）。0.32.11 と 0.33.0 で同じ日を調整して比べます。前の値がほしければ、`searchDayLimit` を 31 以上にします
+- **このライブラリで作っていない、カレンダーの形のオブジェクトを `combineCalendars` に渡している**: 返す `timeZone` が `Intl` の返す名前になり、使えない綴りは作るときに `invalid-time-zone` になります。`Temporal` のない実行環境では、大文字・小文字など綴りの形だけが違う組（`"Asia/Tokyo"` と、その小文字の綴りなど）が、`time-zone-conflict` にならずに合成できるようになります（`Temporal` のある実行環境では、前から合成できました）
 
 ## 0.32.0
 
