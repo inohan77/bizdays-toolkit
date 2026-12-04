@@ -485,7 +485,29 @@ test("作ったカレンダーどうしの合成は 0.32.11 と同じ（綴り 1
     spellings.forEach((b, j) => assert.equal(outcome(a, b), expected[i]![j], `${a} + ${b}`)),
   );
   // Aliases ("Japan", "Etc/UTC"): the name depends on the runtime, so only that the combination succeeds exactly
-  // when createCalendar gives the same name, and returns it (decisions.md #18)
+  // when the two names denote the same zone, and returns the name of the first calendar (decisions.md #18: the
+  // same name, or, with Temporal, names that Temporal compares as equal; a runtime that keeps the alias as written
+  // still combines the alias with its zone when it has Temporal)
+  const sameByTemporal = (x: string, y: string): boolean => {
+    const T = (
+      globalThis as {
+        Temporal?: {
+          Instant: {
+            fromEpochMilliseconds(ms: number): {
+              toZonedDateTimeISO(zone: string): { equals(other: unknown): boolean };
+            };
+          };
+        };
+      }
+    ).Temporal;
+    if (T === undefined) return false;
+    try {
+      const at = T.Instant.fromEpochMilliseconds(0);
+      return at.toZonedDateTimeISO(x).equals(at.toZonedDateTimeISO(y)) === true;
+    } catch {
+      return false;
+    }
+  };
   const all = [...spellings, "Japan", "Etc/UTC"];
   for (const a of all) {
     for (const b of all) {
@@ -495,7 +517,8 @@ test("作ったカレンダーどうしの合成は 0.32.11 と同じ（綴り 1
         createCalendar({ timeZone: b }).timeZone,
       ];
       const result = outcome(a, b);
-      if (za === zb) assert.ok(result.startsWith(`${za} `), `${a} + ${b}: ${result}`);
+      if (za === zb || sameByTemporal(za, zb))
+        assert.ok(result.startsWith(`${za} `), `${a} + ${b}: ${result}`);
       else assert.equal(result, "time-zone-conflict", `${a} + ${b}`);
     }
   }

@@ -803,14 +803,12 @@ for (const s of sigs) {
   if (isPosition && !retDateString(s)) bad("nth…・first…・last…OfMonth なのに日付を返さない");
   if (isWith) {
     const p0 = s.params[0]?.type;
-    if (
-      !(
-        p0 &&
-        retArray(s) &&
-        shapeOf(p0) === "collection" &&
-        baseNames(p0).join() === retName(s).join()
-      )
-    )
+    if (!(
+      p0 &&
+      retArray(s) &&
+      shapeOf(p0) === "collection" &&
+      baseNames(p0).join() === retName(s).join()
+    ))
       bad("with… なのに第 1 引数と同じ要素の一覧を返さない");
   }
   if (!patterned && firstWord && (firstWord.pos === "動詞" || firstWord.pos === "前置詞"))
