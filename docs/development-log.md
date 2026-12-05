@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+- 利用者の型チェック（CI の `consumer-types`）のプレリリースの行を、TypeScript 7.1.0-beta → 7.1.1-rc にした（2026-12-05 の公開）。手元で 7.1.1-rc の `tsc` を渡して `check-consumer-types` が合格することを確かめた。取得した 2 つの tgz（`typescript` と `@typescript/typescript-linux-x64`）は、npm のレジストリの整合性の値と一致した
+- 熟成ゲート（公開から 48 時間）は、手元の npm・pnpm を通る Safe Chain の決まりで、CI の中でバージョンと SHA-256 を固定して取得するもの（利用者の型チェックの TypeScript、workerd・Bun・Deno・actionlint）には掛けないことにした（メンテナーが決めた。ライブラリのテストを遅らせないため）。RELEASING.md の文と `ci.yml` のコメントを直した
+- CI の確かめる実行環境を最新にした: workerd 1.20261014.1 → 1.20261203.1、Bun 1.4.3 → 1.4.5、Deno 2.9.7 → 2.9.8（actionlint 1.7.12 は最新のまま）。SHA-256 は公式のリリースの取得物から計算し、Bun・Deno は公式のチェックサムのファイルと一致した（workerd はチェックサムのファイルを公開していない）。手元で workerd・Bun の確かめが合格し、出力は前のバージョンと同じだった（workerd は起動の行が 1 行増えるだけ）。Deno は、作業環境で Temporal がタイムゾーンのデータを読めず、前の 2.9.7 でも同じ 1 件が失敗するので、CI で確かめる
+
 ## [0.33.1]
 
 - 開発用のツールを更新: oxfmt 0.79.0 → 0.81.0、oxlint 1.94.0 → 1.96.0（どちらも 2026-11-30 の公開で、公開から 48 時間以上たったもの）。oxfmt の整形が 1 か所変わった（`scripts/check-names.ts` の、複数行の否定の条件の括弧の置き方）。lint の指摘はなく、規則の数（105）も同じ。ビルドした `dist` は変わらない

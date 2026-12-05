@@ -96,7 +96,7 @@ jobs:
 
   workerd:
     # 公開する dist を、Cloudflare Workers の実行環境（workerd。本番と同じコード）で確かめる（RELEASING.md の「品質の仕組みの理由」の「確かめる実行環境」）。
-    # workerd は npm の依存にせず、バージョンと SHA-256 を固定した公式のリリースを取得する（熟成ゲートを過ぎたバージョンを指定すること）
+    # workerd は npm の依存にせず、バージョンと SHA-256 を固定した公式のリリースを取得する（手元の npm を通らないので、熟成ゲートの対象ではない）
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -109,8 +109,8 @@ jobs:
       - run: pnpm build
       - name: Install workerd
         env:
-          WORKERD_VERSION: "1.20261014.1"
-          WORKERD_SHA256: "f4fcdafea302598cc1dfd7ab155b50340019cd52bce9472553ba84d31283ba5b"
+          WORKERD_VERSION: "1.20261203.1"
+          WORKERD_SHA256: "ffcf1de00fae1c36e4284f9d9ab08679f2755d62dfdc18d5ca4de59a80944730"
         run: |
           curl -fsSL -o "${RUNNER_TEMP}/workerd.gz" \
             "https://github.com/cloudflare/workerd/releases/download/v${WORKERD_VERSION}/workerd-linux-64.gz"
@@ -122,7 +122,7 @@ jobs:
 
   bun:
     # 公開する dist を Bun で確かめる（RELEASING.md の「品質の仕組みの理由」の「確かめる実行環境」）。workerd と同じく npm の依存にせず、
-    # バージョンと SHA-256 を固定した公式のリリースを取得する（熟成ゲートを過ぎたバージョンを指定すること）
+    # バージョンと SHA-256 を固定した公式のリリースを取得する（手元の npm を通らないので、熟成ゲートの対象ではない）
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -135,8 +135,8 @@ jobs:
       - run: pnpm build
       - name: Install Bun
         env:
-          BUN_VERSION: "1.4.3"
-          BUN_SHA256: "3e730528d89775f03f87f05c06787c4df4099d0a37f3f252e7b829cb23816e18"
+          BUN_VERSION: "1.4.5"
+          BUN_SHA256: "94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb"
         run: |
           curl -fsSL -o "${RUNNER_TEMP}/bun.zip" \
             "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64.zip"
@@ -160,8 +160,8 @@ jobs:
       - run: pnpm build
       - name: Install Deno
         env:
-          DENO_VERSION: "2.9.7"
-          DENO_SHA256: "c6527f24f4b16031d3ae4fa9f658d5f11534c8d84ce7dc8502420280919c3490"
+          DENO_VERSION: "2.9.8"
+          DENO_SHA256: "e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609"
         run: |
           curl -fsSL -o "${RUNNER_TEMP}/deno.zip" \
             "https://github.com/denoland/deno/releases/download/v${DENO_VERSION}/deno-x86_64-unknown-linux-gnu.zip"
@@ -193,10 +193,10 @@ jobs:
             sha256: "da2513f4b95176d6dde8b51aab7afe8a927656c9d277369793f77f7e59371c08"
             binary: "@typescript/typescript-linux-x64"
             binary_sha256: "7ecad6f67377e831856367ab062ef394f21506a611405bf8ac0ff039348637d3"
-          - version: "7.1.0-beta"
-            sha256: "f7d45457143046af7ba31db100fd5e113aaddcae75f44c1bbb0741e57cab35c9"
+          - version: "7.1.1-rc"
+            sha256: "a66aa27ce3029e640a10ad17c23ef3f7d45459d1408d1dc08a4fa59eb0d52712"
             binary: "@typescript/typescript-linux-x64"
-            binary_sha256: "59128685cb55f44c9e6644ef5edb3cb321618d9547b4ee94c3038598ffd51855"
+            binary_sha256: "8eb10a9f1658d08273b3116eee971105179a6e27becfb223ba56b1f31ffe6095"
             prerelease: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -651,7 +651,7 @@ jobs:
 
   workflows:
     # ワークフローの構文・式・シェルスクリプトの誤りを actionlint で検出する（pnpm check はワークフローを検査しない）。
-    # actionlint は npm の依存にせず、バージョンと SHA-256 を固定した公式のリリースを取得する（熟成ゲートを過ぎたバージョンを指定すること）
+    # actionlint は npm の依存にせず、バージョンと SHA-256 を固定した公式のリリースを取得する（手元の npm を通らないので、熟成ゲートの対象ではない）
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
