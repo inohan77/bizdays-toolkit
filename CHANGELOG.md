@@ -6,6 +6,20 @@ Entries from 0.31.0 are in English. Earlier entries remain in Japanese (their **
 
 ## [Unreleased]
 
+## [0.33.3] - 2026-12-07
+
+This patch version fixes the time that calendars, schedules and the option diagnostics took when two specific dates share a day, and the time of combined calendars that share members, and corrects documents. The results of calendars and schedules do not change.
+
+### Fixed
+
+- A calendar or schedule with specific dates of which any two share a day looked up the specific dates of every day through all of them in the written order: one date written twice made range and search methods take time in proportion to the number of days times the number of specific dates (on one machine, 16,000 dates and 100 years took 1.6 seconds, against 0.04 seconds without the duplicate). The specific dates are now split into groups that share days, and only the group of the day is searched in the written order (the same options take 0.02 seconds); the results do not change. Dates covered by one long range still make one group, so options from untrusted sources need a limit on their size (see the guide; design decisions 16, 41)
+- The diagnostics still took time in proportion to the square of the number of specific dates when any two of them shared a day: 0.33.2 made the check fast only for specific dates that never overlap, although its notes said that only many overlapping dates remain slower (16,000 dates with one date written twice and an nth-business-day rule took 19.5 seconds). The diagnostics now use the groups of the calendar lookup, so one overlap no longer slows down the other dates (about 0.6 seconds). Many dates covered by one long range are still examined one group at a time, so such options remain slow (design decisions 16, 31)
+- A calendar combined from combined calendars that share members (for example, each level combining the two calendars of the level below in both orders) asked a shared calendar once for every path to it, so one judgement or holiday lookup took time in proportion to 2 to the power of the depth (22 levels took 0.7 seconds for one `isBusinessDay`). A combined calendar now keeps the last result of each judgement and holiday method, so each calendar is asked once per argument; the results do not change. Called twice in a row with the same argument, `dayInfoOn` of a combined calendar now returns the same frozen object, and `holidaysInYear` and `holidaysBetween` the same frozen array, and a calendar-shaped member now receives the date string of the day in `holidayOn` and `holidaysBetween` (design decisions 18)
+- Documents (the results do not change):
+  - The guide now says how to handle options written by someone you do not trust: the time grows with the size of the options and with the days a method examines, and also depends on their shape, so limit the size of the options, `searchDayLimit` and the length of the ranges, and run the diagnostics of such options in a separate process with a time limit; the diagnostics help you notice mistaken options but do not protect you (design decisions 41)
+  - The guide and the type description of `migrateCalendarOptions` now say that options with an own key `"__proto__"` (as `JSON.parse` makes) give a result with that own key, and that a spread or `JSON.stringify` copies it safely, while `Object.assign` changes the prototype of the target
+  - The design decisions now say how the specific dates of a day are looked up (decisions 16), that a combined calendar keeps its last results (decisions 18), and that the holidays of a year are read once per calendar and never dropped (decisions 24; it said that the cache had a limit)
+
 ## [0.33.2] - 2026-12-06
 
 This patch version fixes the time and memory that the option diagnostics took for large options, the copy made by the migrate functions, and the error for an object that only claims to be a `Date`, and corrects documents. The results of calendars and schedules do not change.
@@ -1153,7 +1167,8 @@ This version rebuilds the `redundant` diagnostic so that the reported rules can 
 
 - 日本: 2026 年 2 月の官報（2027 年の春分・秋分の日）まで反映（`dataVersion: "2026-02"`、`confirmedThrough: 2027`）
 
-[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.2...HEAD
+[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.3...HEAD
+[0.33.3]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.2...v0.33.3
 [0.33.2]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.1...v0.33.2
 [0.33.1]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.11...v0.33.0

@@ -11,7 +11,6 @@ import {
   compileDiagnoseOptions,
   countingUnitsOf,
   dateRemoval,
-  datesApart,
   decidesOn,
   diagnoseCalendar,
   diagnoseSchedule,
@@ -1806,53 +1805,6 @@ describe("diagnoseSchedule", () => {
 /** Specific-date rules over day numbers (path = value = the index as written) */
 const dateRules = (spans: readonly (readonly [number, number])[]): DateRule<string>[] =>
   spans.map(([from, to], i) => ({ path: String(i), from, to, value: String(i), name: undefined }));
-
-describe("datesApart", () => {
-  test("true when, sorted by start, each date starts after the end of the one before", () => {
-    assert.equal(datesApart(dateRules([])), true);
-    assert.equal(datesApart(dateRules([[5, 9]])), true);
-    assert.equal(
-      datesApart(
-        dateRules([
-          [20, 25],
-          [1, 3],
-          [10, 19],
-        ]),
-      ),
-      true,
-    );
-  });
-  test("false when two dates share a day, in any written order", () => {
-    assert.equal(
-      datesApart(
-        dateRules([
-          [1, 5],
-          [5, 8],
-        ]),
-      ),
-      false,
-    );
-    assert.equal(
-      datesApart(
-        dateRules([
-          [30, 40],
-          [1, 2],
-          [35, 35],
-        ]),
-      ),
-      false,
-    );
-    assert.equal(
-      datesApart(
-        dateRules([
-          [1, 100],
-          [10, 20],
-        ]),
-      ),
-      false,
-    );
-  });
-});
 
 describe("skippingDateFinder", () => {
   // Every day of 0..120 is looked up with the skipping finder and with createDateRuleFinder of the dates without

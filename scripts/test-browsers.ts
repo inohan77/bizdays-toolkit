@@ -19,8 +19,9 @@ import "./strict-warnings.ts";
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { join, normalize, resolve } from "node:path";
+import { resolve } from "node:path";
 import { skipWhen } from "../test/support/skip.ts";
+import { servedPath } from "./serve-parts.ts";
 
 const [browser, driver] = process.argv.slice(2);
 const capabilities: Record<string, Record<string, unknown>> = {
@@ -70,25 +71,21 @@ const page = `<!doctype html>
 </script>
 `;
 
-// Only dist and test/compat are served (any other path is 404)
+// Only dist and test/compat are served (any other path is 404; a malformed percent sequence is 400)
 const server = createServer((req, res) => {
-  const path = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
-  if (path === "/compat.html") {
+  const served = servedPath(req.url ?? "/", root);
+  if (served === "page") {
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page);
     return;
   }
-  const file = normalize(join(root, path));
-  const allowed = [join(root, "dist") + "/", join(root, "test", "compat") + "/"].some((d) =>
-    file.startsWith(normalize(d)),
-  );
-  if (!allowed || !/\.(m?js)$/.test(file)) {
-    res.writeHead(404).end();
+  if (typeof served === "number") {
+    res.writeHead(served).end();
     return;
   }
   try {
     res
       .writeHead(200, { "content-type": "text/javascript; charset=utf-8" })
-      .end(readFileSync(file));
+      .end(readFileSync(served));
   } catch {
     res.writeHead(404).end();
   }

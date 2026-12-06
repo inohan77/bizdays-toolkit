@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { datasetIds, reportLine, reportLines } from "../../scripts/verify-parts.ts";
+import { datasetIds, fitIssueBody, reportLine, reportLines } from "../../scripts/verify-parts.ts";
 
 test("報告の行: 改行・制御文字・逆引用符を \\u の形にし、ほかの文字は変えない", () => {
   assert.equal(reportLine("Christmas Day"), "Christmas Day");
@@ -159,6 +159,108 @@ test("GOV.UK の照合: 読めない JSON の誤り（取得した文の改行�
       if (!inBlock) assert.ok(!line.includes("Injected") && !line.startsWith("::"), line);
     }
     assert.equal(inBlock, false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const utf8 = (s: string) => Buffer.byteLength(s, "utf8");
+const cutNote = (total: number) =>
+  `(The report of ${total} bytes was cut to fit the issue; the whole report is in the job log.)\n`;
+
+test("issue の本文: 上限以下（上限ちょうどを含む）は、そのまま返す", () => {
+  const text = "Result: 2 differences\n\n### 祝日\n\n```\n2026-12-25 Christmas Day\n```\n";
+  assert.equal(fitIssueBody(text, utf8(text)), text);
+  assert.equal(fitIssueBody(text, utf8(text) + 1), text);
+});
+
+test("issue の本文: 上限を超えると、行の境で切り、開いた囲みを閉じて、切ったことの行を足す（UTF-8 のバイトで数える）", () => {
+  const lines = ["Result: many differences", "", "### 祝日", "", "```"];
+  for (let i = 0; i < 2000; i++)
+    lines.push(`2026-12-${String((i % 28) + 1).padStart(2, "0")} 天皇誕生日 ${i}`);
+  lines.push("```", "");
+  const text = lines.join("\n");
+  const limit = 50_000;
+  // Over the limit in bytes of UTF-8, within it in UTF-16 units
+  assert.ok(text.length < limit && utf8(text) > limit, `${text.length} ${utf8(text)}`);
+  const out = fitIssueBody(text, limit);
+  assert.ok(utf8(out) <= limit, String(utf8(out)));
+  const outLines = out.split("\n");
+  // Every line but the last two (closing fence, note) and the final empty one is a whole line of the report
+  const body = outLines.slice(0, -3);
+  assert.deepEqual(body, lines.slice(0, body.length));
+  assert.equal(outLines.at(-3), "```");
+  assert.equal(outLines.at(-2), cutNote(utf8(text)).trimEnd());
+  assert.equal(outLines.at(-1), "");
+  assert.equal(fitIssueBody(text, limit), out);
+});
+
+test("issue の本文: 囲みの外で切るときは閉じる行を足さず、行がちょうど入るところまで残す", () => {
+  const head = "Result: 1 difference\n\n```\nx\n```\n";
+  const text = `${head}${"y".repeat(100)}\n${"z".repeat(50_000)}\n`;
+  const total = utf8(text);
+  // The room for the lines is the limit less the note and a closing fence, so the head and the y line fit exactly
+  const limit = utf8(head) + 101 + utf8(cutNote(total)) + utf8("```\n");
+  assert.equal(fitIssueBody(text, limit), `${head}${"y".repeat(100)}\n${cutNote(total)}`);
+  assert.equal(fitIssueBody(text, limit - 1), `${head}${cutNote(total)}`);
+});
+
+test("issue の本文: 上限より長い 1 行から後は切り、切ったことの行だけになりうる", () => {
+  const text = `${"n".repeat(70_000)}\n\`\`\`\nrest\n\`\`\`\n`;
+  assert.equal(fitIssueBody(text, 60_000), cutNote(utf8(text)));
+});
+
+test("fit-issue-body.ts: ない報告のファイルは何もしない。ある報告は全体を stop-commands で囲んでログに書き、切り詰めて書き戻す", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fit-issue-body-"));
+  try {
+    const input = join(dir, "govuk.json");
+    const report = join(dir, "report.md");
+    writeFileSync(input, "x\n::error::hi\n```\n## Injected heading");
+    try {
+      execFileSync(
+        process.execPath,
+        [
+          fileURLToPath(new URL("../../scripts/verify-govuk.ts", import.meta.url)),
+          "--file",
+          input,
+          "--report",
+          report,
+          "--skip-welsh",
+        ],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+      );
+      assert.fail("the check should stop with code 2");
+    } catch (e) {
+      assert.equal((e as { status: number }).status, 2);
+    }
+    const before = readFileSync(report, "utf8");
+    // The message of JSON.parse quotes the input, so a line of the code block starts with "::error:"
+    assert.ok(
+      before.split("\n").some((l) => l.startsWith("::error:")),
+      before,
+    );
+    const run = (files: string[]) =>
+      execFileSync(
+        process.execPath,
+        [fileURLToPath(new URL("../../scripts/fit-issue-body.ts", import.meta.url)), ...files],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+      );
+    assert.equal(run([join(dir, "missing.md")]), "");
+    const stdout = run([join(dir, "missing.md"), report]);
+    const commands = stdout.split("\n").filter((l) => l.startsWith("::"));
+    // Only the two lines that stop and resume the commands start a line with "::" outside the stopped part
+    const stop = /^::stop-commands::([0-9a-f-]{36})$/.exec(commands[0] ?? "");
+    assert.ok(stop, stdout);
+    const token = stop[1]!;
+    assert.equal(commands.at(-1), `::${token}::`);
+    const start = stdout.indexOf(commands[0]!) + commands[0]!.length + 1;
+    assert.equal(stdout.slice(start, stdout.lastIndexOf(`::${token}::`)), `${before}\n`);
+    assert.ok(!before.includes(token));
+    // A short report is written back as it is
+    assert.equal(readFileSync(report, "utf8"), before);
+    writeFileSync(report, `${before}${"w".repeat(70_000)}\n`);
+    run([report]);
+    assert.ok(utf8(readFileSync(report, "utf8")) <= 60_000);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

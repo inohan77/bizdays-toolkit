@@ -13,6 +13,7 @@ import {
   createCalendar,
   createCalendarFromSchedule,
   dayInfoFromScheduleDay,
+  lastOf,
   isCalendarLike,
   mergeHolidayLists,
   optionsObject,
@@ -934,5 +935,42 @@ describe("createCalendarFromSchedule", () => {
         name: "RangeError",
         code: "invalid-option",
       });
+  });
+});
+
+describe("lastOf", () => {
+  test("called again with the same argument (===), returns the last result without calling f", () => {
+    const seen: unknown[] = [];
+    const f = lastOf((a: object | string) => {
+      seen.push(a);
+      return { a };
+    });
+    const key = {};
+    const first = f(key);
+    assert.equal(f(key), first);
+    assert.equal(f("x"), f("x"));
+    assert.deepEqual(seen, [key, "x"]);
+  });
+  test("a different argument calls f, and only the last result is kept", () => {
+    let calls = 0;
+    const f = lastOf((a: string) => `${a}${++calls}`);
+    assert.equal(f("a"), "a1");
+    assert.equal(f("b"), "b2");
+    assert.equal(f("a"), "a3");
+    assert.equal(f("a"), "a3");
+  });
+  test("a call that throws keeps nothing: the next call with the same argument calls f again, and the result kept before stays", () => {
+    let calls = 0;
+    const f = lastOf((a: string) => {
+      calls++;
+      if (a === "bad") throw new RangeError("bad");
+      return a;
+    });
+    assert.equal(f("ok"), "ok");
+    assert.throws(() => f("bad"), RangeError);
+    assert.throws(() => f("bad"), RangeError);
+    assert.equal(calls, 3);
+    assert.equal(f("ok"), "ok");
+    assert.equal(calls, 3);
   });
 });

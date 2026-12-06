@@ -3106,29 +3106,77 @@ export function resultIgnoresHolidays(compiled: {
 }
 
 /**
+ * The specific dates sorted by start and split into groups that share days, directly or through other dates of the
+ * group.
+ * @param dates - Specific-date rules in the written order.
+ * @returns sorted: the dates by start (same start: by written index); first: for each position of sorted, the
+ *   position where its group begins, and at the position after the last one the number of dates (no group begins
+ *   there); inGroup: the dates of each group in the written order, at the positions of the group.
+ * @internal
+ * @see decisions.md #16
+ */
+export function groupDateRules<Value>(dates: readonly DateRule<Value>[]): {
+  readonly sorted: readonly DateRule<Value>[];
+  readonly first: Int32Array;
+  readonly inGroup: readonly DateRule<Value>[];
+} {
+  const count = dates.length;
+  // The start day and the index become one number ((start day − day number of 1000-01-01) × number of dates +
+  // index), sorted as an array of numbers (sorting with a comparison function is costly when the written order is
+  // scattered). A date joins the group of the one before when it starts on or before the latest end of that group:
+  // a date that contains a day starts on or before it and ends on or after it, so it is in the group of the last
+  // date starting on or before that day. A second sort of (group start × number of dates + index) puts the dates
+  // of each group in the written order. Start days are on or after 1000-01-01, so both numbers are non-negative
+  // integers below 2^53 for up to 94 million dates, and the remainder gives the index back correctly
+  const keys = new Float64Array(count);
+  for (let i = 0; i < count; i++) keys[i] = (dates[i]!.from - MIN_DAY_NUMBER) * count + i;
+  keys.sort();
+  const sorted: DateRule<Value>[] = [];
+  const first = new Int32Array(count + 1);
+  let end = -Infinity;
+  for (let i = 0; i < count; i++) {
+    const index = keys[i]! % count;
+    const r = dates[index]!;
+    first[i] = r.from > end ? i : first[i - 1]!;
+    keys[i] = first[i]! * count + index;
+    end = Math.max(end, r.to);
+    sorted.push(r);
+  }
+  first[count] = count;
+  keys.sort();
+  return { sorted, first, inGroup: Array.from(keys, (key) => dates[key % count]!) };
+}
+
+/**
  * Builds the lookup of the specific date that covers a day.
  * @param dates - Specific-date rules in the written order.
- * @returns (day number) => the first rule in the written order whose period contains the day, or undefined.
- *   When no two dates overlap, the lookup is a binary search over the dates sorted by start (same result): at
- *   once when they are written in order, otherwise after enough sequential lookups to pay for the sort.
+ * @returns (day number, rules to pass over) => the first rule in the written order whose period contains the day
+ *   and that is not passed over, or undefined. After enough sequential lookups to pay for it (at once when the
+ *   dates are written in order of start with no two overlapping) the dates are sorted by start and split into
+ *   groups that share days, directly or through other dates of the group; a lookup is a binary search for the
+ *   group and a search of that group only, in the written order (same result: every date that contains a day is
+ *   in the group of the last date that starts on or before it).
  * @internal
  * @see decisions.md #16
  */
 export function createDateRuleFinder<Value>(
   dates: readonly DateRule<Value>[],
-): (n: number) => DateRule<Value> | undefined {
-  // When no two specific dates overlap, they are sorted by start and looked up by binary search (not every date
-  // is examined every day; without overlap only one date contains a day, so the priority of the written order
-  // does not matter. With overlap they are examined in the written order. decisions.md #16. 0.32.7)
-  let sorted: readonly DateRule<Value>[] | null | undefined;
+): (n: number, skip?: (r: DateRule<Value>) => boolean) => DateRule<Value> | undefined {
+  // Sorted by start; once sorted, first[i] is the position in `sorted` where the group of sorted[i] begins (first has
+  // one more element, count, which no group begins at) and inGroup lists the dates of each group in the written
+  // order, at the positions of the group (without first, the dates were written in order of start with no two
+  // overlapping. decisions.md #16. 0.32.7, groups 0.33.3)
+  let sorted: readonly DateRule<Value>[] | undefined;
+  let first: Int32Array | undefined;
+  let inGroup: readonly DateRule<Value>[] | undefined;
   // The values of this block (the count of lookups, the first judgement, 2 × log2(count + 1), the comparisons of
-  // the order check) only decide when the dates are checked or sorted. One more or one less, or a check that
-  // fails, leaves every result the same (the dates are then examined in the written order) and changes only the
-  // speed (0.32.10: each changed by one did not make the bench 2 times slower)
+  // the order check) only decide when the dates are checked or sorted. One more or one less, or an order check that
+  // fails, leaves every result the same (until they are sorted, the dates are examined in the written order) and
+  // changes only the speed (0.32.10: each changed by one did not make the bench 2 times slower)
   let lookups = 0;
-  return (n) => {
+  return (n, skip) => {
+    const count = dates.length;
     if (sorted === undefined) {
-      const count = dates.length;
       if (lookups++ === 0) {
         // The first judgement checks whether they are written in order of start with no two overlapping; if so
         // they are searched as they are (no copy, no sort). The check costs about one sequential lookup
@@ -3141,30 +3189,12 @@ export function createDateRuleFinder<Value>(
         // the cost of sequential lookups has caught up with it (a use that creates and judges a few times never
         // sorts, and the cost of sorting does not grow against the number of judgements; there is no threshold
         // on the number of dates).
-        // The start day and the index become one number ((start day − day number of 1000-01-01) × number of
-        // dates + index), sorted as an array of numbers (sorting with a comparison function is costly when the
-        // written order is scattered). Start days are on or after 1000-01-01, so the numbers are non-negative
-        // integers below 2^53 for up to 2.7 billion dates, and the remainder gives the index back correctly.
-        // Dates with the same start day sort by index (they overlap, so the sorted result is not used). Each
-        // date taken out is checked to start after the end of the one before; when the check fails the dates are
-        // examined in the written order. A sequence that passes contains no date twice (each start is after the
-        // previous date), so it is all dates in a non-overlapping order, and a wrong sort (a rounded number)
-        // would not change a result (only slow it down)
-        const keys = new Float64Array(count);
-        for (let i = 0; i < count; i++) keys[i] = (dates[i]!.from - MIN_DAY_NUMBER) * count + i;
-        keys.sort();
-        const s: DateRule<Value>[] = [];
-        for (let i = 0; i < count; i++) {
-          const r = dates[keys[i]! % count]!;
-          if (i > 0 && r.from <= s[i - 1]!.to) break;
-          s.push(r);
-        }
-        sorted = s.length === count ? s : null;
+        ({ sorted, first, inGroup } = groupDateRules(dates));
       }
     }
-    if (!sorted) return dates.find((r) => n >= r.from && n <= r.to);
+    if (!sorted) return dates.find((r) => n >= r.from && n <= r.to && !skip?.(r));
     let lo = 0;
-    let hi = sorted.length;
+    let hi = count;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
       if (sorted[mid]!.from <= n) lo = mid + 1;
@@ -3172,8 +3202,18 @@ export function createDateRuleFinder<Value>(
     }
     // An index out of range (-1) is not read (reading outside the array switches V8 to a slow path; it would give
     // undefined too, so lo >= 0 would give the same results)
-    const r = lo > 0 ? sorted[lo - 1]! : undefined;
-    return r !== undefined && n <= r.to ? r : undefined;
+    if (lo === 0) return undefined;
+    if (first) {
+      // The dates of the group in the written order (the group's positions are the ones with the same first)
+      const start = first[lo - 1]!;
+      for (let k = start; first[k] === start; k++) {
+        const r = inGroup![k]!;
+        if (n >= r.from && n <= r.to && !skip?.(r)) return r;
+      }
+      return undefined;
+    }
+    const r = sorted[lo - 1]!;
+    return n <= r.to && !skip?.(r) ? r : undefined;
   };
 }
 

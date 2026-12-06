@@ -1310,6 +1310,21 @@ export function mergeHolidayLists<Kind extends string>(
 }
 
 /**
+ * A function that keeps its last result: called again with the same argument, it returns that result without
+ * calling `f`. A call that throws keeps nothing. Used by combined calendars, whose members are frozen and give the
+ * same result for the same argument, so that a calendar shared by several members is asked once per argument
+ * instead of once per path to it (decisions.md #18).
+ * @internal
+ */
+export function lastOf<A, R>(f: (a: A) => R): (a: A) => R {
+  let last: { readonly a: A; readonly r: R } | undefined;
+  return (a) => {
+    if (last === undefined || last.a !== a) last = { a, r: f(a) };
+    return last.r;
+  };
+}
+
+/**
  * Combined business-day status: with "all" every result must be true, with "any" at least one.
  * @internal
  */
@@ -1395,7 +1410,14 @@ export function combineCalendars<Kind extends string = string>(
    * The holiday on a day: every calendar is asked, the first holiday found is returned.
    */
   const holidayOn = (input: DateInput): Holiday<Kind> | undefined =>
-    list.map((c) => c.holidayOn(input)).find((h) => h !== undefined);
+    holidayOnDate(base.dateOf(input));
+  const holidayOnDate = lastOf((date: DateString) =>
+    list.map((c) => c.holidayOn(date)).find((h) => h !== undefined),
+  );
+  const between = lastOf((range: string) => {
+    const [from, to] = range.split("/") as [DateString, DateString];
+    return mergeHolidayLists(list.map((c) => c.holidaysBetween(from, to)));
+  });
   // The combined lookup holds the array of member calendars as its parts (buildCalendar passes them on to the
   // combined calendar)
   const parts = partsHolder(list);
@@ -1405,21 +1427,25 @@ export function combineCalendars<Kind extends string = string>(
     isHoliday: (input) => holidayOn(input) !== undefined,
     holidayOn,
     getHoliday: holidayOn,
-    holidaysInYear: (year) => mergeHolidayLists(list.map((c) => c.holidaysInYear(year))),
-    holidaysBetween: (from, to) => mergeHolidayLists(list.map((c) => c.holidaysBetween(from, to))),
+    holidaysInYear: lastOf((year: number) =>
+      mergeHolidayLists(list.map((c) => c.holidaysInYear(year))),
+    ),
+    holidaysBetween: (from, to) => between(`${base.dateOf(from)}/${base.dateOf(to)}`),
   };
 
-  const isOpen = (date: DateString): boolean =>
+  const isOpen = lastOf((date: DateString) =>
     combinedOpen(
       list.map((c) => c.isBusinessDay(date)),
       mode,
-    );
-  const info = (date: DateString): DayInfo<Kind> =>
+    ),
+  );
+  const info = lastOf((date: DateString) =>
     combinedDayInfo(
       date,
       list.map((c) => c.dayInfoOn(date)),
       mode,
-    );
+    ),
+  );
 
   parts.owner = lookup;
   Object.freeze(parts);

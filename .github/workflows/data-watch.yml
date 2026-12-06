@@ -89,7 +89,9 @@ jobs:
           exit "${code}"
 
       # コミットの見出しは外部の文なので、`…` で囲んで Markdown（見出し・リンク・@メンション）として描かれないようにする
-      # （見出しの中の ` は ' に替える。jq の文字列では \u0060・\u0027 と書く。本文が空のコミットは空の見出し）。日付・短い SHA・URL は GitHub の API の値
+      # （見出しの中の ` は ' に、制御文字（U+0000〜U+001F・U+007F〜U+009F）と U+2028・U+2029 は空白に替える。範囲は
+      # scripts/verify-parts.ts の reportLine と同じ。正規表現を使わず、文字を数にして替える。jq の文字列では \u0060・\u0027 と書く。
+      # 本文が空のコミットは空の見出し）。日付・短い SHA・URL は GitHub の API の値
       - name: Add the latest changes to the GOV.UK data
         if: steps.verify.outcome == 'failure'
         env:
@@ -99,9 +101,14 @@ jobs:
             echo "### Latest commits to the GOV.UK data (alphagov/frontend)"
             echo
             gh api "repos/alphagov/frontend/commits?path=lib/data/bank-holidays.json&per_page=3" \
-              --jq '.[] | "- \(.commit.committer.date[:10]) [\(.sha[:8])](\(.html_url)) \u0060\((.commit.message | split("\n")[0]) // "" | gsub("\u0060"; "\u0027"))\u0060"' \
+              --jq '.[] | "- \(.commit.committer.date[:10]) [\(.sha[:8])](\(.html_url)) \u0060\((.commit.message | split("\n")[0]) // "" | explode | map(if . < 32 or (. >= 127 and . < 160) or . == 8232 or . == 8233 then 32 elif . == 96 then 39 else . end) | implode)\u0060"' \
               || echo "- (could not read the commits)"
           } >> "${REPORT}"
+
+      # issue の本文の上限（65,536 文字）を超えないよう、報告を切り詰める（報告の全体はジョブのログに書く。scripts/fit-issue-body.ts）
+      - name: Fit the GOV.UK report to the issue
+        if: steps.verify.outcome == 'failure'
+        run: node scripts/fit-issue-body.ts "${REPORT}"
 
       - name: Open or update the issue
         if: steps.verify.outcome == 'failure'
@@ -138,6 +145,11 @@ jobs:
           echo "code=${code}" >> "${GITHUB_OUTPUT}"
           exit "${code}"
 
+      # issue の本文の上限（65,536 文字）を超えないよう、報告を切り詰める（報告の全体はジョブのログに書く。scripts/fit-issue-body.ts）
+      - name: Fit the data.gov.sg report to the issue
+        if: steps.verify_sg.outcome == 'failure'
+        run: node scripts/fit-issue-body.ts "${SG_REPORT}"
+
       - name: Open or update the data.gov.sg issue
         if: steps.verify_sg.outcome == 'failure'
         env:
@@ -172,6 +184,11 @@ jobs:
           echo "code=${code}" >> "${GITHUB_OUTPUT}"
           exit "${code}"
 
+      # issue の本文の上限（65,536 文字）を超えないよう、報告を切り詰める（報告の全体はジョブのログに書く。scripts/fit-issue-body.ts）
+      - name: Fit the Cabinet Office report to the issue
+        if: steps.verify_jp.outcome == 'failure'
+        run: node scripts/fit-issue-body.ts "${JP_REPORT}"
+
       - name: Open or update the Cabinet Office issue
         if: steps.verify_jp.outcome == 'failure'
         env:
@@ -205,6 +222,11 @@ jobs:
           set -e
           echo "code=${code}" >> "${GITHUB_OUTPUT}"
           exit "${code}"
+
+      # issue の本文の上限（65,536 文字）を超えないよう、報告を切り詰める（報告の全体はジョブのログに書く。scripts/fit-issue-body.ts）
+      - name: Fit the data.gouv.fr report to the issue
+        if: steps.verify_fr.outcome == 'failure'
+        run: node scripts/fit-issue-body.ts "${FR_REPORT}"
 
       - name: Open or update the data.gouv.fr issue
         if: steps.verify_fr.outcome == 'failure'

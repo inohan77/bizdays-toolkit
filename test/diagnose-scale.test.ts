@@ -10,6 +10,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { diagnoseCalendar } from "../src/diagnose/index.ts";
+import { createCalendar } from "../src/index.ts";
 import { jp } from "../src/jp/index.ts";
 
 /** `count` weekdays (Monday to Friday) from January 1 of `year`, in order */
@@ -68,5 +69,35 @@ test("大きな設定: 日本の祝日の提供元と指定日 600 件（未確�
       ]),
       ["info", "redundant", "closedRecurringRules[0]", null],
     ],
+  );
+});
+
+test("大きな設定（0.33.3）: 指定日 16,000 件のうち 1 組だけが重なっても、範囲のメソッドと診断の結果は重なりを除いた設定と同じ", () => {
+  const d = weekdays(2001, 16000);
+  const last = d.at(-1)!;
+  const apart = createCalendar({ closedDates: d });
+  // One date written twice (the same days are closed) and two ranges that share a day (the same days too)
+  const twice = createCalendar({ closedDates: [...d, d[0]!] });
+  const sharing = createCalendar({
+    closedDates: [...d.slice(2), { from: d[0]!, to: d[1]! }, { from: d[1]!, to: d[2]! }],
+  });
+  // d[0], d[1] and d[2] are 2001-01-01 to 2001-01-03, so the two ranges close the same days
+  const expected = apart.diffBusinessDays(d[0]!, last);
+  assert.equal(twice.diffBusinessDays(d[0]!, last), expected);
+  assert.deepEqual(
+    twice.businessDatesBetween("2001-01-01", "2001-03-31"),
+    apart.businessDatesBetween("2001-01-01", "2001-03-31"),
+  );
+  assert.equal(sharing.diffBusinessDays(d[0]!, last), apart.diffBusinessDays(d[0]!, last));
+  const rules = [{ businessDayOfMonth: 5 }];
+  const reference = diagnoseCalendar({ closedDates: d, closedRecurringRules: rules });
+  const items = diagnoseCalendar({ closedDates: [...d, d[0]!], closedRecurringRules: rules });
+  assert.deepEqual(
+    items.filter((i) => i.path !== `closedDates[${d.length}]`),
+    reference,
+  );
+  assert.deepEqual(
+    items.filter((i) => i.path === `closedDates[${d.length}]`).map((i) => i.code),
+    ["shadowed"],
   );
 });

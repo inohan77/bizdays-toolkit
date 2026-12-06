@@ -265,7 +265,9 @@ export function migrate<Options>(
  * @param options - Stored options. The contents are not validated (use diagnoseCalendar); unknown keys are copied as
  *   they are.
  * @returns `{ options, changes }`: new options and the list of changes (empty when only new names are used; applying
- *   it again gives the same result).
+ *   it again gives the same result). Own keys are copied as own keys: options with an own key `"__proto__"` (as
+ *   `JSON.parse` makes) give a result with that own key, and `Object.assign` or an assignment to another object would
+ *   change that object's prototype; copy the result with a spread (`{ ...options }`) or `JSON.stringify` instead.
  * @throws RangeError `invalid-argument` when `options` is not a plain object, or when the part that is copied (all but
  *   the values of holidayProvider, holidays, calendar and value, and the elements of weekdayValues and weekly) has a
  *   cycle (an array or object that contains itself). Nothing else throws.

@@ -1670,3 +1670,31 @@ test("スケジュールの値: 読むと例外になる値（ゲッター・プ
     );
   }
 });
+
+test("診断: 覆う規則（shadowed）は、乱数の設定でも、前に書いた全部をたどる探しと同じ規則（書いた順で最初に覆う規則）を指す", () => {
+  let seed = 5;
+  const next = (m: number): number => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed % m;
+  };
+  const dayOf = (n: number) => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10);
+  for (let t = 0; t < 300; t++) {
+    const spans: [number, number][] = [];
+    for (let i = 0, count = 1 + next(25); i < count; i++) {
+      const from = next(60);
+      spans.push([from, from + (next(10) < 6 ? next(2) : next(20))]);
+    }
+    const closedDates = spans.map(([from, to]) =>
+      from === to ? dayOf(from) : { from: dayOf(from), to: dayOf(to) },
+    );
+    // The search of 0.33.2: the first earlier date that contains the whole period
+    const expected = spans.flatMap(([from, to], j) => {
+      const i = spans.findIndex(([f, e], k) => k < j && f <= from && e >= to);
+      return i < 0 ? [] : [`closedDates[${j}] <- closedDates[${i}]`];
+    });
+    const shadowed = diagnoseCalendar({ closedDates } as never)
+      .filter((d) => d.code === "shadowed")
+      .map((d) => `${d.path} <- ${d.relatedPath}`);
+    assert.deepEqual(shadowed, expected, JSON.stringify(spans));
+  }
+});

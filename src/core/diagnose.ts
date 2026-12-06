@@ -1471,38 +1471,20 @@ export function outOfRangeFix(subject: string, from: number, to: number): string
 export type DateFinder<Value> = (n: number) => DateRule<Value> | undefined;
 
 /**
- * Whether no two specific dates share a day.
- * @param dates - Specific-date rules.
- * @returns true when, sorted by start, each date starts after the end of the one before (also for 0 or 1 date).
- * @internal
- */
-export function datesApart<Value>(dates: readonly DateRule<Value>[]): boolean {
-  const sorted = [...dates].sort((a, b) => a.from - b.from);
-  return sorted.every((r, i) => i === 0 || r.from > sorted[i - 1]!.to);
-}
-
-/**
  * Lookup of specific dates that leaves some rules out, for the many judgements of the redundancy check (each
  * judgement would otherwise copy the dates and check their order again).
  * @param dates - Specific-date rules in the written order.
  * @returns (skip) => (day number) => the first rule in the written order whose period contains the day and for
  *   which `skip` is false, or undefined: the same result as {@link createDateRuleFinder} of the dates without the
- *   skipped rules. When no two dates share a day, the rule found by {@link createDateRuleFinder} of all the dates
- *   (searched by start once it pays to sort) unless it is skipped; otherwise a search in the written order.
+ *   skipped rules. One {@link createDateRuleFinder} of all the dates is shared, so the dates are sorted and
+ *   grouped once.
  * @internal
  */
 export function skippingDateFinder<Value>(
   dates: readonly DateRule<Value>[],
 ): (skip: (r: DateRule<Value>) => boolean) => DateFinder<Value> {
-  const apart = datesApart(dates);
-  // One lookup of all the dates, shared by the lookups made from it (it sorts the dates once when that pays)
   const find = createDateRuleFinder(dates);
-  return (skip) => (n) => {
-    if (!apart) return dates.find((r) => n >= r.from && n <= r.to && !skip(r));
-    // Without overlap only one rule can contain the day, so a skipped rule leaves no date for it
-    const r = find(n);
-    return r !== undefined && !skip(r) ? r : undefined;
-  };
+  return (skip) => (n) => find(n, skip);
 }
 
 /**
@@ -1514,9 +1496,11 @@ export function skippingDateFinder<Value>(
 export function reportDateIssues<Value, Kind extends string>(ctx: RuleContext<Value, Kind>): void {
   const { c, unused } = ctx;
   const { source, dates } = ctx.compiled;
-  // A date is covered only by an earlier date that shares its days, so dates without overlap need no search (the
-  // search over the earlier dates would make the check grow with the square of the count)
-  const apart = datesApart(dates);
+  // A date is covered only by an earlier date that contains its first day: the lookup of that day, passing over
+  // later dates and dates that end before it, searches only the dates that share days with it (a search over all
+  // the earlier dates made the check grow with the square of the count)
+  const find = createDateRuleFinder(dates);
+  const order = new Map(dates.map((r, i) => [r, i]));
   dates.forEach((rule, j) => {
     const fromYear = yearOf(rule.from);
     const toYear = yearOf(rule.to);
@@ -1541,11 +1525,7 @@ export function reportDateIssues<Value, Kind extends string>(ctx: RuleContext<Va
       if (!reported) reportOutsideRange(c, rule.path, "date");
       return;
     }
-    let cover: DateRule<Value> | undefined;
-    for (let i = 0; !apart && i < j && cover === undefined; i++) {
-      const r = dates[i]!;
-      if (r.from <= rule.from && rule.to <= r.to) cover = r;
-    }
+    const cover = find(rule.from, (r) => order.get(r)! >= j || r.to < rule.to);
     if (cover) {
       unused.add(rule);
       c.warning(

@@ -124,6 +124,16 @@ for (let day = "2001-01-01"; weekdayDates1000.length < 1000; day = addDaysSimple
   const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
   if (weekday !== 0 && weekday !== 6) weekdayDates1000.push(day);
 }
+// The same 1,000 days with one day shared (0.33.3): a calendar lookup and the diagnostics went through all the
+// dates in the written order for every day once two of them overlapped. One date written twice (the first day
+// again at the end), and the first 500 days with the first two as two ranges that share a day (500, so that one
+// run of the diagnostics stays within 0.1 seconds in 0.33.2)
+const duplicateDates1000 = [...weekdayDates1000, weekdayDates1000[0]!];
+const partialDates500 = [
+  ...weekdayDates1000.slice(2, 500),
+  { from: weekdayDates1000[0]!, to: weekdayDates1000[1]! },
+  { from: weekdayDates1000[1]!, to: weekdayDates1000[2]! },
+];
 // An unknown option key of 5,000 characters (0.33.2): the suggestion compared it with every option name, with a
 // table of (key length + 1) × (name length + 1) each
 const longUnknownKey = "x".repeat(5000);
@@ -233,6 +243,23 @@ const cases: Case[] = [
     },
   },
   {
+    // Specific dates in a scattered order judged often enough to be sorted (0.33.3): the sort and the table of
+    // the groups made after it (2 × log2(501) is about 18 lookups, so the sort happens within the 60)
+    name: "createCalendar と 60 回の判定（臨時休業日 500 件・順がばらばら）",
+    run: () => {
+      const calendar = createCalendar(manyDatesOptions);
+      let open = 0;
+      for (let i = 0; i < 60; i++) if (calendar.isBusinessDay(probe20[i % 20]!)) open++;
+      return open;
+    },
+  },
+  {
+    // One date written twice among 1,000 (0.33.3): 0.33.2 looked up every day through all the dates
+    name: "diffBusinessDays（臨時休業日 1,000 件・重複 1 組・4 年）",
+    run: () =>
+      diff(createCalendar({ closedDates: duplicateDates1000 }), "2001-01-01", "2004-12-31"),
+  },
+  {
     // Catches regressions of the scan of the diagnostics (date conversion per day) and of the comparison between
     // rules (matching in the representative 28 years). Options without a provider, about 20 ms per run (1-3
     // seconds with the 50 warm-up runs, so the bench of CI does not get much longer)
@@ -272,6 +299,18 @@ const cases: Case[] = [
     // About 30 ms per run in 0.33.1 and about 3 ms in 0.33.2 (the implementer's machine)
     name: "diagnoseCalendar（提供元なし・臨時休業日 1,000 件）",
     run: () => diagnoseModule.diagnoseCalendar({ closedDates: weekdayDates1000 } as never),
+  },
+  {
+    // Two ranges that share a day among 500 dates, and an nth-business-day rule (0.33.3): 0.33.2 made the
+    // redundancy check look up the copied dates in the written order once two of them overlapped
+    name: "diagnoseCalendar（臨時休業日 500 件・部分的な重なり 1 組・第 5 営業日の規則）",
+    run: () =>
+      diagnoseModule.diagnoseCalendar(
+        (legacy ? toLegacy : (o: Record<string, unknown>) => o)(
+          { closedDates: partialDates500, closedRecurringRules: [{ businessDayOfMonth: 5 }] },
+          ["source", "calendar"],
+        ) as never,
+      ),
   },
   {
     // About 80 ms per run in 0.33.1 and about 20 µs in 0.33.2 (the implementer's machine)

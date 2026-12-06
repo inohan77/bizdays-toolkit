@@ -12,6 +12,7 @@ import {
   compileScheduleOptions,
   createBasis,
   createDateRuleFinder,
+  groupDateRules,
   createHolidayLookup,
   createResolver,
   createSchedule,
@@ -510,6 +511,98 @@ describe("createDateRuleFinder", () => {
       "---------aaa-------x----------",
       "---------aaa-------x----------",
     ]);
+  });
+  // Specific dates over day numbers (path = value = the index as written)
+  const rules = (spans: readonly (readonly [number, number])[]): DateRule<string>[] =>
+    spans.map(([from, to], i) => ({
+      path: String(i),
+      from,
+      to,
+      value: String(i),
+      name: undefined,
+    }));
+  test("the same rule as the search of all the dates in the written order, with and without rules passed over", () => {
+    let seed = 7;
+    const next = (m: number): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % m;
+    };
+    const base = day("2026-01-01");
+    for (let t = 0; t < 600; t++) {
+      const spans: [number, number][] = [];
+      for (let i = 0, count = 1 + next(40); i < count; i++) {
+        const from = base + next(120);
+        spans.push([from, from + (next(10) < 7 ? next(2) : next(25))]);
+      }
+      const dates = rules(spans);
+      const skipped = new Set(dates.filter(() => next(10) < 3));
+      const skip = (r: DateRule<string>) => skipped.has(r);
+      const find = createDateRuleFinder(dates);
+      // Three rounds, so the lookups go through the search before the sort and the groups after it
+      for (let round = 0; round < 3; round++)
+        for (let n = base - 2; n < base + 150; n++) {
+          const pass = (n + round) % 2 === 0;
+          assert.equal(
+            find(n, pass ? skip : undefined),
+            dates.find((r) => n >= r.from && n <= r.to && !(pass && skip(r))),
+            `case ${t}, day ${n}, passing over: ${pass}`,
+          );
+        }
+    }
+  });
+});
+
+describe("groupDateRules", () => {
+  // Specific dates over day numbers (path = value = the index as written)
+  const rules = (spans: readonly (readonly [number, number])[]): DateRule<string>[] =>
+    spans.map(([from, to], i) => ({
+      path: String(i),
+      from,
+      to,
+      value: String(i),
+      name: undefined,
+    }));
+  test("one group per set of dates that share days; 1,000 dates of which two overlap make 999 groups", () => {
+    const groups = (spans: readonly (readonly [number, number])[]): number[][] => {
+      const { first, inGroup } = groupDateRules(rules(spans));
+      const out: number[][] = [];
+      for (let i = 0; i < spans.length; i++) {
+        if (first[i] === i) out.push([]);
+        out.at(-1)!.push(Number(inGroup[i]!.value));
+      }
+      // One more element than the dates, holding the number of dates (no group begins there)
+      assert.equal(first.length, spans.length + 1);
+      assert.equal(first[spans.length], spans.length);
+      return out;
+    };
+    assert.deepEqual(groups([]), []);
+    // Sorted by start: [1,3] [4,4] [4,9] [10,10] [12,20] [15,15] [21,30]; [10,10] does not touch [4,9]
+    assert.deepEqual(
+      groups([
+        [12, 20],
+        [4, 9],
+        [21, 30],
+        [1, 3],
+        [15, 15],
+        [10, 10],
+        [4, 4],
+      ]),
+      [[3], [1, 6], [5], [0, 4], [2]],
+    );
+    // A long range written last joins every date it covers, and through it the next one that starts on its end
+    assert.deepEqual(
+      groups([
+        [5, 5],
+        [1, 1],
+        [3, 3],
+        [1, 5],
+        [5, 7],
+      ]),
+      [[0, 1, 2, 3, 4]],
+    );
+    const apart = Array.from({ length: 1000 }, (_, i) => [i * 2, i * 2] as const);
+    assert.equal(groups(apart).length, 1000);
+    assert.equal(groups([...apart, [10, 12]]).length, 999);
   });
 });
 

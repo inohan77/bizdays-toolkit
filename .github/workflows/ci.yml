@@ -276,6 +276,13 @@ jobs:
           node scripts/bench-compare.ts "${RUNNER_TEMP}/base.json" "${RUNNER_TEMP}/head.json" \
             --ratio 2 --base-label "${BASE_VERSION}" --head-label "HEAD" | tee -a "${GITHUB_STEP_SUMMARY}"
           test "${PIPESTATUS[0]}" -eq 0
+      # 入力の形ごとに、件数を増やしたときの時間の伸び方を確かめる（scripts/check-scaling.ts。閾値を超えた形で失敗）。
+      # 前のバージョンとの比べが落ちても動かして、両方の結果を Job Summary に残す
+      - name: Check how the time grows with the size of the input
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/check-scaling.ts --package . | tee -a "${GITHUB_STEP_SUMMARY}"
+          test "${PIPESTATUS[0]}" -eq 0
 
   data-compare:
     # 同梱の提供元の祝日データを、公開済みの前のバージョン（npm の latest）と 1 日ずつ比べる（RELEASING.md の「品質の仕組みの理由」の「前のバージョンと比べる」）。

@@ -404,3 +404,101 @@ test("合成は渡した配列を写す: 合成の後に配列を書き換えて
     assert.deepEqual(snapshot(), before, `${open}: length = 0`);
   }
 });
+
+test("合成: 同じメンバーを共有する入れ子（ひし形）でも、共有のメンバーは引数ごとに、直接持つ合成の数だけ呼ばれる（2 の段数乗にならない）", () => {
+  // A calendar-shaped member that counts the calls of each method
+  const base = createCalendar({ holidayProvider: jp, closedWeekdays: [0, 6] });
+  const calls: Record<string, number> = {};
+  const counted =
+    (name: string, f: (...a: never[]) => unknown) =>
+    (...a: never[]) => {
+      calls[name] = (calls[name] ?? 0) + 1;
+      return f(...a);
+    };
+  const member = {
+    ...base,
+    isBusinessDay: counted("isBusinessDay", base.isBusinessDay),
+    dayInfoOn: counted("dayInfoOn", base.dayInfoOn),
+    holidayOn: counted("holidayOn", base.holidayOn),
+    holidaysInYear: counted("holidaysInYear", base.holidaysInYear),
+    holidaysBetween: counted("holidaysBetween", base.holidaysBetween),
+  } as Calendar;
+  let p: Calendar = member;
+  let q: Calendar = createCalendar({ holidayProvider: jp, closedWeekdays: [0] });
+  for (let i = 0; i < 10; i++)
+    [p, q] = [combineCalendars([p, q], { open: "all" }), combineCalendars([q, p], { open: "all" })];
+  p.isBusinessDay("2026-12-07");
+  p.dayInfoOn("2026-12-07");
+  p.holidayOn("2026-11-23");
+  p.holidaysInYear(2026);
+  p.holidaysBetween("2026-11-01", "2026-11-30");
+  // The member is held directly by the two calendars of the first level; 0.33.2 asked it 2^9 = 512 times
+  assert.deepEqual(calls, {
+    isBusinessDay: 2,
+    dayInfoOn: 2,
+    holidayOn: 2,
+    holidaysInYear: 2,
+    holidaysBetween: 2,
+  });
+});
+
+test("合成: ひし形の入れ子の結果は、共有なしで同じ形に作った合成と同じ。入力の誤りの例外も同じ", () => {
+  // Without sharing: each level builds its two members anew (same options, so the same days)
+  const unshared = (depth: number): [Calendar, Calendar] => {
+    if (depth === 0)
+      return [
+        createCalendar({ holidayProvider: jp, closedWeekdays: [0, 6] }),
+        createCalendar({ holidayProvider: jp, closedWeekdays: [0] }),
+      ];
+    const [p1, q1] = unshared(depth - 1);
+    const [p2, q2] = unshared(depth - 1);
+    return [
+      combineCalendars([p1, q1], { open: "all" }),
+      combineCalendars([q2, p2], { open: "all" }),
+    ];
+  };
+  let p: Calendar = createCalendar({ holidayProvider: jp, closedWeekdays: [0, 6] });
+  let q: Calendar = createCalendar({ holidayProvider: jp, closedWeekdays: [0] });
+  for (let i = 0; i < 8; i++)
+    [p, q] = [combineCalendars([p, q], { open: "all" }), combineCalendars([q, p], { open: "all" })];
+  const [reference] = unshared(8);
+  for (const d of ["2026-11-23", "2026-12-07", "2026-12-26", "2027-01-01"]) {
+    assert.equal(p.isBusinessDay(d), reference.isBusinessDay(d), d);
+    assert.deepEqual(p.dayInfoOn(d), reference.dayInfoOn(d), d);
+    assert.deepEqual(p.holidayOn(d), reference.holidayOn(d), d);
+  }
+  assert.deepEqual(p.holidaysInYear(2026), reference.holidaysInYear(2026));
+  assert.deepEqual(
+    p.holidaysBetween("2026-01-01", "2026-12-31"),
+    reference.holidaysBetween("2026-01-01", "2026-12-31"),
+  );
+  assert.equal(
+    p.diffBusinessDays("2026-01-01", "2026-12-31"),
+    reference.diffBusinessDays("2026-01-01", "2026-12-31"),
+  );
+  const error = (f: () => unknown) => {
+    try {
+      f();
+    } catch (e) {
+      return [(e as Error).constructor.name, (e as { code?: string }).code, (e as Error).message];
+    }
+    return undefined;
+  };
+  for (const f of [
+    (c: Calendar) => c.holidayOn("2026-13-01"),
+    (c: Calendar) => c.isHoliday({} as never),
+    (c: Calendar) => c.holidaysBetween("2026-12-31", "2026-01-01"),
+    (c: Calendar) => c.holidaysBetween("x", "2026-01-01"),
+    (c: Calendar) => c.holidaysInYear(1.5),
+  ]) {
+    assert.ok(
+      error(() => f(reference)),
+      String(f),
+    );
+    assert.deepEqual(
+      error(() => f(p)),
+      error(() => f(reference)),
+      String(f),
+    );
+  }
+});

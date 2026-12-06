@@ -45,6 +45,7 @@
     "SHASUMS256": "Node.js の配布のチェックサムのファイルの名前",
     "skipsWeekend": "ガイドの例の、利用者のデータのプロパティ（shop.skipsWeekend）。このライブラリの名前ではない",
     "stage-id": "npm のステージの公開の ID の説明（npm stage approve <stage-id>）",
+    "stop-commands": "GitHub Actions のワークフローのコマンドの名前（::stop-commands::）",
     "Sunset": "HTTP の応答ヘッダーの名前（GitHub の API の廃止の知らせ）",
     "switch": "JavaScript の switch 文",
     "TimeZone": "テストがログに出す行の頭の言葉（TimeZone: の行）",

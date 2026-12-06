@@ -59,3 +59,36 @@ export function datasetIds(value: unknown): string[] {
     return id;
   });
 }
+
+/**
+ * The issue body of a report, cut to fit the limit of the body of an issue. GitHub refuses a body over 65,536
+ * characters, and a refused create or edit loses the differences of that run; the bytes of UTF-8 are counted, which
+ * is never less than the characters however GitHub counts them (UTF-16 units or code points), so a body within the
+ * limit in bytes is within it in characters too.
+ * @param text - The report (Markdown; its fenced code blocks start and end with lines that start with three
+ *   backticks, the only lines that do: the lines inside are made by {@link reportLine}).
+ * @param limit - The most bytes of UTF-8 of the result.
+ * @returns The text itself when within the limit. Otherwise the lines before the first line that does not fit (a
+ *   line longer than the limit cuts everything from it on, so the result can be the note alone), a line that
+ *   closes a code block left open, and a note with the size of the whole report, all within the limit. The same
+ *   text gives the same result.
+ */
+export function fitIssueBody(text: string, limit: number): string {
+  const bytes = (s: string) => Buffer.byteLength(s, "utf8");
+  const total = bytes(text);
+  if (total <= limit) return text;
+  const note = `(The report of ${total} bytes was cut to fit the issue; the whole report is in the job log.)\n`;
+  const fence = "```\n";
+  // Room for the lines: the limit less the note and a closing fence (kept back even when no block is open)
+  const room = limit - bytes(note) - bytes(fence);
+  let kept = "";
+  let used = 0;
+  let open = false;
+  for (const line of text.split("\n")) {
+    used += bytes(line) + 1;
+    if (used > room) break;
+    kept += `${line}\n`;
+    if (line.startsWith("```")) open = !open;
+  }
+  return `${kept}${open ? fence : ""}${note}`;
+}
