@@ -2308,6 +2308,7 @@ export function matchRecurring(
  * it is a business day (value true) with all recurring rules removed.
  * @param compiled - Compiled options.
  * @param lookup - Holiday lookup to share.
+ * @param findDate - Lookup of the specific dates, as for {@link createResolver} (the basis sees the same dates).
  * @returns The basis, or undefined when no rule needs it. Unreachable "after-holiday" shifts are ignored (there are
  *   no recurring rules).
  * @internal
@@ -2315,10 +2316,11 @@ export function matchRecurring(
 export function createBasis<Value, Kind extends string>(
   compiled: CompiledSchedule<Value, Kind>,
   lookup: HolidayLookupInternal<Kind>,
+  findDate?: (n: number) => DateRule<Value> | undefined,
 ): BasisOfMonth | undefined {
   if (!compiled.recurring.some((r) => r.businessDays !== null && r.basis === null))
     return undefined;
-  const resolve = createResolver({ ...compiled, recurring: [] }, lookup, ignoreLostShift);
+  const resolve = createResolver({ ...compiled, recurring: [] }, lookup, ignoreLostShift, findDate);
   return basisFromPredicate((date) => resolve(date, false).day.value === true);
 }
 
@@ -3234,6 +3236,11 @@ export function shiftedOriginOf<Value, Kind extends string>(
  * @param compiled - Compiled options.
  * @param lookup - Holiday lookup (shared between resolvers by the diagnostics).
  * @param onLostShift - Called when an "after-holiday" day cannot be moved; throwing aborts the judgement.
+ * @param findDate - Lookup of the specific date that covers a day; by default {@link createDateRuleFinder} of the
+ *   specific dates. When given, it replaces that lookup entirely (`compiled.dates` is not read for the specific
+ *   dates): it must look up those dates, or those dates without some rules. The diagnostics pass one that leaves
+ *   out the rules they remove, instead of copying the dates; they never pass one for options judged without
+ *   specific dates.
  * @returns resolve(date, withHoliday = true) => `{ day, rule }`: the frozen day info and the deciding rule (null for
  *   holiday and weekday reasons). Order: 1 specific dates (array order), 2 annual dates, 3 on a holiday
  *   "over-holiday" rules, 4 the holiday policy unless "ignore", then "under-holiday" rules, 5 on other days recurring
@@ -3253,10 +3260,11 @@ export function createResolver<Value, Kind extends string>(
    * handler, they would report a provider error)
    */
   onLostShift: LostShiftHandler<Value>,
+  findDate?: (n: number) => DateRule<Value> | undefined,
 ): (date: DateString, withHoliday?: boolean) => Resolution<Value, Kind> {
   const { weekly, holiday: holidayRule, annual, dates, recurring } = compiled;
   const hasShift = recurring.some((r) => r.holidayOverlapPolicy === "after-holiday");
-  const dateRuleOf = createDateRuleFinder(dates);
+  const dateRuleOf = findDate ?? createDateRuleFinder(dates);
   /**
    * For options whose result does not depend on holidays, a judgement for the value only (business day or not,
    * counting nth business days, searches) does not throw for an unconfirmed holiday even with
@@ -3265,7 +3273,7 @@ export function createResolver<Value, Kind extends string>(
    * such as dayInfoOn, carries `holiday` and therefore throws
    */
   const holidayUnused = resultIgnoresHolidays(compiled);
-  const basis = createBasis(compiled, lookup);
+  const basis = createBasis(compiled, lookup, findDate);
 
   /**
    * The holiday on a neighbouring day a rule looks at; throws like the lookup (out-of-range with "throw").

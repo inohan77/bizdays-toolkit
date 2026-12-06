@@ -27,6 +27,7 @@ import "./strict-warnings.ts";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { holidaysInYear, jp, type JpHoliday } from "../src/jp/index.ts";
+import { reportLine, reportLines } from "./verify-parts.ts";
 
 const CSV_URL = "https://www8.cao.go.jp/chosei/shukujitsu/syukujitsu.csv";
 const FIXTURE = new URL("../test/fixtures/cao-dates.txt", import.meta.url);
@@ -98,8 +99,9 @@ function sameName(csvName: string, h: JpHoliday): boolean {
 }
 
 const sections: { title: string; lines: string[] }[] = [];
+// Each line is made one report line (reportLine): names and messages come from the fetched data
 const addSection = (title: string, lines: string[]): void => {
-  if (lines.length > 0) sections.push({ title, lines });
+  if (lines.length > 0) sections.push({ title, lines: lines.map(reportLine) });
 };
 
 async function main(): Promise<number> {
@@ -190,7 +192,7 @@ function writeReport(status: "OK" | "DIFF" | "ERROR", error?: string): void {
       "The check itself failed, so changes to the Cabinet Office CSV are not being detected.",
       "",
       "```",
-      error,
+      ...reportLines(error),
       "```",
       "",
     );
@@ -203,7 +205,7 @@ try {
   code = await main();
 } catch (e) {
   const message = e instanceof Error ? e.message : String(e);
-  console.error(message);
+  console.error(reportLine(message));
   writeReport("ERROR", message);
   code = 2;
 }

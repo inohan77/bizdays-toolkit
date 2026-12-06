@@ -29,6 +29,7 @@ import "./strict-warnings.ts";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { sg } from "../src/sg/index.ts";
+import { reportLine, reportLines, datasetIds } from "./verify-parts.ts";
 
 const COLLECTION_URL = "https://api-production.data.gov.sg/v2/public/api/collections/691/metadata";
 const DATASET_URL = "https://data.gov.sg/api/action/datastore_search?resource_id=";
@@ -123,12 +124,15 @@ async function fetchRemote(): Promise<{
   const meta = (await fetchJson(COLLECTION_URL)) as {
     data?: { collectionMetadata?: { childDatasets?: unknown } };
   };
-  const ids = meta.data?.collectionMetadata?.childDatasets;
-  if (!Array.isArray(ids) || ids.length === 0) throw new Error("No datasets in collection 691");
+  // The ids become part of a URL, so their form is checked first (datasetIds)
+  const ids = datasetIds(meta.data?.collectionMetadata?.childDatasets);
   const years: Record<string, Record_[]> = {};
   const consolidated: Record<string, Record_[]> = {};
-  for (const id of ids as string[]) {
-    const records = parseRecords(await fetchJson(`${DATASET_URL}${id}&limit=1000`), id);
+  for (const id of ids) {
+    const records = parseRecords(
+      await fetchJson(`${DATASET_URL}${encodeURIComponent(id)}&limit=1000`),
+      id,
+    );
     const yearsIn = [...new Set(records.map((r) => r.date.slice(0, 4)))];
     const target = yearsIn.length > 1 ? consolidated : years;
     for (const y of yearsIn) {
@@ -147,8 +151,9 @@ const libraryLabels = (year: number): string[] =>
     .map((h) => `${h.date} ${h.name}${h.kind === "substitute" ? " (Observed)" : ""}`);
 
 const sections: { title: string; lines: string[] }[] = [];
+// Each line is made one report line (reportLine): names and messages come from the fetched data
 const addSection = (title: string, lines: string[]): void => {
-  if (lines.length > 0) sections.push({ title, lines });
+  if (lines.length > 0) sections.push({ title, lines: lines.map(reportLine) });
 };
 
 async function main(): Promise<number> {
@@ -276,7 +281,7 @@ function writeReport(status: "OK" | "DIFF" | "ERROR", error?: string): void {
       "The check itself failed, so data.gov.sg changes are not being detected.",
       "",
       "```",
-      error,
+      ...reportLines(error),
       "```",
       "",
     );
@@ -289,7 +294,7 @@ try {
   code = await main();
 } catch (e) {
   const message = e instanceof Error ? e.message : String(e);
-  console.error(message);
+  console.error(reportLine(message));
   writeReport("ERROR", message);
   code = 2;
 }

@@ -49,7 +49,7 @@
     "switch": "JavaScript の switch 文",
     "TimeZone": "テストがログに出す行の頭の言葉（TimeZone: の行）",
     "tmp": "一時ファイルのパスの一部（/tmp）",
-    "toStringTag": "JavaScript の Symbol.toStringTag",
+    "toJSON": "JavaScript の toJSON（JSON.stringify が呼ぶメソッド）",
     "WORKDAY": "Excel の関数の名前（期日計算の慣習の説明）",
     "workflow_run_id": "GitHub の API の値の名前",
     "YYYY-MM": "月の文字列の形の説明",

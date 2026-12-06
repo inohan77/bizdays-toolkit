@@ -381,11 +381,22 @@ export function isDateLike(value: object): value is TemporalDateLike {
 }
 
 /**
- * Whether a value is a Date, including one created in another realm (checked by its Object.prototype.toString tag,
- * not instanceof).
+ * Whether a value is a Date, including one created in another realm (not instanceof). The Object.prototype.toString
+ * tag narrows first (cheap, and most inputs that are not a Date stop there without an exception); as any object can
+ * claim the tag with Symbol.toStringTag, Date.prototype.getTime then checks for the internal date value.
+ * @param value - Any value.
+ * @returns true for a Date of any realm; false for anything else, including a Proxy of a Date and an object that
+ *   only claims to be a Date.
+ * @internal
  */
 export function isDate(value: unknown): value is Date {
-  return Object.prototype.toString.call(value) === "[object Date]";
+  if (Object.prototype.toString.call(value) !== "[object Date]") return false;
+  try {
+    Date.prototype.getTime.call(value);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

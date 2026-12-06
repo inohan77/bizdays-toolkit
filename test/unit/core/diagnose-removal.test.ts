@@ -11,6 +11,7 @@ import {
   compileDiagnoseOptions,
   countingUnitsOf,
   dateRemoval,
+  datesApart,
   decidesOn,
   diagnoseCalendar,
   diagnoseSchedule,
@@ -26,8 +27,10 @@ import {
   resolverIn,
   ruleRemoval,
   run,
+  skippingDateFinder,
   throwsUnconfirmed,
 } from "../../../src/core/diagnose.ts";
+import { createDateRuleFinder, type DateRule } from "../../../src/core/schedule.ts";
 import { internalError, IssueCollector, rangeError } from "../../../src/core/errors.ts";
 import {
   compileScheduleOptions,
@@ -347,6 +350,39 @@ describe("removalKeeps", () => {
     const resolve = split ? resolverIn(ctx, compiled) : plain(ctx, compiled);
     return removalKeeps(ctx, compiled.recurring[remove]!, compiled, on, originalOf(resolve), split);
   };
+  test("with findDates (a specific date), the lookups are used instead of copying the dates without the rule", () => {
+    const compiled = compiledOf({
+      dates: [
+        { from: "2026-11-23", to: "2026-11-24", value: "mon" },
+        { date: "2026-11-23", value: "X" },
+      ],
+      recurringRules: [{ dayOfMonth: 24, value: "mon" }],
+    });
+    const ctx = contextOf(compiled);
+    const original = originalOf(plain(ctx, compiled));
+    const finder = skippingDateFinder(compiled.dates);
+    for (const [index, expected] of [
+      [0, false],
+      [1, true],
+    ] as const) {
+      const rule = compiled.dates[index]!;
+      const lookups = [finder(() => false), finder((r) => r === rule)] as const;
+      assert.equal(
+        removalKeeps(ctx, rule, compiled, november, original),
+        expected,
+        `date ${index}`,
+      );
+      assert.equal(
+        removalKeeps(ctx, rule, compiled, november, original, false, lookups),
+        expected,
+        `date ${index} with lookups`,
+      );
+      // The lookups are not used with split, so the types allow them only with split false
+      // @ts-expect-error -- no overload takes split true with lookups
+      const withSplit = () => removalKeeps(ctx, rule, compiled, november, original, true, lookups);
+      assert.equal(typeof withSplit, "function");
+    }
+  });
   test("true when the value of every day is the same without the rule", () => {
     assert.equal(keeps({ recurringRules: [{ weekday: 1, value: "mon" }] }), true);
     assert.equal(
@@ -393,6 +429,30 @@ describe("removalKeeps", () => {
     assert.equal(keeps(options("throw"), [day("2030-03-22")]), true);
     // The day of the unconfirmed holiday throws on both sides
     assert.equal(keeps(options("throw"), [day("2030-03-20")]), true);
+  });
+  test("with findDates and unconfirmedHolidayPolicy throw: the judgement with the rule uses the lookup that keeps it", () => {
+    // The specific date decides 2030-03-21; without it the rule after the unconfirmed holiday decides the same
+    // value, but looks up the holiday and throws with the options' own policy
+    const after = WEEK[weekdayOfDate("2030-03-21")];
+    const compiled = compiledOf({
+      holidayProvider: provider("X", 2000, 2050, [holiday("2030-03-20", { confirmed: false })]),
+      unconfirmedHolidayPolicy: "throw",
+      dates: [{ date: "2030-03-21", value: after }],
+      recurringRules: [{ dayAfterHoliday: true, value: after }],
+    });
+    const ctx = contextOf(compiled);
+    const rule = compiled.dates[0]!;
+    const finder = skippingDateFinder(compiled.dates);
+    const on = [day("2030-03-21")];
+    const original = originalOf(plain(ctx, compiled));
+    assert.equal(removalKeeps(ctx, rule, compiled, on, original), false);
+    assert.equal(
+      removalKeeps(ctx, rule, compiled, on, original, false, [
+        finder(() => false),
+        finder((r) => r === rule),
+      ]),
+      false,
+    );
   });
   test("without split every specific date is kept; with split the dates are ignored outside the date units", () => {
     const base = calendarOf(
@@ -545,6 +605,27 @@ describe("dateRemoval", () => {
       }
     );
   };
+  test("with findDates, the same removal as with the dates of base copied without the rule", () => {
+    const compiled = compiledOf({
+      dates: [
+        { from: "2026-11-20", to: "2026-11-22", value: "A" },
+        { from: "2026-11-23", to: "2026-11-24", value: "mon" },
+        { from: "2026-11-21", to: "2026-11-24", value: "C" },
+      ],
+      recurringRules: [{ dayOfMonth: 24, value: "mon" }],
+    });
+    const ctx = contextOf(compiled);
+    const units = ownCountingUnits(compiled.recurring);
+    const finder = skippingDateFinder(compiled.dates);
+    compiled.dates.forEach((rule, i) => {
+      const lookups = [finder(() => false), finder((r) => r === rule)] as const;
+      assert.deepEqual(
+        dateRemoval(ctx, rule, compiled, units, lookups),
+        dateRemoval(ctx, rule, compiled, units),
+        `date ${i}`,
+      );
+    });
+  });
   test("the removal when no result changes: the days the date decided and no affected day", () => {
     const compiled = compiledOf({
       dates: [{ from: "2026-11-23", to: "2026-11-24", value: "mon" }],
@@ -1719,5 +1800,115 @@ describe("diagnoseSchedule", () => {
       name: "RangeError",
       code: "invalid-date",
     });
+  });
+});
+
+/** Specific-date rules over day numbers (path = value = the index as written) */
+const dateRules = (spans: readonly (readonly [number, number])[]): DateRule<string>[] =>
+  spans.map(([from, to], i) => ({ path: String(i), from, to, value: String(i), name: undefined }));
+
+describe("datesApart", () => {
+  test("true when, sorted by start, each date starts after the end of the one before", () => {
+    assert.equal(datesApart(dateRules([])), true);
+    assert.equal(datesApart(dateRules([[5, 9]])), true);
+    assert.equal(
+      datesApart(
+        dateRules([
+          [20, 25],
+          [1, 3],
+          [10, 19],
+        ]),
+      ),
+      true,
+    );
+  });
+  test("false when two dates share a day, in any written order", () => {
+    assert.equal(
+      datesApart(
+        dateRules([
+          [1, 5],
+          [5, 8],
+        ]),
+      ),
+      false,
+    );
+    assert.equal(
+      datesApart(
+        dateRules([
+          [30, 40],
+          [1, 2],
+          [35, 35],
+        ]),
+      ),
+      false,
+    );
+    assert.equal(
+      datesApart(
+        dateRules([
+          [1, 100],
+          [10, 20],
+        ]),
+      ),
+      false,
+    );
+  });
+});
+
+describe("skippingDateFinder", () => {
+  // Every day of 0..120 is looked up with the skipping finder and with createDateRuleFinder of the dates without
+  // the skipped rules (seeded random sets, with and without overlap)
+  const compare = (dates: DateRule<string>[], skipped: ReadonlySet<DateRule<string>>): void => {
+    const find = skippingDateFinder(dates)((r) => skipped.has(r));
+    const reference = createDateRuleFinder(dates.filter((r) => !skipped.has(r)));
+    for (let n = 0; n <= 120; n++) assert.equal(find(n), reference(n), `day ${n}`);
+  };
+  test("the same rule as createDateRuleFinder of the dates without the skipped rules", () => {
+    let seed = 11;
+    const next = (m: number): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % m;
+    };
+    for (let round = 0; round < 300; round++) {
+      const overlap = round % 2 === 1;
+      const spans: [number, number][] = [];
+      for (
+        let start = next(5);
+        start < 110 && spans.length < 12;
+        start += overlap ? 1 + next(6) : 2 + next(8)
+      ) {
+        const length = overlap ? next(15) : next(2);
+        spans.push([start, start + length]);
+      }
+      // Written in a shuffled order
+      for (let i = spans.length - 1; i > 0; i--) {
+        const j = next(i + 1);
+        [spans[i], spans[j]] = [spans[j]!, spans[i]!];
+      }
+      const dates = dateRules(spans);
+      compare(dates, new Set(dates.filter(() => next(3) === 0)));
+    }
+  });
+  test("with overlap, the first rule in the written order that is not skipped", () => {
+    const dates = dateRules([
+      [1, 10],
+      [5, 6],
+      [5, 20],
+    ]);
+    const find = skippingDateFinder(dates);
+    assert.equal(find(() => false)(5)?.value, "0");
+    assert.equal(find((r) => r.value === "0")(5)?.value, "1");
+    assert.equal(find((r) => r.value !== "2")(5)?.value, "2");
+    assert.equal(find(() => true)(5), undefined);
+  });
+  test("without overlap, a skipped rule leaves no date for its days", () => {
+    const dates = dateRules([
+      [10, 12],
+      [1, 3],
+    ]);
+    const find = skippingDateFinder(dates);
+    assert.equal(find(() => false)(2)?.value, "1");
+    assert.equal(find((r) => r.value === "1")(2), undefined);
+    assert.equal(find(() => false)(5), undefined);
+    assert.equal(find(() => false)(0), undefined);
   });
 });

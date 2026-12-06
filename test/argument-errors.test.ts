@@ -388,7 +388,10 @@ test("誤った引数: today は Date だけを受ける（Date.now() の数を�
   );
   for (const [label, , f] of all) {
     assert.equal(f(new Date("2026-11-20T00:00:00Z")), "2026-11-20", label);
-    for (const wrong of [null, Date.now(), "2026-11-20", { epochMilliseconds: 0 }]) {
+    // An object that only claims to be a Date (Symbol.toStringTag) is not a Date either (0.33.2: it passed the check
+    // and threw a TypeError without a code)
+    const claimsDate = { [Symbol.toStringTag]: "Date" };
+    for (const wrong of [null, Date.now(), "2026-11-20", { epochMilliseconds: 0 }, claimsDate]) {
       assert.throws(
         () => f(wrong),
         (e: unknown) => root.isBizdaysError(e) && e.code === "invalid-argument",

@@ -425,6 +425,11 @@ describe("isDate", () => {
     for (const value of [0, "2026-01-05", null, undefined, {}, { getTime: () => 0 }])
       assert.equal(isDate(value), false);
   });
+  test("false for an object that only claims to be a Date, and for a Proxy of a Date", () => {
+    assert.equal(isDate({ [Symbol.toStringTag]: "Date" }), false);
+    assert.equal(isDate(Object.create(Date.prototype)), false);
+    assert.equal(isDate(new Proxy(new Date(0), {})), false);
+  });
 });
 
 describe("toCivil", () => {

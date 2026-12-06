@@ -120,6 +120,16 @@ describe("closestOf", () => {
     assert.equal(closestOf("holiday", known), undefined);
     assert.equal(closestOf("weekday", []), undefined);
   });
+  test("an entry whose length differs by exactly the limit can match; by more, it cannot (also for a very long key)", () => {
+    // Limit 2 for 8 characters: 2 characters inserted (not a prefix) is within the limit, 3 is not; the same for
+    // 2 and 3 characters removed
+    assert.equal(closestOf("abcdefgh", ["abcdXXefgh"]), "abcdXXefgh");
+    assert.equal(closestOf("abcdefgh", ["abcdXXXefgh"]), undefined);
+    assert.equal(closestOf("abcdefgh", ["abcfgh"]), "abcfgh");
+    assert.equal(closestOf("abcdefgh", ["abfgh"]), undefined);
+    // A key of 100,000 characters: no option name is near it
+    assert.equal(closestOf("x".repeat(100000), known), undefined);
+  });
 });
 
 describe("closestKey", () => {

@@ -44,8 +44,8 @@ jobs:
       contents: read
       issues: write # 差分の issue の作成・更新
       actions: write # このワークフローの有効化（60 日間動きのないリポジトリで定期実行が止まるのを防ぐ）
+    # GH_TOKEN は gh を使うステップにだけ置く（照合の道具と、開発環境を入れるステップには見せない）
     env:
-      GH_TOKEN: ${{ github.token }}
       # 模擬（手動実行の simulate）では、本物の差分の issue と混ざらないよう、別のラベルと題名にする
       LABEL: ${{ inputs.simulate && 'govuk-data-simulation' || 'govuk-data' }}
       TITLE: ${{ inputs.simulate && '[Simulation] ' || '' }}GOV.UK bank holidays differ from the bundled data
@@ -88,19 +88,25 @@ jobs:
           echo "code=${code}" >> "${GITHUB_OUTPUT}"
           exit "${code}"
 
+      # コミットの見出しは外部の文なので、`…` で囲んで Markdown（見出し・リンク・@メンション）として描かれないようにする
+      # （見出しの中の ` は ' に替える。jq の文字列では \u0060・\u0027 と書く。本文が空のコミットは空の見出し）。日付・短い SHA・URL は GitHub の API の値
       - name: Add the latest changes to the GOV.UK data
         if: steps.verify.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           {
             echo "### Latest commits to the GOV.UK data (alphagov/frontend)"
             echo
             gh api "repos/alphagov/frontend/commits?path=lib/data/bank-holidays.json&per_page=3" \
-              --jq '.[] | "- \(.commit.committer.date[:10]) [\(.sha[:8])](\(.html_url)) \(.commit.message | split("\n")[0])"' \
+              --jq '.[] | "- \(.commit.committer.date[:10]) [\(.sha[:8])](\(.html_url)) \u0060\((.commit.message | split("\n")[0]) // "" | gsub("\u0060"; "\u0027"))\u0060"' \
               || echo "- (could not read the commits)"
           } >> "${REPORT}"
 
       - name: Open or update the issue
         if: steps.verify.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh label create "${LABEL}" --repo "${GITHUB_REPOSITORY}" --color D93F0B \
             --description "GOV.UK bank holidays differ from the bundled data" --force
@@ -134,6 +140,8 @@ jobs:
 
       - name: Open or update the data.gov.sg issue
         if: steps.verify_sg.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh label create "${SG_LABEL}" --repo "${GITHUB_REPOSITORY}" --color D93F0B \
             --description "data.gov.sg public holidays differ from the bundled data" --force
@@ -166,6 +174,8 @@ jobs:
 
       - name: Open or update the Cabinet Office issue
         if: steps.verify_jp.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh label create "${JP_LABEL}" --repo "${GITHUB_REPOSITORY}" --color D93F0B \
             --description "Cabinet Office holidays (Japan) differ from the bundled data" --force
@@ -198,6 +208,8 @@ jobs:
 
       - name: Open or update the data.gouv.fr issue
         if: steps.verify_fr.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh label create "${FR_LABEL}" --repo "${GITHUB_REPOSITORY}" --color D93F0B \
             --description "data.gouv.fr public holidays (France) differ from the bundled data" --force
@@ -217,6 +229,8 @@ jobs:
 
       - name: Keep the schedule enabled
         if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/data-watch.yml/enable"
 
       # すべての照合まで動いたら（一致・差分あり）成功を、どれかの照合そのものが失敗したら /fail を知らせる。

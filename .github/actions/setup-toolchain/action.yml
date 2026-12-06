@@ -21,14 +21,50 @@ runs:
         node-version: ${{ inputs.node-version }}
         registry-url: ${{ inputs.registry-url }}
 
+    # npm・pnpm と、pnpm が実際に動かす実行ファイルのパッケージ（@pnpm/exe.<OS>-<CPU>）を npm pack で取り、
+    # 固定の整合性の値（npm のレジストリの dist.integrity と同じ sha512）と照らしてから、その tgz を入れる。
+    # pnpm の preinstall は、隣に入れた実行ファイルで pnpm のコマンドを置き換える（optional の依存は取らない）。
+    # 実行ファイルの値は、このアクションを使うランナー（ubuntu-24.04 の linux-x64、macos-15 の darwin-arm64）の分だけ置く。
+    # バージョンを上げるときは、4 つの値も替える（RELEASING.md）
     - name: Install npm and pnpm
       shell: bash
       env:
         NPM_VERSION: "12.2.3"
         PNPM_VERSION: "12.26.0"
+        NPM_SHA512: "ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q=="
+        PNPM_SHA512: "W05eCOcD3LyL/gkedH0c9ws0Sdlto5E3sFDLSQTz6qTOPPnkX7CaMpCmTwPY6LNw+VuQ75qTf9APs5+DNINFqQ=="
+        PNPM_EXE_LINUX_X64_SHA512: "MZiMSTkC8buH3EGfkDootc2WvE/5tUzXhrM6hVcCgDWS7WbU7AefjLAp7hEjBw74E88JXglp7d+A0BSbRt91yA=="
+        PNPM_EXE_DARWIN_ARM64_SHA512: "pk0zRMEYZUf63PSn9sc9IQ8tLixHRpAGem34qyKAYtTKELcbufQ2X271MlS6EJbGiciFC21Wea3h3wWBra1vHQ=="
       run: |
-        npm install -g "npm@${NPM_VERSION}"
-        npm install -g --allow-scripts=pnpm "pnpm@${PNPM_VERSION}"
+        host="$(node -p 'process.platform + "-" + process.arch')"
+        case "${host}" in
+          linux-x64) exe_sha512="${PNPM_EXE_LINUX_X64_SHA512}" ;;
+          darwin-arm64) exe_sha512="${PNPM_EXE_DARWIN_ARM64_SHA512}" ;;
+          *) echo "::error::no pinned integrity for the pnpm binary of ${host}" >&2; exit 1 ;;
+        esac
+        dir="$(mktemp -d)"
+        npm pack --silent --pack-destination "${dir}" \
+          "npm@${NPM_VERSION}" "pnpm@${PNPM_VERSION}" "@pnpm/exe.${host}@${PNPM_VERSION}" > /dev/null
+        check() { # 1: tgz 2: the pinned sha512 (base64)
+          actual="$(node -e 'const { createHash } = require("node:crypto"); const { readFileSync } = require("node:fs"); process.stdout.write(createHash("sha512").update(readFileSync(process.argv[1])).digest("base64"))' "${1}")"
+          if [ "${actual}" != "${2}" ]; then
+            echo "::error::the integrity of $(basename "${1}") does not match the pinned value" >&2
+            exit 1
+          fi
+        }
+        check "${dir}/npm-${NPM_VERSION}.tgz" "${NPM_SHA512}"
+        check "${dir}/pnpm-${PNPM_VERSION}.tgz" "${PNPM_SHA512}"
+        check "${dir}/pnpm-exe.${host}-${PNPM_VERSION}.tgz" "${exe_sha512}"
+        npm install -g "${dir}/npm-${NPM_VERSION}.tgz"
+        hash -r
+        # allow-scripts は、入れる tgz のパスで指す（名前の pnpm では、tgz から入れる pnpm の preinstall は止まる）
+        npm install -g --omit=optional --allow-scripts="${dir}/pnpm-${PNPM_VERSION}.tgz" \
+          "${dir}/pnpm-exe.${host}-${PNPM_VERSION}.tgz" "${dir}/pnpm-${PNPM_VERSION}.tgz"
+        # 動く pnpm が、照らした実行ファイルと同じであること（preinstall が止まると、Node.js で動く仮のスクリプトのまま）
+        if ! cmp -s "$(command -v pnpm)" "$(npm root -g)/@pnpm/exe.${host}/pnpm"; then
+          echo "::error::pnpm is not the verified binary of @pnpm/exe.${host}" >&2
+          exit 1
+        fi
         echo "node $(node -v) / npm $(npm -v) / pnpm $(pnpm -v)"
         if [ "$(npm -v)" != "${NPM_VERSION}" ] || [ "$(pnpm -v)" != "${PNPM_VERSION}" ]; then
           echo "::error::npm or pnpm version does not match the pinned version" >&2

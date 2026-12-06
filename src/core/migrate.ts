@@ -37,26 +37,67 @@ const SHARED_KEYS = new Set(["holidayProvider", "holidays", "calendar", "value"]
 const VALUE_LISTS = new Set(["weekdayValues", "weekly"]);
 
 /**
+ * Sets an own property, also for the key "__proto__" (an assignment with that key would change the prototype
+ * instead of copying the key).
+ * @param out - The object to write to.
+ * @param key - The key.
+ * @param value - The value.
+ * @internal
+ */
+export function put(out: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(out, key, { value, writable: true, enumerable: true, configurable: true });
+}
+
+/**
  * Deep copy of options for rewriting.
  * @param v - Any value.
- * @returns Arrays and options objects ({@link isOptionsObject}) are copied recursively; other values are returned as
- *   they are. The values of the keys holidayProvider, holidays, calendar and value are shared, not copied; for
- *   weekdayValues and weekly only the array is copied.
+ * @returns Arrays and options objects ({@link isOptionsObject}) are copied at every depth; other values are returned
+ *   as they are. The values of the keys holidayProvider, holidays, calendar and value are shared, not copied; for
+ *   weekdayValues and weekly only the array is copied. Holes of an array stay holes. An array or options object
+ *   reached from several places is copied once, and the copy is shared by those places.
+ * @throws RangeError `invalid-argument` when an array or options object that is copied contains itself (a cycle).
+ *   The values that are not copied (above) are not entered, so a cycle inside them is kept as it is.
  * @internal
  */
 export function clone(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(clone);
-  if (!isOptionsObject(v)) return v;
-  const out: Record<string, unknown> = {};
-  for (const [k, x] of Object.entries(v)) {
-    // For per-weekday values only the array is copied; the values (schedule values) are the same objects
-    out[k] = SHARED_KEYS.has(k)
-      ? x
-      : VALUE_LISTS.has(k) && Array.isArray(x)
-        ? [...(x as unknown[])]
-        : clone(x);
+  // The copy keeps its own stack instead of calling itself, so a deeply nested value does not exhaust the call
+  // stack. Each entry is a value to copy with the function that writes its copy, or a value alone, which marks the
+  // end of its contents (depth first, so `open` holds the values on the path from the root). A value met again
+  // while open is a cycle; a value met again after it was copied is shared (without this, a few nested shared
+  // values took time and memory growing with 2 to the power of the depth)
+  const copies = new Map<unknown, unknown>();
+  const open = new Set<unknown>();
+  let root: unknown;
+  const todo: (readonly [unknown, (copy: unknown) => void] | readonly [unknown])[] = [
+    [v, (copy) => (root = copy)],
+  ];
+  for (let next = todo.pop(); next !== undefined; next = todo.pop()) {
+    const x = next[0];
+    if (next.length === 1) {
+      open.delete(x);
+      continue;
+    }
+    if (open.has(x)) throw rangeError("invalid-argument", "options must not contain a cycle");
+    const known = copies.get(x);
+    // slice keeps the holes of an array (as map did); every element is then replaced by its copy
+    const copy = known ?? (Array.isArray(x) ? x.slice() : isOptionsObject(x) ? {} : x);
+    next[1](copy);
+    if (known !== undefined || copy === x) continue;
+    copies.set(x, copy);
+    open.add(x);
+    todo.push([x]);
+    if (Array.isArray(x)) x.forEach((e, i) => todo.push([e, (c) => ((copy as unknown[])[i] = c)]));
+    else
+      for (const [k, e] of Object.entries(x as object)) {
+        // For per-weekday values only the array is copied; the values (schedule values) are the same objects.
+        // Every key is written now, in the order of the original; a copied value replaces it when it is made
+        const shared = SHARED_KEYS.has(k);
+        const listOnly = !shared && VALUE_LISTS.has(k) && Array.isArray(e);
+        put(copy as Record<string, unknown>, k, listOnly ? [...(e as unknown[])] : e);
+        if (!shared && !listOnly) todo.push([e, (c) => put(copy as Record<string, unknown>, k, c)]);
+      }
   }
-  return out;
+  return root;
 }
 
 /**
@@ -114,7 +155,7 @@ export function renameObject(
       const renamedFrom = RENAMED_KEYS.some(
         (x) => places.includes(x.place) && x.to === key && Object.hasOwn(value, x.from),
       );
-      if (!(renamedFrom && v === undefined)) out[key] = v;
+      if (!(renamedFrom && v === undefined)) put(out, key, v);
       continue;
     }
     const hasTo = Object.hasOwn(value, r.to);
@@ -167,7 +208,8 @@ export function renameValues(
  * @param policyValueKey - New name of the top-level key whose value is renamed, or null.
  * @returns A frozen `{ options, changes }`; `options` is a new unfrozen object, `changes` is frozen. Paths in
  *   `changes` use the names as written.
- * @throws RangeError `invalid-argument` when `input` is not an options object.
+ * @throws RangeError `invalid-argument` when `input` is not an options object, or the part {@link clone} copies has a
+ *   cycle.
  * @internal
  */
 export function migrate<Options>(
@@ -224,7 +266,9 @@ export function migrate<Options>(
  *   they are.
  * @returns `{ options, changes }`: new options and the list of changes (empty when only new names are used; applying
  *   it again gives the same result).
- * @throws RangeError `invalid-argument` when `options` is not a plain object. Nothing else throws.
+ * @throws RangeError `invalid-argument` when `options` is not a plain object, or when the part that is copied (all but
+ *   the values of holidayProvider, holidays, calendar and value, and the elements of weekdayValues and weekly) has a
+ *   cycle (an array or object that contains itself). Nothing else throws.
  * @public
  */
 export function migrateCalendarOptions(options: object): OptionsMigration<CalendarOptions> {
@@ -241,7 +285,7 @@ export function migrateCalendarOptions(options: object): OptionsMigration<Calend
  * migrateCalendarOptions}.
  * @param options - Stored options.
  * @returns `{ options, changes }`.
- * @throws RangeError `invalid-argument` when `options` is not a plain object.
+ * @throws RangeError `invalid-argument` as {@link migrateCalendarOptions}.
  * @public
  */
 export function migrateScheduleOptions<Value>(

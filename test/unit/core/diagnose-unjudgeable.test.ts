@@ -25,6 +25,7 @@ import {
 import { IssueCollector, rangeError } from "../../../src/core/errors.ts";
 import {
   compileRecurringRule,
+  createDateRuleFinder,
   compileScheduleOptions,
   createHolidayLookup,
   dateOfDayNumber,
@@ -914,6 +915,22 @@ describe("inRanges", () => {
 });
 
 describe("resolverIn", () => {
+  test("findDate looks up the specific dates of the resolver with dates; the resolver without dates gets none", () => {
+    const compiled = calendarOf(
+      { dates: [{ date: "2040-06-15", value: false }] },
+      { businessDayOfMonth: 1 },
+    );
+    const ctx = createRuleContext(new IssueCollector(), compiled);
+    // A lookup that finds no date: on the days of the units the date is not used
+    const noLookup = resolverIn(ctx, compiled, ctx.lookup, () => undefined);
+    const withDates = resolverIn(ctx, compiled);
+    assert.equal(withDates("2040-06-15").day.value, false);
+    assert.equal(noLookup("2040-06-15").day.value, true);
+    // The same lookup as the dates: the same results on the days of the units and outside them
+    const same = resolverIn(ctx, compiled, ctx.lookup, createDateRuleFinder(compiled.dates));
+    for (const date of ["2040-06-01", "2040-06-15", "2040-07-02", "2026-11-24"] as const)
+      assert.deepEqual(same(date), withDates(date), date);
+  });
   test("the plain resolver of the options when there are no date units", () => {
     const compiled = compiledOf({ dates: [{ date: "2026-11-24", value: "D" }] });
     const resolve = resolverIn(createRuleContext(new IssueCollector(), compiled), compiled);

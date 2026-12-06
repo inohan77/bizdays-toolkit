@@ -6,6 +6,18 @@ Entries from 0.31.0 are in English. Earlier entries remain in Japanese (their **
 
 ## [Unreleased]
 
+## [0.33.2] - 2026-12-06
+
+This patch version fixes the time and memory that the option diagnostics took for large options, the copy made by the migrate functions, and the error for an object that only claims to be a `Date`, and corrects documents. The results of calendars and schedules do not change.
+
+### Fixed
+
+- The diagnostics took time and memory in proportion to the length of an unknown option key (on one machine, a key of 1,000,000 characters took about 20 seconds; it now takes a few milliseconds): every option name was compared with it. Names whose length differs from the key by more than the suggestion allows are no longer compared; the suggestions do not change (design decisions 30)
+- The diagnostics took time in proportion to the square of the number of specific dates: each date judged copied all the dates. On one machine, 16,000 dates took 13 to 22 seconds depending on the other options (a holiday provider, an nth-business-day rule). They are now looked up without copying, and the same options take 0.2 to 0.8 seconds; the results do not change. Specific dates that overlap each other are still examined in the written order, as calendars do, so many overlapping dates remain slower (16,000 dates that each overlap the next took 13 seconds and now take about 4) (design decisions 16, 31)
+- `migrateCalendarOptions` and `migrateScheduleOptions` threw a `RangeError` without a code for a deeply nested value or a value that contains itself (the copy called itself until the call stack ran out), and took time and memory growing with 2 to the power of the depth for nested values reached from several places (24 levels could end the process). Deep values are now copied, a value reached from several places is copied once and its copy is shared by those places, and a cycle in the copied part throws `RangeError` `invalid-argument` (the values of `holidayProvider`, `holidays`, `calendar` and `value`, and the elements of `weekdayValues` and `weekly`, are not copied, as before). They also did not copy an own key `"__proto__"` (as `JSON.parse` makes it) and read its contents as options: `{ "__proto__": { "holidayProvider": … } }` could make a holiday kind be rewritten for the Japanese provider. The key is now copied as an unknown key and never read as options, as the type descriptions say (unknown keys are copied as they are; nothing but `invalid-argument` is thrown) (design decisions 10)
+- An object that only claims to be a `Date` (`Symbol.toStringTag` `"Date"`) threw a `TypeError` without a code when given as a date, and from `today()`. It now throws like other values that are not a `Date`: `TypeError` `invalid-input` as a date, `RangeError` `invalid-argument` from `today()`. A `Date` from another realm is still accepted
+- Documents (the results do not change): the design decisions now say that an exception thrown by the caller's own code while the options or arguments are read (a getter, a `Proxy`, a `toString`) is passed on as it is, also by the diagnostics; it is not a problem of the options, and wrapping it would lose its class and stack (design decisions 3, 30)
+
 ## [0.33.1] - 2026-12-05
 
 This patch version fixes a diagnostic item reported from predicted holidays and an error message, and corrects documents. The results of calendars and schedules do not change.
@@ -1141,7 +1153,8 @@ This version rebuilds the `redundant` diagnostic so that the reported rules can 
 
 - 日本: 2026 年 2 月の官報（2027 年の春分・秋分の日）まで反映（`dataVersion: "2026-02"`、`confirmedThrough: 2027`）
 
-[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.1...HEAD
+[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.2...HEAD
+[0.33.2]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.1...v0.33.2
 [0.33.1]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.11...v0.33.0
 [0.32.11]: https://github.com/inohan77/bizdays-toolkit/compare/v0.32.10...v0.32.11

@@ -31,6 +31,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { alsaceMoselle, metropole } from "../src/fr/index.ts";
 import type { HolidayProvider } from "../src/index.ts";
+import { reportLine, reportLines } from "./verify-parts.ts";
 
 const JSON_URL = "https://etalab.github.io/jours-feries-france-data/json/";
 const FIXTURE = new URL("../test/fixtures/datagouv-jours-feries.json", import.meta.url);
@@ -95,8 +96,9 @@ function parseZone(data: unknown, zone: string): Zone {
 }
 
 const sections: { title: string; lines: string[] }[] = [];
+// Each line is made one report line (reportLine): names and messages come from the fetched data
 const addSection = (title: string, lines: string[]): void => {
-  if (lines.length > 0) sections.push({ title, lines });
+  if (lines.length > 0) sections.push({ title, lines: lines.map(reportLine) });
 };
 
 async function main(): Promise<number> {
@@ -191,7 +193,7 @@ function writeReport(status: "OK" | "DIFF" | "ERROR", error?: string): void {
       "The check itself failed, so data.gouv.fr changes are not being detected.",
       "",
       "```",
-      error,
+      ...reportLines(error),
       "```",
       "",
     );
@@ -204,7 +206,7 @@ try {
   code = await main();
 } catch (e) {
   const message = e instanceof Error ? e.message : String(e);
-  console.error(message);
+  console.error(reportLine(message));
   writeReport("ERROR", message);
   code = 2;
 }

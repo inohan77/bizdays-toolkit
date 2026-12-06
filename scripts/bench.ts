@@ -117,6 +117,18 @@ const probe20 = Array.from({ length: 20 }, (_, i) => addDaysSimple("2020-01-02",
 // 30 extra closed days outside the scan range (2001-2028): every year from 2029 (for the diagnostics
 // measurement. 0.32.8)
 const outsideDates = Array.from({ length: 30 }, (_, i) => addDaysSimple("2029-01-05", i * 365));
+// 1,000 specific dates, one on each weekday from 2001-01-01 (for the diagnostics measurement. 0.33.2): the
+// redundancy check copied all the dates for each date it judged, so the time grew with the square of the count
+const weekdayDates1000: string[] = [];
+for (let day = "2001-01-01"; weekdayDates1000.length < 1000; day = addDaysSimple(day, 1)) {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+  if (weekday !== 0 && weekday !== 6) weekdayDates1000.push(day);
+}
+// An unknown option key of 5,000 characters (0.33.2): the suggestion compared it with every option name, with a
+// table of (key length + 1) × (name length + 1) each
+const longUnknownKey = "x".repeat(5000);
+// A date of the Temporal.PlainDate shape (a plain object; no Temporal needed)
+const plainDate = { year: 2026, month: 11, day: 23 };
 
 // Options with recurring rules and moves (a museum: closed on Mondays, or on the next day that is not a holiday
 // when Monday is a holiday; closed on the third Wednesday; stocktaking at the end of the month)
@@ -158,6 +170,13 @@ const anotherDay = (): string => shuffledDays[nextDay++ % shuffledDays.length]!;
 const cases: Case[] = [
   { name: "isBusinessDay（店舗・1 日）", run: () => store.isBusinessDay("2026-11-23") },
   { name: "isBusinessDay（店舗・毎回違う日）", run: () => store.isBusinessDay(anotherDay()) },
+  {
+    // A date given as an object of the Temporal.PlainDate shape (0.33.2): the check for a Date runs before the
+    // checks for the other object shapes, so a costly check (an exception made for every object) shows here. The
+    // other measurements pass strings
+    name: "isBusinessDay（店舗・{ year, month, day } の形）",
+    run: () => store.isBusinessDay(plainDate),
+  },
   {
     name: "addBusinessDays（店舗・250 営業日）",
     run: () => store.addBusinessDays("2026-01-05", 250),
@@ -248,6 +267,16 @@ const cases: Case[] = [
           ["source", "calendar"],
         ) as never,
       ),
+  },
+  {
+    // About 30 ms per run in 0.33.1 and about 3 ms in 0.33.2 (the implementer's machine)
+    name: "diagnoseCalendar（提供元なし・臨時休業日 1,000 件）",
+    run: () => diagnoseModule.diagnoseCalendar({ closedDates: weekdayDates1000 } as never),
+  },
+  {
+    // About 80 ms per run in 0.33.1 and about 20 µs in 0.33.2 (the implementer's machine)
+    name: "diagnoseCalendar（5,000 文字の未知のキー）",
+    run: () => diagnoseModule.diagnoseCalendar({ [longUnknownKey]: 1 } as never),
   },
   {
     // About 100 ms per run in 0.32.6 and about 20 ms in 0.32.7 (the implementer's machine). A few seconds

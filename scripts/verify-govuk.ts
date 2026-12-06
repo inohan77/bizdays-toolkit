@@ -31,6 +31,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Holiday } from "../src/core/types.ts";
 import { england, northernIreland, scotland, wales } from "../src/uk/index.ts";
+import { reportLine, reportLines } from "./verify-parts.ts";
 
 // The provider's property is used (the same value for every UK provider; the module constant confirmedThrough is
 // deprecated)
@@ -138,8 +139,9 @@ const label = (e: { date: string; title?: string; name?: string }): string =>
   `${e.date} ${e.title ?? e.name}`;
 
 const sections: { title: string; lines: string[] }[] = [];
+// Each line is made one report line (reportLine): names and messages come from the fetched data
 const addSection = (title: string, lines: string[]): void => {
-  if (lines.length > 0) sections.push({ title, lines });
+  if (lines.length > 0) sections.push({ title, lines: lines.map(reportLine) });
 };
 
 async function main(): Promise<number> {
@@ -309,7 +311,7 @@ function writeReport(status: "OK" | "DIFF" | "ERROR", error?: string): void {
       "The check itself failed, so GOV.UK changes are not being detected.",
       "",
       "```",
-      error,
+      ...reportLines(error),
       "```",
       "",
     );
@@ -322,7 +324,7 @@ try {
   code = await main();
 } catch (e) {
   const message = e instanceof Error ? e.message : String(e);
-  console.error(message);
+  console.error(reportLine(message));
   writeReport("ERROR", message);
   code = 2;
 }

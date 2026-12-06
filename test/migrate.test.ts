@@ -216,3 +216,80 @@ test('移行の kinds の "national" の書き換えは、作成と同じく、h
   holed.push(jp);
   assert.deepEqual(nationalAfter({ holidayProvider: holed }), ["national"]);
 });
+
+test("移行: 深い入れ子（2 万段）も、自分の __proto__ のキーも写す。__proto__ の中身は設定として読まない（0.33.2）", () => {
+  let nested: Record<string, unknown> = {};
+  for (let i = 0; i < 20000; i++) nested = { a: nested };
+  for (const migrate of [migrateCalendarOptions, migrateScheduleOptions] as const) {
+    const deep = migrate({ custom: nested } as never).options as Record<string, unknown>;
+    assert.notEqual(deep["custom"], nested);
+    const parsed = JSON.parse(
+      '{"__proto__":{"holidayProvider":{"id":"JP"}},"closedRecurringRules":[{"holiday":true,"kinds":["national"]}],"recurringRules":[{"holiday":true,"kinds":["national"],"value":1}]}',
+    ) as object;
+    const { options, changes } = migrate(parsed as never);
+    assert.deepEqual(changes, []);
+    assert.equal(Object.hasOwn(options, "__proto__"), true);
+    assert.equal(Object.getPrototypeOf(options), Object.prototype);
+  }
+});
+
+test("移行: 写す部分に循環があれば invalid-argument（0.33.2。0.33.1 はコードのない RangeError）", () => {
+  const self: Record<string, unknown> = { closedWeekdays: [0] };
+  self["self"] = self;
+  const list: unknown[] = [];
+  list.push({ inner: [list] });
+  const rule: Record<string, unknown> = { weekday: 1 };
+  rule["me"] = rule;
+  const cases: [string, object][] = [
+    ["一番上", self],
+    ["未知のキーの中の配列", { custom: list }],
+    ["規則の中", { closedRecurringRules: [rule], recurringRules: [rule] }],
+  ];
+  for (const migrate of [migrateCalendarOptions, migrateScheduleOptions] as const) {
+    for (const [label, options] of cases) {
+      assert.throws(
+        () => migrate(options as never),
+        {
+          name: "RangeError",
+          code: "invalid-argument",
+          message: "options must not contain a cycle",
+        },
+        label,
+      );
+    }
+  }
+});
+
+test("移行: 0.33.1 と同じ結果の形（同じ規則を 2 回並べた配列、提供元の中の循環、weekdayValues の要素を通る循環）と、何か所から指す値の共有（0.33.2）", () => {
+  // The same rule object twice: each position is rewritten and reported on its own
+  const day = { day: 5 };
+  const twice = migrateCalendarOptions({ closedRecurring: [day, day] });
+  assert.deepEqual(twice.options.closedRecurringRules, [{ dayOfMonth: 5 }, { dayOfMonth: 5 }]);
+  assert.deepEqual(
+    twice.changes.map((c) => c.path),
+    ["closedRecurring", "closedRecurring[0].day", "closedRecurring[1].day"],
+  );
+  // A cycle inside a provider is not entered (the provider is shared, not copied)
+  const provider: Record<string, unknown> = { ...jp };
+  provider["self"] = provider;
+  assert.equal(
+    migrateCalendarOptions({ holidayProvider: provider }).options.holidayProvider,
+    provider,
+  );
+  // The elements of weekdayValues are not copied, so a cycle through them is kept
+  const value: Record<string, unknown> = { open: true };
+  value["self"] = value;
+  const weekly = migrateScheduleOptions({
+    weekdayValues: [value, value, value, value, value, value, value],
+  });
+  assert.equal(weekly.options.weekdayValues![0], value);
+  // A value reached from several places is copied once and its copy is shared (0.33.1 copied each place: 20
+  // levels took about half a second, 24 ended the process)
+  let shared: Record<string, unknown> = { leaf: [1] };
+  for (let i = 0; i < 20; i++) shared = { a: shared, b: shared };
+  const copied = migrateCalendarOptions({ custom: shared }).options as unknown as {
+    custom: { a: unknown; b: unknown };
+  };
+  assert.notEqual(copied.custom, shared);
+  assert.equal(copied.custom.a, copied.custom.b);
+});

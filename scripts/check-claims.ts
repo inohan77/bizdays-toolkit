@@ -235,12 +235,14 @@ if (process.argv.includes("--decisions")) {
    */
   const changedLines = (file: string): Set<number> | null => {
     const inTag =
-      execFileSync("git", ["ls-tree", "--name-only", since!, "--", file], {
+      execFileSync("git", ["ls-tree", "--name-only", "--end-of-options", since!, "--", file], {
         encoding: "utf8",
       }).trim() !== "";
     if (!inTag) return null;
     const lines = new Set<number>();
-    const diff = execFileSync("git", ["diff", "-U0", since!, "--", file], { encoding: "utf8" });
+    const diff = execFileSync("git", ["diff", "-U0", "--end-of-options", since!, "--", file], {
+      encoding: "utf8",
+    });
     for (const m of diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
       const start = Number(m[1]);
       const count = m[2] === undefined ? 1 : Number(m[2]);

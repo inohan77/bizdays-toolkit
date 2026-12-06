@@ -445,7 +445,7 @@ README の minify + gzip のサイズは、手動で測定した値です（測�
 
 Node.js・npm・pnpm は、手元の開発環境と CI で同じバージョンを使います。CI のバージョンは次の場所で管理しています。
 
-- `.github/actions/setup-toolchain/action.yml`: npm と pnpm のバージョン
+- `.github/actions/setup-toolchain/action.yml`: npm と pnpm のバージョンと、整合性の値（sha512）。値は npm・pnpm と、pnpm が実際に動かす実行ファイルのパッケージ `@pnpm/exe.linux-x64`・`@pnpm/exe.darwin-arm64`（このアクションを使うランナーの分）の 4 つで、`npm view <パッケージ>@<バージョン> dist.integrity` の `sha512-` の後ろ。バージョンを上げるときは 4 つの値も替える（合わなければ、アクションが入れる前に止まる）。熟成ゲートの対象（手元の npm で入れるもの）
 - `.github/workflows/ci.yml`・`release.yml`・`data-watch.yml`・`result-compare-wide.yml`: Node.js のバージョンとランナー（`ubuntu-24.04`）
 - `.github/workflows/ci.yml` の `compat` ジョブ: 公開物を確かめる Node.js のバージョン（engines の下限と、LTS の系列・LTS への移行を控えた系列のうち `check` で使わないもの。「品質の仕組みの理由」の「確かめる実行環境」）
 - `.github/workflows/ci.yml` の `workerd` ジョブ: workerd のバージョンと SHA-256（公式のリリースの `workerd-linux-64.gz` を取得して計算する。手元の npm を通らないので、熟成ゲートの対象ではない）。`safari` ジョブの macOS のランナーのバージョン（`macos-15`）

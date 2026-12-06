@@ -42,6 +42,14 @@ test("Temporal 互換のオブジェクト（依存なしのダックタイピ�
     () => toJapanDate({ year: 2026, month: 11, day: 23, calendarId: "japanese" }),
     (e: unknown) => e instanceof TypeError && isBizdaysError(e) && e.code === "invalid-input",
   );
+  // An object that only claims to be a Date (Symbol.toStringTag), and a Proxy of a Date, are not accepted either
+  // (0.33.2: the first threw a TypeError without a code)
+  for (const input of [{ [Symbol.toStringTag]: "Date" }, new Proxy(new Date(), {})]) {
+    assert.throws(
+      () => toJapanDate(input as Date),
+      (e: unknown) => e instanceof TypeError && isBizdaysError(e) && e.code === "invalid-input",
+    );
+  }
 });
 
 test("toDateString は任意のタイムゾーンで暦日にする", () => {

@@ -930,6 +930,11 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
     () => thrown(() => UTC.isBusinessDay({ year: 2026.5, month: 1, day: 5 } as never)),
   ],
   ["unsupported input: number", () => thrown(() => UTC.isBusinessDay(5 as never))],
+  // An object that only claims to be a Date (Symbol.toStringTag) is not a Date (0.33.2)
+  [
+    "unsupported input: claims to be a Date",
+    () => thrown(() => UTC.isBusinessDay({ [Symbol.toStringTag]: "Date" } as never)),
+  ],
   ["time of day: 25:00", () => thrown(() => toInstant("2026-01-01", "25:00", "UTC"))],
   ["time of day: 9", () => thrown(() => toInstant("2026-01-01", "9" as never, "UTC"))],
   ["toInstant: date", () => thrown(() => toInstant("2026-02-30", "10:00", "UTC"))],
@@ -941,6 +946,15 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
   ],
   // src/core/migrate.ts
   ["migrate: not a plain object", () => thrown(() => migrateCalendarOptions(5 as never))],
+  [
+    "migrate: cycle",
+    () =>
+      thrown(() => {
+        const options: Obj = { closedWeekdays: [0] };
+        options["self"] = options;
+        return migrateCalendarOptions(options as never);
+      }),
+  ],
   // src/core/month.ts
   ["month: invalid", () => thrown(() => UTC.firstBusinessDayOfMonth("2026-13" as never))],
   ["month: invalid (other)", () => thrown(() => UTC.firstBusinessDayOfMonth("202601" as never))],
@@ -1829,6 +1843,10 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
   ["holidaysInYear: year 10000", () => thrown(() => lookup.holidaysInYear(10000))],
   ["holidaysInYear: year 999", () => thrown(() => lookup.holidaysInYear(999))],
   ["today: not a Date", () => thrown(() => lookup.today(5 as never))],
+  [
+    "today: claims to be a Date",
+    () => thrown(() => lookup.today({ [Symbol.toStringTag]: "Date" } as never)),
+  ],
   [
     "holidaysBetween: from after to",
     () => thrown(() => lookup.holidaysBetween("2026-02-01", "2026-01-01")),

@@ -91,10 +91,14 @@ if (check === update || (givenRef === undefined) === !worktree || (update && wor
 // The ref is checked first (instead of stopping with an error of git show or the like for a ref that does not
 // exist, a hint says what to point at)
 if (givenRef !== undefined) {
-  const found = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${givenRef}^{commit}`], {
-    cwd: resolve("."),
-    encoding: "utf8",
-  });
+  const found = spawnSync(
+    "git",
+    ["rev-parse", "--verify", "--quiet", "--end-of-options", `${givenRef}^{commit}`],
+    {
+      cwd: resolve("."),
+      encoding: "utf8",
+    },
+  );
   if (found.status !== 0) {
     console.error(
       `--ref ${givenRef}: not a commit in this repository (use a tag such as v0.30.4, or --worktree for the working tree)`,

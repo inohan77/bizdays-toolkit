@@ -106,7 +106,9 @@ if (ALL) {
         .map((_, i) => i + 1),
     );
 } else {
-  const diff = execFileSync("git", ["diff", "-U0", base!, "--", "src"], { encoding: "utf8" });
+  const diff = execFileSync("git", ["diff", "-U0", "--end-of-options", base!, "--", "src"], {
+    encoding: "utf8",
+  });
   for (const [f, lines] of changedLines(diff)) if (f.endsWith(".ts")) files.set(f, lines);
 }
 if (only) for (const f of files.keys()) if (f !== only) files.delete(f);

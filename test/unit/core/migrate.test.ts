@@ -9,6 +9,7 @@ import {
   migrateCalendarOptions,
   migrateScheduleOptions,
   onlyJp,
+  put,
   renameObject,
   renameValues,
   type OptionChange,
@@ -54,6 +55,77 @@ describe("clone", () => {
     }
     const notArray = clone({ weekdayValues: { a: {} } }) as { weekdayValues: { a: object } };
     assert.deepEqual(notArray, { weekdayValues: { a: {} } });
+  });
+  test("holes of an array stay holes, and the keys keep their order", () => {
+    // A hole made without a sparse literal
+    const list = [1, 2, 3];
+    delete list[1];
+    const copy = clone({ z: 1, list, a: { y: 2, b: 3 } }) as Record<string, unknown>;
+    assert.deepEqual(Object.keys(copy), ["z", "list", "a"]);
+    assert.equal(1 in (copy["list"] as unknown[]), false);
+    assert.equal((copy["list"] as unknown[]).length, 3);
+    assert.deepEqual(Object.keys(copy["a"] as object), ["y", "b"]);
+  });
+  test("a deeply nested value is copied without exhausting the call stack", () => {
+    let object: Record<string, unknown> = {};
+    let array: unknown[] = [];
+    for (let i = 0; i < 20000; i++) {
+      object = { a: object };
+      array = [array];
+    }
+    const copy = clone({ object, array }) as { object: Record<string, unknown>; array: unknown[] };
+    assert.notEqual(copy.object, object);
+    let depth = 0;
+    for (let x: unknown = copy.array; Array.isArray(x) && x.length > 0; x = x[0]) depth++;
+    assert.equal(depth, 20000);
+  });
+  test("an own key __proto__ is copied as an own key, and the prototype stays", () => {
+    const copy = clone(JSON.parse('{"__proto__": {"x": 1}, "y": 2}')) as Record<string, unknown>;
+    assert.equal(Object.hasOwn(copy, "__proto__"), true);
+    assert.equal(Object.getPrototypeOf(copy), Object.prototype);
+    assert.equal((copy as { x?: unknown }).x, undefined);
+  });
+  test("a value reached from several places is copied once and shared by them", () => {
+    const shared = { x: [1] };
+    const copy = clone({ p: shared, q: [shared] }) as { p: object; q: object[] };
+    assert.notEqual(copy.p, shared);
+    assert.equal(copy.q[0], copy.p);
+    // Nested sharing is copied once: the two places of each level share the copy (copying each place would make
+    // 2 to the power of 20 copies)
+    let x: Record<string, unknown> = {};
+    for (let i = 0; i < 20; i++) x = { a: x, b: x };
+    const nested = clone(x) as { a: unknown; b: unknown };
+    assert.equal(nested.a, nested.b);
+  });
+  test("a cycle throws RangeError invalid-argument", () => {
+    const object: Record<string, unknown> = { x: 1 };
+    object["self"] = object;
+    const array: unknown[] = [];
+    array.push([array]);
+    const a: Record<string, unknown> = {};
+    const b = { a };
+    a["b"] = b;
+    for (const value of [object, { list: array }, { p: a, q: b }])
+      assert.throws(() => clone(value), { name: "RangeError", code: "invalid-argument" });
+  });
+});
+
+describe("put", () => {
+  test("sets a writable, enumerable and configurable own property, also for __proto__", () => {
+    const out: Record<string, unknown> = {};
+    put(out, "a", 1);
+    put(out, "__proto__", { x: 1 });
+    assert.deepEqual(Object.keys(out), ["a", "__proto__"]);
+    assert.equal(Object.getPrototypeOf(out), Object.prototype);
+    assert.deepEqual(Object.getOwnPropertyDescriptor(out, "__proto__"), {
+      value: { x: 1 },
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+    put(out, "a", 2);
+    assert.deepEqual(Object.keys(out), ["a", "__proto__"]);
+    assert.equal(out["a"], 2);
   });
 });
 
@@ -288,6 +360,27 @@ describe("migrate", () => {
 });
 
 describe("migrateCalendarOptions", () => {
+  test("an own key __proto__ is not read as options (its holidayProvider does not rewrite kinds)", () => {
+    const result = migrateCalendarOptions(
+      JSON.parse(
+        '{"__proto__":{"holidayProvider":{"id":"JP"}},"closedRecurringRules":[{"holiday":true,"kinds":["national"]}]}',
+      ) as object,
+    );
+    assert.deepEqual(result.changes, []);
+    assert.deepEqual(
+      (result.options.closedRecurringRules as unknown as { kinds: string[] }[])[0]!.kinds,
+      ["national"],
+    );
+    assert.equal(Object.hasOwn(result.options, "__proto__"), true);
+  });
+  test("options with a cycle throw RangeError invalid-argument", () => {
+    const options: Record<string, unknown> = { closedWeekdays: [0] };
+    options["self"] = options;
+    assert.throws(() => migrateCalendarOptions(options), {
+      name: "RangeError",
+      code: "invalid-argument",
+    });
+  });
   test("rewrites the names of business-calendar options", () => {
     const result = migrateCalendarOptions({
       holidays: JP,

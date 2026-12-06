@@ -696,11 +696,57 @@ describe("createBasis", () => {
     const basis = createBasis(compiled, createHolidayLookup(compiled.source))!;
     assert.deepEqual(basis(2026, 11).slice(0, 4), [4, 5, 6, 11]);
   });
+  test("findDate looks up the specific dates instead of the dates of the options (as for createResolver)", () => {
+    const compiled = calendarOf({ businessDayOfMonth: 1 });
+    const lookup = createHolidayLookup(compiled.source);
+    // The same dates: the same basis
+    const same = createBasis(compiled, lookup, createDateRuleFinder(compiled.dates))!;
+    assert.deepEqual(same(2026, 11), createBasis(compiled, lookup)!(2026, 11));
+    // A lookup that finds no date: the closed 10th counts as in the options without it
+    const none = createBasis(compiled, lookup, () => undefined)!;
+    assert.deepEqual(none(2026, 11), createBasis({ ...compiled, dates: [] }, lookup)!(2026, 11));
+    assert.ok(none(2026, 11).includes(10));
+  });
 });
 
 describe("createResolver", () => {
   const info = (options: Record<string, unknown>, date: string, withHoliday?: boolean) =>
     resolverOf({ ...withHolidays, ...options }).resolve(date, withHoliday).day;
+  test("findDate replaces the lookup of the specific dates; the same dates give the same results", () => {
+    const { compiled } = resolverOf({
+      ...withHolidays,
+      dates: [
+        { from: "2026-11-02", to: "2026-11-04", value: "D0" },
+        { date: "2026-11-03", value: "D1" },
+        { date: "2026-11-20", value: "D2" },
+      ],
+    });
+    const lookup = createHolidayLookup(compiled.source);
+    const plain = createResolver(compiled, lookup, throwLostShift);
+    const given = createResolver(
+      compiled,
+      lookup,
+      throwLostShift,
+      createDateRuleFinder(compiled.dates),
+    );
+    const skipFirst = createResolver(
+      compiled,
+      lookup,
+      throwLostShift,
+      createDateRuleFinder(compiled.dates.slice(1)),
+    );
+    const without = createResolver(
+      { ...compiled, dates: compiled.dates.slice(1) },
+      lookup,
+      throwLostShift,
+    );
+    for (let d = 1; d <= 30; d++) {
+      const date = `2026-11-${String(d).padStart(2, "0")}` as Parameters<typeof plain>[0];
+      assert.deepEqual(given(date), plain(date), date);
+      assert.deepEqual(skipFirst(date), without(date), date);
+    }
+    assert.equal(skipFirst("2026-11-03").day.value, "D1");
+  });
   test("6: the weekday value on a day no rule decides; the day info is frozen and the rule null", () => {
     const { resolve } = resolverOf(withHolidays);
     const result = resolve("2026-11-24");

@@ -17,7 +17,7 @@
     {
       "function": "closestOf",
       "first": "export function closestOf(key: string, known: readonly string[]): string | undefined {",
-      "lines": 20,
+      "lines": 21,
       "kind": "option-error",
       "reason": "Finds the known key suggested for an unknown-option (a misspelled option name); the promise checks build no misspelled names. The unit tests run every line (pnpm check:unit)"
     },

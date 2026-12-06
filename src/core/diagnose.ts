@@ -44,6 +44,7 @@ import { RENAMED_KEYS, RENAMED_VALUES } from "./renamed.ts";
 import {
   compileScheduleOptions,
   createBasis,
+  createDateRuleFinder,
   createHolidayLookup,
   createResolver,
   lostShiftMessage,
@@ -211,6 +212,9 @@ export function closestOf(key: string, known: readonly string[]): string | undef
   let best: string | undefined;
   let bestDistance = limit + 1;
   for (const k of known) {
+    // The difference of the lengths is a lower bound of the distance, so an entry whose length differs by more than
+    // the limit cannot match; skipping it keeps the result and bounds the work for a very long key
+    if (Math.abs(k.length - key.length) > limit) continue;
     const distance = editDistance(lower, k.toLowerCase());
     if (distance < bestDistance) {
       best = k;
@@ -1079,13 +1083,19 @@ export function unsureOf<Value, Kind extends string>(
     ...compiled.annual,
     ...compiled.recurring,
   ];
+  // A rule's path is "<key>[<index>]" without a dot (compileDateRules and the other rule lists), so the rule a path
+  // belongs to (its own path, or the path before ".") is the part before the first dot; the map gives the first rule
+  // with that path, the same as searching the rules in order, without searching every rule for each specific date
+  const byPath = new Map<string, DecidingRule<Value>>();
+  for (const r of [...items].reverse()) byPath.set(r.path, r);
+  const recurringSet = new Set<DecidingRule<Value>>(compiled.recurring);
   const isRecurring = (r: DecidingRule<Value>): r is RecurringRuleCompiled<Value> =>
-    (compiled.recurring as readonly DecidingRule<Value>[]).includes(r);
-  const isDate = (r: DecidingRule<Value>): r is DateRule<Value> =>
-    (compiled.dates as readonly DecidingRule<Value>[]).includes(r);
+    recurringSet.has(r);
+  const dateSet = new Set<DecidingRule<Value>>(compiled.dates);
+  const isDate = (r: DecidingRule<Value>): r is DateRule<Value> => dateSet.has(r);
   return (code, path) => {
     if (!UNSURE_CODES.has(code)) return false;
-    const item = items.find((r) => path === r.path || path.startsWith(`${r.path}.`));
+    const item = byPath.get(path.split(".")[0]!);
     if (item === undefined) return true;
     if (
       isRecurring(item) &&
@@ -1399,6 +1409,8 @@ export const inRanges = (ranges: readonly Range[], n: number): boolean =>
  * @param ctx - The context.
  * @param base - Compiled options to judge.
  * @param using - Holiday lookup; default `ctx.lookup`.
+ * @param findDate - Lookup of the specific dates of `base` (see {@link skippingDateFinder}); by default built from
+ *   the dates of `base`.
  * @returns The plain resolver of `base` when there are no date units; otherwise a resolver that switches per day.
  *   An unreachable "after-holiday" shift throws.
  * @internal
@@ -1407,8 +1419,9 @@ export function resolverIn<Value, Kind extends string>(
   ctx: RuleContext<Value, Kind>,
   base: CompiledSchedule<Value, Kind>,
   using: Lookup<Kind> = ctx.lookup,
+  findDate?: DateFinder<Value>,
 ): Resolver<Value, Kind> {
-  const withDates = createResolver(base, using, throwLostShift);
+  const withDates = createResolver(base, using, throwLostShift, findDate);
   if (ctx.dateUnits.length === 0) return withDates;
   const noDates = createResolver({ ...base, dates: [] }, using, throwLostShift);
   return (date, withHoliday) =>
@@ -1452,6 +1465,47 @@ export function outOfRangeFix(subject: string, from: number, to: number): string
 }
 
 /**
+ * Lookup of the specific date that covers a day number (see createDateRuleFinder).
+ * @internal
+ */
+export type DateFinder<Value> = (n: number) => DateRule<Value> | undefined;
+
+/**
+ * Whether no two specific dates share a day.
+ * @param dates - Specific-date rules.
+ * @returns true when, sorted by start, each date starts after the end of the one before (also for 0 or 1 date).
+ * @internal
+ */
+export function datesApart<Value>(dates: readonly DateRule<Value>[]): boolean {
+  const sorted = [...dates].sort((a, b) => a.from - b.from);
+  return sorted.every((r, i) => i === 0 || r.from > sorted[i - 1]!.to);
+}
+
+/**
+ * Lookup of specific dates that leaves some rules out, for the many judgements of the redundancy check (each
+ * judgement would otherwise copy the dates and check their order again).
+ * @param dates - Specific-date rules in the written order.
+ * @returns (skip) => (day number) => the first rule in the written order whose period contains the day and for
+ *   which `skip` is false, or undefined: the same result as {@link createDateRuleFinder} of the dates without the
+ *   skipped rules. When no two dates share a day, the rule found by {@link createDateRuleFinder} of all the dates
+ *   (searched by start once it pays to sort) unless it is skipped; otherwise a search in the written order.
+ * @internal
+ */
+export function skippingDateFinder<Value>(
+  dates: readonly DateRule<Value>[],
+): (skip: (r: DateRule<Value>) => boolean) => DateFinder<Value> {
+  const apart = datesApart(dates);
+  // One lookup of all the dates, shared by the lookups made from it (it sorts the dates once when that pays)
+  const find = createDateRuleFinder(dates);
+  return (skip) => (n) => {
+    if (!apart) return dates.find((r) => n >= r.from && n <= r.to && !skip(r));
+    // Without overlap only one rule can contain the day, so a skipped rule leaves no date for it
+    const r = find(n);
+    return r !== undefined && !skip(r) ? r : undefined;
+  };
+}
+
+/**
  * Reports, per specific date, `out-of-range` (the date is outside a provider's supported years, or has no day
  * in the diagnostic range) and `shadowed` (an earlier specific date covers all of its days). Shadowed dates
  * and dates without a day in the diagnostic range are added to `ctx.unused`.
@@ -1460,6 +1514,9 @@ export function outOfRangeFix(subject: string, from: number, to: number): string
 export function reportDateIssues<Value, Kind extends string>(ctx: RuleContext<Value, Kind>): void {
   const { c, unused } = ctx;
   const { source, dates } = ctx.compiled;
+  // A date is covered only by an earlier date that shares its days, so dates without overlap need no search (the
+  // search over the earlier dates would make the check grow with the square of the count)
+  const apart = datesApart(dates);
   dates.forEach((rule, j) => {
     const fromYear = yearOf(rule.from);
     const toYear = yearOf(rule.to);
@@ -1484,7 +1541,11 @@ export function reportDateIssues<Value, Kind extends string>(ctx: RuleContext<Va
       if (!reported) reportOutsideRange(c, rule.path, "date");
       return;
     }
-    const cover = dates.slice(0, j).find((r) => r.from <= rule.from && rule.to <= r.to);
+    let cover: DateRule<Value> | undefined;
+    for (let i = 0; !apart && i < j && cover === undefined; i++) {
+      const r = dates[i]!;
+      if (r.from <= rule.from && rule.to <= r.to) cover = r;
+    }
     if (cover) {
       unused.add(rule);
       c.warning(
@@ -2078,7 +2139,8 @@ export function throwsUnconfirmed<Value, Kind extends string>(
  * @param days - Day numbers to compare.
  * @param original - Result of `base` per day (a value or {@link FAILED}).
  * @param split - true to judge with {@link resolverIn} (annual and recurring rules); false to keep every
- *   specific date (specific dates).
+ *   specific date (specific dates). The lookups of the specific dates go with `split` false only (the next
+ *   overload): with `split` true they would not be used, and the rule would not be left out.
  * @returns false as soon as a day differs: different values ({@link sameValue}); a day that throws on one side
  *   only (throwing on both sides is "unchanged"); or, with unconfirmedHolidayPolicy "throw", a day on which only
  *   one side throws `unconfirmed-holiday` when judged with the options' own policy.
@@ -2091,14 +2153,44 @@ export function removalKeeps<Value, Kind extends string>(
   base: CompiledSchedule<Value, Kind>,
   days: Iterable<number>,
   original: (n: number) => unknown,
+  split?: boolean,
+): boolean;
+/**
+ * {@link removalKeeps} for a specific date, with the lookups of the specific dates.
+ * @param findDates - Lookups of the specific dates of `base` with the rule (`[0]`) and without it (`[1]`), used
+ *   instead of copying the dates without the rule.
+ * @internal
+ */
+export function removalKeeps<Value, Kind extends string>(
+  ctx: RuleContext<Value, Kind>,
+  rule: DecidingRule<Value>,
+  base: CompiledSchedule<Value, Kind>,
+  days: Iterable<number>,
+  original: (n: number) => unknown,
+  split: false,
+  findDates: readonly [DateFinder<Value>, DateFinder<Value>] | undefined,
+): boolean;
+export function removalKeeps<Value, Kind extends string>(
+  ctx: RuleContext<Value, Kind>,
+  rule: DecidingRule<Value>,
+  base: CompiledSchedule<Value, Kind>,
+  days: Iterable<number>,
+  original: (n: number) => unknown,
   split = false,
+  findDates?: readonly [DateFinder<Value>, DateFinder<Value>],
 ): boolean {
   const { lookup, strictLookup } = ctx;
-  const make = (b: CompiledSchedule<Value, Kind>, using: Lookup<Kind>): Resolver<Value, Kind> =>
-    split ? resolverIn(ctx, b, using) : createResolver(b, using, throwLostShift);
-  const resolve = make(without(base, rule, false), lookup);
-  const strictAfter = strictLookup ? make(without(base, rule, false), strictLookup) : null;
-  const strictBefore = strictLookup ? make(base, strictLookup) : null;
+  const make = (
+    b: CompiledSchedule<Value, Kind>,
+    using: Lookup<Kind>,
+    find?: DateFinder<Value>,
+  ): Resolver<Value, Kind> =>
+    split ? resolverIn(ctx, b, using) : createResolver(b, using, throwLostShift, find);
+  // With the lookups the rule is left out by the lookup, so the dates of base are not copied
+  const after = findDates ? base : without(base, rule, false);
+  const resolve = make(after, lookup, findDates?.[1]);
+  const strictAfter = strictLookup ? make(after, strictLookup, findDates?.[1]) : null;
+  const strictBefore = strictLookup ? make(base, strictLookup, findDates?.[0]) : null;
   for (const n of days) {
     let value: unknown;
     try {
@@ -2181,6 +2273,8 @@ export interface Removal {
  * @param rule - The specific date.
  * @param base - The options without the rules reported so far (with specific dates).
  * @param units - Result of {@link ownCountingUnits}.
+ * @param findDates - Lookups of the specific dates of `base` with the rule (`[0]`) and without it (`[1]`); when
+ *   omitted, the dates of `base` are used and copied without the rule.
  * @returns The removal, or undefined when no day of the period can be judged or a result changes. Only the
  *   part of the period in the diagnostic range is examined (precondition: it has such a day). Compared on the
  *   days the rule decides; with own-counting rules, on the counting units of its period.
@@ -2191,9 +2285,10 @@ export function dateRemoval<Value, Kind extends string>(
   rule: DateRule<Value>,
   base: CompiledSchedule<Value, Kind>,
   units: ReturnType<typeof ownCountingUnits>,
+  findDates?: readonly [DateFinder<Value>, DateFinder<Value>],
 ): Removal | undefined {
   const period = inDiagnosticRange(rule.from, rule.to)!;
-  const resolve = createResolver(base, ctx.lookup, throwLostShift);
+  const resolve = createResolver(base, ctx.lookup, throwLostShift, findDates?.[0]);
   const decided: number[] = [];
   const span: number[] = [];
   let checked = 0;
@@ -2213,8 +2308,8 @@ export function dateRemoval<Value, Kind extends string>(
   const unitDays = units.counts ? [...units.of(span)].filter((n) => inRange(n)) : [];
   // The original result of a day the rule decides is the rule's value, so it is not judged again.
   const ok = units.counts
-    ? removalKeeps(ctx, rule, base, unitDays, originalOf(resolve))
-    : removalKeeps(ctx, rule, base, decided, () => rule.value);
+    ? removalKeeps(ctx, rule, base, unitDays, originalOf(resolve), false, findDates)
+    : removalKeeps(ctx, rule, base, decided, () => rule.value, false, findDates);
   if (checked === 0 || !ok) return undefined;
   return {
     message:
@@ -2301,11 +2396,29 @@ export function reportRedundant<Value, Kind extends string>(ctx: RuleContext<Val
     annual: annual.filter((r) => !gone(r)),
     recurring: recurring.filter((r) => !gone(r)),
   });
+  /**
+   * The options without the rules reported so far, with every specific date: given with a lookup of the dates that
+   * leaves the reported ones out.
+   */
+  const allDates = (): CompiledSchedule<Value, Kind> => ({
+    ...compiled,
+    annual: annual.filter((r) => !gone(r)),
+    recurring: recurring.filter((r) => !gone(r)),
+  });
   /** Days that the last removal may have changed (set by the judging function). */
   let affected: Iterable<number> = [];
 
+  // The lookup of the specific dates leaves out the reported rules (and the judged rule), instead of each judgement
+  // copying the dates: copying made the check grow with the square of the number of dates. A lookup is passed only
+  // with the options that keep every specific date (allDates); options judged without specific dates
+  // (current(false), and the resolver without dates inside resolverIn) get none
+  const findWithout = skippingDateFinder(dates);
+  const findKept = findWithout(gone);
   const judgeDate = (rule: DateRule<Value>): boolean => {
-    const removal = dateRemoval(ctx, rule, current(true), units);
+    const removal = dateRemoval(ctx, rule, allDates(), units, [
+      findKept,
+      findWithout((r) => r === rule || gone(r)),
+    ]);
     if (!removal) return false;
     affected = removal.affected;
     reported.set(rule, { message: removal.message, related: removal.decided });
@@ -2343,7 +2456,10 @@ export function reportRedundant<Value, Kind extends string>(ctx: RuleContext<Val
   // before the removal.
   const refresh = (days: Iterable<number>): void => {
     if (!decided || !window) return;
-    const resolveNow = resolverIn(ctx, current(counts));
+    // With the specific dates, they are looked up without the reported ones instead of copied (findKept)
+    const resolveNow = counts
+      ? resolverIn(ctx, allDates(), ctx.lookup, findKept)
+      : resolverIn(ctx, current(false));
     for (const n of days) {
       if (!inRanges(window.ranges, n) || unjudged.has(n)) continue;
       for (const set of decided.values()) set.delete(n);
@@ -2415,10 +2531,11 @@ export function reportRedundant<Value, Kind extends string>(ctx: RuleContext<Val
   const final = current(true);
   const resolveDates = createResolver(final, ctx.lookup, throwLostShift);
   const resolveRules = resolverIn(ctx, final);
+  const dateSet = new Set<DecidingRule<Value>>(dates);
   for (const rule of [...dates, ...candidates]) {
     const found = reported.get(rule);
     if (!found) continue;
-    const isDate = (dates as readonly DecidingRule<Value>[]).includes(rule);
+    const isDate = dateSet.has(rule);
     c.info(
       "redundant",
       rule.path,
