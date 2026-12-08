@@ -88,21 +88,26 @@ jobs:
           echo "code=${code}" >> "${GITHUB_OUTPUT}"
           exit "${code}"
 
-      # コミットの見出しは外部の文なので、`…` で囲んで Markdown（見出し・リンク・@メンション）として描かれないようにする
-      # （見出しの中の ` は ' に、制御文字（U+0000〜U+001F・U+007F〜U+009F）と U+2028・U+2029 は空白に替える。範囲は
-      # scripts/verify-parts.ts の reportLine と同じ。正規表現を使わず、文字を数にして替える。jq の文字列では \u0060・\u0027 と書く。
-      # 本文が空のコミットは空の見出し）。日付・短い SHA・URL は GitHub の API の値
-      - name: Add the latest changes to the GOV.UK data
+      # alphagov/frontend の GOV.UK のデータへの最近のコミットを、JSON のファイルに保存する（gh を使うので GH_TOKEN を置く。
+      # 外の文を読む道具には見せないよう、行を作るのは次のステップ）。読めなければファイルを残さない
+      - name: Read the latest commits to the GOV.UK data
         if: steps.verify.outcome == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          gh api "repos/alphagov/frontend/commits?path=lib/data/bank-holidays.json&per_page=3" > "${RUNNER_TEMP}/govuk-commits.json" \
+            || rm -f "${RUNNER_TEMP}/govuk-commits.json"
+
+      # コミットの見出しは外部の文なので、`…` で囲んで Markdown（見出し・リンク・@メンション）として描かれないようにする
+      # （行は scripts/commit-lines.ts が作る。見出しの制御文字・書式文字・空白の種類・` は reportLine と同じく \uXXXX に替える。
+      # 本文がないコミットは空の見出し）。保存したファイルがないか、行を作れないときは、代わりの 1 行を書く
+      - name: Add the latest changes to the GOV.UK data
+        if: steps.verify.outcome == 'failure'
+        run: |
           {
             echo "### Latest commits to the GOV.UK data (alphagov/frontend)"
             echo
-            gh api "repos/alphagov/frontend/commits?path=lib/data/bank-holidays.json&per_page=3" \
-              --jq '.[] | "- \(.commit.committer.date[:10]) [\(.sha[:8])](\(.html_url)) \u0060\((.commit.message | split("\n")[0]) // "" | explode | map(if . < 32 or (. >= 127 and . < 160) or . == 8232 or . == 8233 then 32 elif . == 96 then 39 else . end) | implode)\u0060"' \
-              || echo "- (could not read the commits)"
+            node scripts/commit-lines.ts "${RUNNER_TEMP}/govuk-commits.json" || echo "- (could not read the commits)"
           } >> "${REPORT}"
 
       # issue の本文の上限（65,536 文字）を超えないよう、報告を切り詰める（報告の全体はジョブのログに書く。scripts/fit-issue-body.ts）

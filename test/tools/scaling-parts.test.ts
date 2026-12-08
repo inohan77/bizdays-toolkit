@@ -3,7 +3,12 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { confirmedVerdicts, scalingVerdicts, timePerRun } from "../../scripts/scaling-parts.ts";
+import {
+  confirmedVerdicts,
+  packageArgument,
+  scalingVerdicts,
+  timePerRun,
+} from "../../scripts/scaling-parts.ts";
 
 test("伸び方: 閾値以下の比は合格、超える比は失敗、既知の形は比を出すだけ", () => {
   const verdicts = scalingVerdicts(
@@ -70,4 +75,17 @@ test("伸び方: 閾値を超えた形だけを測り直し、2 回とも超え�
     { name: "square", ratio: 15, verdict: "fail", first: 16 },
     { name: "known", ratio: 16, verdict: "known" },
   ]);
+});
+
+test("伸び方: --package の値がない・-- で始まる・2 度・知らない引数は止まり、黙ってソースを測らない", () => {
+  assert.equal(packageArgument([]), undefined);
+  assert.equal(packageArgument(["--package", "old"]), "old");
+  for (const args of [
+    ["--package"],
+    ["--package", "--x"],
+    ["--package", "a", "--package", "b"],
+    ["old"],
+    ["--pkg", "a"],
+  ])
+    assert.throws(() => packageArgument(args), Error, args.join(" "));
 });

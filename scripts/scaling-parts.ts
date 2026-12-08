@@ -91,3 +91,26 @@ export function timePerRun(
   }
   return best;
 }
+
+/**
+ * The directory of `--package <dir>` in the arguments of scripts/check-scaling.ts. Until 0.33.3 a `--package`
+ * without a value measured the source without a word (item 9 of the hardening of the third security audit; design
+ * of 0.33.4, T-4).
+ * @param args - The arguments after the script.
+ * @returns The directory, or undefined when there is no `--package`.
+ * @throws {Error} When `--package` has no value, its value starts with "--", it is given twice, or an argument is
+ *   not known.
+ */
+export function packageArgument(args: readonly string[]): string | undefined {
+  let dir: string | undefined;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] !== "--package") throw new Error(`unknown argument: ${args[i]}`);
+    const value = args[i + 1];
+    if (value === undefined || value.startsWith("--"))
+      throw new Error("--package needs a directory");
+    if (dir !== undefined) throw new Error("--package is given twice");
+    dir = value;
+    i++;
+  }
+  return dir;
+}

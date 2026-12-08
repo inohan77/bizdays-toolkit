@@ -8,7 +8,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { datasetIds, fitIssueBody, reportLine, reportLines } from "../../scripts/verify-parts.ts";
+import {
+  commitLines,
+  datasetIds,
+  fitIssueBody,
+  reportLine,
+  reportLines,
+} from "../../scripts/verify-parts.ts";
 
 test("報告の行: 改行・制御文字・逆引用符を \\u の形にし、ほかの文字は変えない", () => {
   assert.equal(reportLine("Christmas Day"), "Christmas Day");
@@ -20,6 +26,79 @@ test("報告の行: 改行・制御文字・逆引用符を \\u の形にし、�
     "\\u0000\\u001f\\u007f\\u0085\\u009f\\u2028\\u2029",
   );
   assert.equal(reportLine("::error::x"), "::error::x");
+});
+
+test("報告の行: 書式文字（双方向の制御・幅のない文字・BOM）と U+0020 でない空白も \\u の形にし、BMP の外の文字は 2 つの単位で書く", () => {
+  assert.equal(
+    reportLine("a\u202eb\u2066c\u200bd\u200ee\ufefff\u00adg"),
+    "a\\u202eb\\u2066c\\u200bd\\u200ee\\ufefff\\u00adg",
+  );
+  assert.equal(reportLine("tag\u{e0041}"), "tag\\udb40\\udc41");
+  assert.equal(reportLine("emoji \u{1f600}"), "emoji \u{1f600}");
+  assert.equal(reportLine("a\u00a0b\u3000c d"), "a\\u00a0b\\u3000c d");
+});
+
+test("GOV.UK のコミットの行: 見出しは 1 行目だけを \\u の形にしてインラインコードに入れ、どの形の本文でも止まらない", () => {
+  const commit = (message: unknown, i = 0) => ({
+    sha: `${i}`.padStart(40, "0"),
+    html_url: `https://github.com/alphagov/frontend/commit/${i}`,
+    commit: {
+      committer: { date: "2026-12-08T00:00:00Z" },
+      ...(message === undefined ? {} : { message }),
+    },
+  });
+  const messages: unknown[] = [
+    "Add x\r# Heading [l](http://e) @someone",
+    "a`b```c",
+    "line\u2028two\u2029three",
+    "nel\u0085x",
+    "nul\u0000x",
+    "",
+    "emoji \u{1f600} `x`\r\nsecond",
+    "tab\tdel\u007fc1\u009b",
+    "bidi \u202e evil",
+    undefined,
+    null,
+    42,
+    "\n",
+    "\nsecond line",
+  ];
+  const lines = commitLines(messages.map((m, i) => commit(m, i)));
+  assert.equal(lines.length, messages.length);
+  for (const [i, line] of lines.entries()) {
+    assert.match(
+      line,
+      /^- 2026-12-08 \[0{7}\d\]\(https:\/\/github\.com\/alphagov\/frontend\/commit\/\d+\) `[^`]*`$/,
+      line,
+    );
+    const bad = [...line].filter((c) => {
+      const code = c.charCodeAt(0);
+      return (
+        code < 0x20 ||
+        (code >= 0x7f && code <= 0x9f) ||
+        code === 0x2028 ||
+        code === 0x2029 ||
+        code === 0x202e
+      );
+    });
+    assert.deepEqual(bad, [], `line ${i}`);
+  }
+  assert.equal(
+    lines[0],
+    "- 2026-12-08 [00000000](https://github.com/alphagov/frontend/commit/0) `Add x\\u000d# Heading [l](http://e) @someone`",
+  );
+  assert.equal(lines[1]!.endsWith("`a\\u0060b\\u0060\\u0060\\u0060c`"), true);
+  for (const i of [5, 9, 10, 11, 12]) assert.equal(lines[i]!.endsWith(" ``"), true, `line ${i}`);
+  assert.equal(lines[13]!.endsWith(" ``"), true);
+});
+
+test("GOV.UK のコミットの行: 配列でない JSON は止まり、欠けた欄は空にする", () => {
+  assert.throws(() => commitLines({ message: "Not Found" }), TypeError);
+  assert.deepEqual(commitLines([{}, null, { sha: 1, html_url: "https://x/(a) b" }]), [
+    "-  []() ``",
+    "-  []() ``",
+    "-  [](https://x/ab) ``",
+  ]);
 });
 
 test("報告の行: 誤りのメッセージは行ごとに分けて、各行を同じ形にする", () => {
@@ -159,6 +238,37 @@ test("GOV.UK の照合: 読めない JSON の誤り（取得した文の改行�
       if (!inBlock) assert.ok(!line.includes("Injected") && !line.startsWith("::"), line);
     }
     assert.equal(inBlock, false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("commit-lines.ts: 読めない JSON の誤りは stderr の 1 行で、行の頭に立たず、stdout には何も出さない", () => {
+  const dir = mkdtempSync(join(tmpdir(), "commit-lines-"));
+  try {
+    const input = join(dir, "commits.json");
+    writeFileSync(input, "x\n::error::injected\n");
+    let code = 0;
+    let stdout = "";
+    let stderr = "";
+    try {
+      execFileSync(
+        process.execPath,
+        [fileURLToPath(new URL("../../scripts/commit-lines.ts", import.meta.url)), input],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+      );
+    } catch (e) {
+      code = (e as { status: number }).status;
+      stdout = (e as { stdout: string }).stdout;
+      stderr = (e as { stderr: string }).stderr;
+    }
+    assert.equal(code, 1);
+    assert.equal(stdout, "");
+    assert.equal(stderr.trimEnd().split("\n").length, 1, stderr);
+    assert.ok(
+      stderr.startsWith("could not make the commit lines: ") && stderr.includes("::error::"),
+      stderr,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

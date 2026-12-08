@@ -21,6 +21,8 @@ import "./strict-warnings.ts";
  *   dates in the written order (design decisions 16, 41)
  * - the diagnostics of the same shape: the redundancy check removes the dates one by one and goes through the group
  *   each time (design decisions 31)
+ * - the diagnostics of a schedule with a removal chain of specific dates, and with overlapping annual ranges (the
+ *   third security audit, NV-A and R-1; design decisions 31; design of 0.33.4, T-4)
  *
  *   node scripts/check-scaling.ts [--package <dir>]
  *
@@ -32,6 +34,7 @@ import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import {
   confirmedVerdicts,
+  packageArgument,
   scalingVerdicts,
   timePerRun,
   type ScalingResult,
@@ -39,8 +42,15 @@ import {
 
 const THRESHOLD = 8;
 
-const args = process.argv.slice(2);
-const packageDir = args.indexOf("--package") >= 0 ? args[args.indexOf("--package") + 1] : undefined;
+let packageDir: string | undefined;
+try {
+  packageDir = packageArgument(process.argv.slice(2));
+} catch (e) {
+  console.error(
+    `${e instanceof Error ? e.message : String(e)}\nusage: node scripts/check-scaling.ts [--package <dir>]`,
+  );
+  process.exit(2);
+}
 const load = async <T>(dist: string, src: string): Promise<T> =>
   (await import(
     packageDir
@@ -49,10 +59,9 @@ const load = async <T>(dist: string, src: string): Promise<T> =>
   )) as T;
 const root = await load<typeof import("../src/index.ts")>("index.js", "../src/index.ts");
 const { jp } = await load<typeof import("../src/jp/index.ts")>("jp/index.js", "../src/jp/index.ts");
-const { diagnoseCalendar } = await load<typeof import("../src/diagnose/index.ts")>(
-  "diagnose/index.js",
-  "../src/diagnose/index.ts",
-);
+const { diagnoseCalendar, diagnoseSchedule } = await load<
+  typeof import("../src/diagnose/index.ts")
+>("diagnose/index.js", "../src/diagnose/index.ts");
 const { createCalendar, combineCalendars } = root;
 
 /** The first n weekdays from 2001-01-01 (YYYY-MM-DD) */
@@ -108,6 +117,70 @@ for (const [name, make] of Object.entries(DATE_SHAPES)) {
   shapes.push({
     name: `diagnostics, ${name}`,
     known: KNOWN.has(name),
+    sizes: [at(small), at(large)],
+  });
+}
+/**
+ * The redundancy check of the diagnostics of a schedule, in two shapes known to grow faster than linearly (the third
+ * security audit, NV-A and R-1; design decisions 31). Both are measured at small sizes to keep the run short.
+ * - a removal chain: each specific date can be removed only after the next one is, so each pass of the check
+ *   removes one date and judges all the rest again (about the cube of the number of dates)
+ * - overlapping annual ranges in July to December, shortest first: two passes, but each removal judges again the
+ *   days of every range that decides them. At these sizes the constant part is large, and the ratio stays below the
+ *   square of the factor 4 (16): 5.7 to 8.8 on the machines measured. The growth beyond the square shows at larger
+ *   sizes (1,000 ranges took about 24 seconds in the audit), which would make the run long
+ */
+const DAY_MS = 86_400_000;
+const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+const removalChain = (n: number) => {
+  const base = Date.UTC(2001, 0, 1);
+  const value = (k: number) => (k % 2 === 0 ? "A" : "B");
+  const dates: { date?: string; from?: string; to?: string; value: string }[] = [
+    { date: iso(base), value: value(0) },
+  ];
+  for (let k = 1; k < n; k++)
+    dates.push({ from: iso(base + (k - 1) * DAY_MS), to: iso(base + k * DAY_MS), value: value(k) });
+  return {
+    weekdayValues: ["B", "B", "B", "B", "B", "B", "B"],
+    recurringRules: [{ cycle: 2, anchor: iso(base), positions: [1], value: "A" }],
+    dates,
+  };
+};
+const overlappingAnnualRanges = (n: number) => {
+  const monthDay = (i: number) => iso(Date.UTC(2001, 6, 1 + i)).slice(5);
+  let seed = 1;
+  const random = () => (seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648;
+  const seen = new Set<string>();
+  const ranges: [number, number][] = [];
+  while (ranges.length < n) {
+    const a = Math.floor(random() * 184);
+    const b = Math.floor(random() * 184);
+    const [from, to] = [Math.min(a, b), Math.max(a, b)];
+    if (from === to || seen.has(`${from}:${to}`)) continue;
+    seen.add(`${from}:${to}`);
+    ranges.push([from, to]);
+  }
+  ranges.sort((x, y) => x[1] - x[0] - (y[1] - y[0]) || x[0] - y[0]);
+  return {
+    weekdayValues: ["E", "W", "W", "W", "W", "W", "E"],
+    annualDates: ranges.map(([from, to]) => ({
+      from: monthDay(from),
+      to: monthDay(to),
+      value: "Z",
+    })),
+  };
+};
+for (const [name, make, small, large] of [
+  ["removal chain of specific dates", removalChain, 200, 800],
+  ["overlapping annual ranges", overlappingAnnualRanges, 30, 120],
+] as const) {
+  const at = (n: number) => {
+    const options = make(n);
+    return () => diagnoseSchedule(options as never);
+  };
+  shapes.push({
+    name: `schedule diagnostics, ${name}`,
+    known: true,
     sizes: [at(small), at(large)],
   });
 }

@@ -6,6 +6,17 @@ Entries from 0.31.0 are in English. Earlier entries remain in Japanese (their **
 
 ## [Unreleased]
 
+## [0.33.4] - 2026-12-08
+
+This patch version corrects the guide and the design decisions on options written by someone you do not trust. The package's code and the results of calendars and schedules do not change.
+
+### Fixed
+
+- Documents (the results do not change):
+  - The guide now says to pass options written by someone you do not trust through `migrateCalendarOptions` or `migrateScheduleOptions` first and to refuse them when `changes` is not empty: the keys renamed in 0.30.0 (such as `maxSearchDays`) are read until 1.0.0, so a limit that checks only the current names could be bypassed (one search with 54 bytes of such options took about a second). The options of `combineCalendars` and `createCalendarFromSchedule`, which the migrate functions do not handle, should accept only the current keys or be built in code (design decisions 41)
+  - The guide no longer says that a limit on the size of the options also protects the diagnostics: depending on the shape, small options take long (125 overlapping annual ranges, about 5 KB, took about a second; a chain of 1,600 specific dates that can be removed only one after another took about 10 seconds), so run the diagnostics of untrusted options in a separate process with a time limit. The design decisions now say that the redundancy check takes time in proportion to the cube of the number of items for such a chain, and grows faster than the square for many overlapping annual ranges (design decisions 31)
+  - The guide now also names the `n` of `addBusinessDays`, the memory of range methods (`daysBetween` returns one object per day), and specific dates linked by short ranges like a chain, which take time like one long range (design decisions 16)
+
 ## [0.33.3] - 2026-12-07
 
 This patch version fixes the time that calendars, schedules and the option diagnostics took when two specific dates share a day, and the time of combined calendars that share members, and corrects documents. The results of calendars and schedules do not change.
@@ -1167,7 +1178,8 @@ This version rebuilds the `redundant` diagnostic so that the reported rules can 
 
 - 日本: 2026 年 2 月の官報（2027 年の春分・秋分の日）まで反映（`dataVersion: "2026-02"`、`confirmedThrough: 2027`）
 
-[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.3...HEAD
+[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.4...HEAD
+[0.33.4]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.3...v0.33.4
 [0.33.3]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.2...v0.33.3
 [0.33.2]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.1...v0.33.2
 [0.33.1]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.0...v0.33.1

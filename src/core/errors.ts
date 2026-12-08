@@ -141,8 +141,10 @@ export function internalError(message: string): InternalError {
 }
 
 /**
- * Text form of any value for error messages. An error thrown by code of the caller (a trap of a Proxy, a getter of
- * `Symbol.toStringTag`) propagates (decisions.md #3); nothing else throws.
+ * Text form of any value for error messages. An error thrown by code of the caller while the kind of the value is
+ * read (a trap of a Proxy, a getter of `Symbol.toStringTag`) propagates (decisions.md #3). An error thrown while the
+ * JSON form is made (a `toJSON` method, an enumerable getter) does not: the kind is shown instead. Nothing else
+ * throws.
  * @param value - Any value.
  * @returns Numbers and symbols by String(); bigint with an `n` suffix; "a function" for functions; the
  *   Object.prototype.toString tag (e.g. "[object Date]") for objects other than plain objects and arrays, and for

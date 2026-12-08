@@ -10,8 +10,14 @@
  * messages come from the fetched data, so a line break, another control character or a backtick in them is
  * written as a \uXXXX escape: the text stays on one line, cannot close the code block (a fence needs backticks at
  * the start of a line), and cannot start a line of its own on stderr (such as a workflow command "::error::").
+ * Format characters (Unicode category Cf: the bidirectional controls, zero-width characters, the byte order mark)
+ * and spaces other than U+0020 (category Zs: the no-break space, the ideographic space) are escaped too: they cannot
+ * break the line, but they can reorder or hide the text around them, and a character that looks like another can be
+ * the cause of a difference the report shows (design of 0.33.4, T-2).
  * @param text - A line made from fetched data.
- * @returns The text with control characters (U+0000-U+001F, U+007F-U+009F), U+2028, U+2029 and "`" escaped.
+ * @returns The text with control characters (U+0000-U+001F, U+007F-U+009F), U+2028, U+2029, format characters
+ *   (category Cf), spaces other than U+0020 (category Zs) and "`" escaped. A character outside the BMP is escaped
+ *   as its two UTF-16 code units.
  */
 export function reportLine(text: string): string {
   let out = "";
@@ -22,10 +28,48 @@ export function reportLine(text: string): string {
       (code >= 0x7f && code <= 0x9f) ||
       code === 0x2028 ||
       code === 0x2029 ||
-      c === "`";
-    out += escaped ? `\\u${code.toString(16).padStart(4, "0")}` : c;
+      c === "`" ||
+      FORMAT.test(c) ||
+      (c !== " " && SPACE.test(c));
+    out += escaped ? escapeUnits(c) : c;
   }
   return out;
+}
+
+const FORMAT = /^\p{Cf}$/u;
+const SPACE = /^\p{Zs}$/u;
+
+/** Each UTF-16 code unit of the character as \uXXXX */
+function escapeUnits(c: string): string {
+  let out = "";
+  for (let i = 0; i < c.length; i++) out += `\\u${c.charCodeAt(i).toString(16).padStart(4, "0")}`;
+  return out;
+}
+
+/**
+ * The lines the data watch adds to the GOV.UK report for the latest commits to the data in alphagov/frontend (the
+ * JSON of the GitHub API "list commits"; design of 0.33.4, T-1). The subject of a commit is text written outside
+ * this repository, so it is put in an inline code span after {@link reportLine}: it cannot end the span, start a
+ * line, or be read as Markdown. Until 0.33.3 the workflow made these lines with a jq expression of gh, which a
+ * missing message stopped.
+ * @param commits - The parsed JSON of the API.
+ * @returns One line per commit: "- <date> [<short SHA>](<URL>) `<subject>`". A field that is missing or not a
+ *   string is empty (a commit without a message has an empty subject).
+ * @throws {TypeError} When the JSON is not an array (the API answered something else).
+ */
+export function commitLines(commits: unknown): string[] {
+  if (!Array.isArray(commits)) throw new TypeError("the commits are not an array");
+  const text = (v: unknown): string => (typeof v === "string" ? v : "");
+  return commits.map((c: unknown) => {
+    const o = (c ?? {}) as Record<string, unknown>;
+    const commit = (o["commit"] ?? {}) as Record<string, unknown>;
+    const committer = (commit["committer"] ?? {}) as Record<string, unknown>;
+    const date = reportLine(text(committer["date"]).slice(0, 10));
+    const sha = reportLine(text(o["sha"]).slice(0, 8));
+    const url = reportLine(text(o["html_url"]).replace(/[()\s]/g, ""));
+    const subject = reportLine(text(commit["message"]).split("\n")[0]!);
+    return `- ${date} [${sha}](${url}) \`${subject}\``;
+  });
 }
 
 /**

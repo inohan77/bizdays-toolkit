@@ -17,11 +17,10 @@ import "./strict-warnings.ts";
  */
 
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { skipWhen } from "../test/support/skip.ts";
-import { servedPath } from "./serve-parts.ts";
+import { servedBody, servedPath } from "./serve-parts.ts";
 
 const [browser, driver] = process.argv.slice(2);
 const capabilities: Record<string, Record<string, unknown>> = {
@@ -82,13 +81,12 @@ const server = createServer((req, res) => {
     res.writeHead(served).end();
     return;
   }
-  try {
-    res
-      .writeHead(200, { "content-type": "text/javascript; charset=utf-8" })
-      .end(readFileSync(served));
-  } catch {
+  const body = servedBody(served);
+  if (body === 404) {
     res.writeHead(404).end();
+    return;
   }
+  res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" }).end(body);
 });
 await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
 const address = server.address();
