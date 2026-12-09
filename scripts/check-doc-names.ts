@@ -15,6 +15,7 @@ import "./strict-warnings.ts";
  *
  *   node scripts/check-doc-names.ts            ... check (needs pnpm build)
  *   node scripts/check-doc-names.ts --words    ... print every unknown word with the first place it appears
+ * Outside a git work tree it prints a SKIP line and exits with 0 (the intended skip no-git; a failure in CI).
  * Exit code: 0 = pass, 1 = a word that is not known, a word of the list without a place or a list without reasons.
  */
 
@@ -31,6 +32,8 @@ import {
   proseLines,
   PROSE_DOCUMENTS,
 } from "./doc-check-parts.ts";
+import { inGitWorkTree } from "./git-work-tree.ts";
+import { skipWhen } from "../test/support/skip.ts";
 
 const LIST = "etc/doc-names.json";
 
@@ -183,6 +186,12 @@ export function namesProblems(
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  // Outside a git work tree the names of the repository are not known, so the check is passed over (the intended
+  // skip no-git; skipWhen fails in CI) instead of stopping with a stack trace or reporting every file name
+  if (!inGitWorkTree()) {
+    console.log(`SKIP doc names: ${skipWhen("no-git", true)}`);
+    process.exit(0);
+  }
   const known = await knownNames();
   const listed = (JSON.parse(readFileSync(LIST, "utf8")) as { words: Record<string, string> })
     .words;

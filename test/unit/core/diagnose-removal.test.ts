@@ -30,7 +30,12 @@ import {
   throwsUnconfirmed,
 } from "../../../src/core/diagnose.ts";
 import { createDateRuleFinder, type DateRule } from "../../../src/core/schedule.ts";
-import { internalError, IssueCollector, rangeError } from "../../../src/core/errors.ts";
+import {
+  InternalError,
+  internalError,
+  IssueCollector,
+  rangeError,
+} from "../../../src/core/errors.ts";
 import {
   compileScheduleOptions,
   createResolver,
@@ -1614,8 +1619,11 @@ describe("run", () => {
     // options whose rules cannot be read
     const c = new IssueCollector();
     const base = compileScheduleOptions<unknown, string>(c, { weekdayValues: WEEK })!;
+    // The first read (before the diagnostics) succeeds, so the error is raised inside them
+    let first = true;
     const broken = Object.defineProperty({ ...base }, "recurring", {
       get: () => {
+        if (first) return ((first = false), base.recurring);
         throw internalError("raised for the test");
       },
     });
@@ -1623,6 +1631,61 @@ describe("run", () => {
       name: "InternalError",
       message: /raised for the test/,
     });
+  });
+  test("without a holiday provider and a counting basis, an error that reaches run is an InternalError with the error as cause (decisions.md #30)", () => {
+    // The stand-in throws a RangeError from the second read of its rules: the first read decides that no code of
+    // the caller runs
+    const c = new IssueCollector();
+    const base = compileScheduleOptions<unknown, string>(c, {
+      weekdayValues: WEEK,
+      recurringRules: [{ weekday: 1, value: "R" }],
+    })!;
+    const cause = new RangeError("raised for the test");
+    let reads = 0;
+    const broken = Object.defineProperty({ ...base }, "recurring", {
+      get: () => {
+        if (++reads > 1) throw cause;
+        return base.recurring;
+      },
+    });
+    assert.throws(
+      () => run(c, broken, false, null),
+      (e: unknown) =>
+        e instanceof InternalError &&
+        e.cause === cause &&
+        e.message ===
+          "bizdays-toolkit internal error: the rule diagnostics threw without a holiday provider or a counting calendar: raised for the test",
+    );
+    // A thrown value that is not an Error is named as a string
+    const notAnError: unknown = "a string";
+    reads = 0;
+    const brokenWithString = Object.defineProperty({ ...base }, "recurring", {
+      get: () => {
+        if (++reads > 1) throw notAnError;
+        return base.recurring;
+      },
+    });
+    assert.throws(() => run(c, brokenWithString, false, null), {
+      name: "InternalError",
+      message: /threw without a holiday provider or a counting calendar: a string$/,
+    });
+    // With a holiday provider, the same error is reported at holidayProvider as before
+    const withProvider = compileScheduleOptions<unknown, string>(new IssueCollector(), {
+      weekdayValues: WEEK,
+      holidayProvider: provider("H", 1955, 2099),
+      holidayPolicy: "ignore",
+      recurringRules: [{ weekday: 1, value: "R" }],
+    })!;
+    reads = 0;
+    const brokenWithProvider = Object.defineProperty({ ...withProvider }, "recurring", {
+      get: () => {
+        if (++reads > 1) throw cause;
+        return withProvider.recurring;
+      },
+    });
+    assert.deepEqual(summary(run(new IssueCollector(), brokenWithProvider, false, null)), [
+      "error invalid-provider-data holidayProvider",
+    ]);
   });
   test("an object shaped like a calendar that changes how it answers during one diagnosis does not make the diagnostics throw", () => {
     let calls = 0;

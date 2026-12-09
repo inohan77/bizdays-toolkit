@@ -155,11 +155,25 @@
       "reason": "Throws invalid-date when asOf is not a date string; the promise checks pass valid dates"
     },
     {
+      "function": "patternCycle",
+      "first": "days = Number.isSafeInteger(period) ? Math.min(lcm(days, period), RANGE_DAYS) : RANGE_DAYS;",
+      "lines": 1,
+      "kind": "option-error",
+      "reason": "Takes a cycle or 7 × interval that is not a safe integer (2^53 days or more, far beyond the years 1000-9999 a calendar can judge, which no real option writes) as the whole range without lcm; the promise checks build cycles and intervals of a few days to a few years. test/cycle-and-around-holiday.test.ts and test/unit/core/diagnose-range.test.ts cover such values"
+    },
+    {
+      "function": "cycleCovers",
+      "first": "if (later.cycle! > 2 ** 52) return false;",
+      "lines": 1,
+      "kind": "option-error",
+      "reason": "Does not compute the covering of day cycles when the later cycle is over 2^52 days (the sums would be rounded); false reports no shadowed, on the safe side of the promise. The promise checks build cycles of a few days to a few years; test/cycle-and-around-holiday.test.ts and test/unit/core/diagnose-compare.test.ts cover such cycles"
+    },
+    {
       "function": "run",
       "first": "} catch (error) {",
-      "lines": 10,
+      "lines": 15,
       "kind": "option-error",
-      "reason": "Reports a holiday provider that throws during the rule diagnostics as invalid-provider-data and discards their results; the promise checks use providers that do not throw (test/faulty-provider.test.ts covers such providers)"
+      "reason": "Reports a holiday provider that throws during the rule diagnostics as invalid-provider-data and discards their results; the promise checks use providers that do not throw (test/faulty-provider.test.ts covers such providers). Without a holiday provider and a counting calendar the error is thrown as an internal error instead: no code of the user runs there but the comparison of values, which catches its own errors, so only a defect of the diagnostics or a stack used up by a deep caller reaches it (test/unit/core/diagnose-removal.test.ts covers it with a stand-in for the compiled options)"
     },
     {
       "function": "run",

@@ -92,6 +92,17 @@ test("unconfirmedHolidayPolicy: holidaysInYear・holidaysBetween は投げず、
   assert.ok(calendar.holidaysInYear(year).some((h) => !h.confirmed));
 });
 
+test("unconfirmedHolidayPolicy: throw の例外を作るときに提供元を呼び直さない（年ごとに 1 回だけ呼ぶ。decisions.md の 24 番）", () => {
+  const calls = new Map<number, number>();
+  const counted = {
+    ...jp,
+    holidaysInYear: (y: number) => (calls.set(y, (calls.get(y) ?? 0) + 1), jp.holidaysInYear(y)),
+  };
+  const calendar = createCalendar({ holidayProvider: counted, unconfirmedHolidayPolicy: "throw" });
+  for (let i = 0; i < 8; i++) throwsUnconfirmed(() => calendar.isBusinessDay(equinox), String(i));
+  assert.deepEqual([...calls], [[year, 1]]);
+});
+
 test("unconfirmedHolidayPolicy: スケジュール、スケジュールからのカレンダー、合成に引き継がれる", () => {
   const schedule = createSchedule({
     holidayProvider: jp,

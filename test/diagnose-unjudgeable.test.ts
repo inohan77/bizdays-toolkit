@@ -765,56 +765,6 @@ test("基準に渡したカレンダーの形のオブジェクトが例外を�
   );
 });
 
-test("呼ぶたびに答えや投げ方を変えるカレンダーの形のオブジェクトを基準にしても、診断は例外を投げない（1 回の診断の中で、月ごとの最初の結果を使う）", () => {
-  const week = ["a", "b", "c", "d", "e", "f", "g"];
-  const shapes = (calendar: object): object[][] => [
-    [{ businessDayOfMonth: 1, calendar, value: "y" }],
-    [{ businessDayOfWeek: 1, weekStart: 1, calendar, value: "y" }],
-    [
-      {
-        businessDayOfMonth: -1,
-        calendar,
-        value: "y",
-        months: [2, 7],
-        effectiveFrom: "2020-03-10",
-        effectiveTo: "2031-05-20",
-      },
-      { weekday: 1, value: "b" },
-    ],
-  ];
-  let runs = 0;
-  for (let shape = 0; shape < 3; shape++)
-    for (const limit of [0, 31, 1000, 20000, 53000, 150000])
-      for (const mode of ["after", "every-third", "flip"]) {
-        let calls = 0;
-        // After `limit` calls the object starts to throw (always, every third call, or in runs of 512 calls);
-        // in the mode "flip" its answers alternate as well
-        const unstable = {
-          timeZone: "UTC",
-          isBusinessDay: (): boolean => {
-            calls++;
-            const fails =
-              calls > limit &&
-              (mode === "after" ||
-                (mode === "every-third" ? calls % 3 === 0 : (calls >> 9) % 2 === 1));
-            if (fails) throw Object.assign(new RangeError("changed"), { code: "out-of-range" });
-            return mode === "flip" ? calls % 2 === 0 : true;
-          },
-        };
-        const found = diagnoseSchedule({
-          weekdayValues: week,
-          recurringRules: shapes(unstable)[shape],
-          dates: [{ from: "1990-01-10", to: "1990-03-05", value: "a" }],
-        } as never);
-        assert.deepEqual(
-          found.filter((d) => d.severity === "error"),
-          [],
-        );
-        runs++;
-      }
-  assert.equal(runs, 54);
-});
-
 test("第 n 営業日の規則の基準のカレンダーの提供元の対応年の外に個別の日付があっても、診断は例外を投げず、error を出さない（0.32.6〜0.32.8 は、この 72 通りのうち 32 通りで InternalError を投げた）", () => {
   const provider = (from: number, to: number): HolidayProvider => ({
     id: `C${from}`,

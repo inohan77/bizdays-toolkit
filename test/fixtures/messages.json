@@ -215,7 +215,7 @@
   "nth business day with after-holiday (month)": "invalid-option: \"after-holiday\" cannot be used with \"businessDayOfMonth\" (shifting the nth business day has no meaning; use \"under-holiday\" or \"over-holiday\")",
   "nth business day with after-holiday (week)": "invalid-option: \"after-holiday\" cannot be used with \"businessDayOfWeek\" (shifting the nth business day has no meaning; use \"under-holiday\" or \"over-holiday\")",
   "calendar in a calendar": "invalid-option: \"calendar\" cannot be used in a calendar (the counting basis is the calendar's own options without recurring rules)",
-  "calendar required in a schedule": "invalid-option: must be a calendar made with createCalendar (the basis for counting business days; required in a schedule)",
+  "calendar required in a schedule": "invalid-option: must be a calendar (an object with isBusinessDay and timeZone; the basis for counting business days; required in a schedule)",
   "holiday: not true": "invalid-option: must be true",
   "dayAfterHoliday: not true": "invalid-option: must be true",
   "holidayOverlapPolicy with dayAfterHoliday": "invalid-option: cannot be used with \"dayAfterHoliday\" (the day after a holiday is never a holiday)",

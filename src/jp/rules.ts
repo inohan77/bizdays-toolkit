@@ -197,7 +197,7 @@ export function baseHolidays(y: number): Entry[] {
   if (y >= 2022) add(monday(10, 2), "スポーツの日", "Sports Day", "sports");
   else if (y >= 2000 && y <= 2019)
     add(monday(10, 2), "体育の日", "Health and Sports Day", "sports");
-  // 2020 and 2021 have no Sports Day on a Monday of October (moved for the Olympic Games: SPECIAL_DAYS)
+  // 2020 and 2021 have no Sports Day on a Monday of October (moved for the Olympic Games: added in July above)
   else if (y >= 1966 && y <= 1999) add(md(10, 10), "体育の日", "Health and Sports Day", "sports");
 
   add(md(11, 3), "文化の日", "Culture Day", "culture");

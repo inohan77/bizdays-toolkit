@@ -474,6 +474,12 @@ describe("cycleCovers", () => {
     assert.equal(cycleCovers(cycle(4, "2026-11-23", [1, 3]), cycle(6, "2026-11-23", [1])), false);
     assert.equal(cycleCovers(cycle(4, "2026-11-23", [1, 3]), cycle(2, "2026-11-23", [1])), false);
   });
+  test("false when the later cycle is over 2^52 (the sums would be rounded; decisions.md #31)", () => {
+    const at = (length: number, positions: number[]) => cycle(length, "2026-11-23", positions);
+    assert.equal(cycleCovers(at(2 ** 52, [1, 2]), at(2 ** 52, [1])), true);
+    assert.equal(cycleCovers(at(2 ** 52 + 2, [1, 2]), at(2 ** 52 + 2, [1])), false);
+    assert.equal(cycleCovers(at(2, [1]), at(2 ** 53, [1])), false);
+  });
 });
 
 describe("canCover", () => {

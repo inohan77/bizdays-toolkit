@@ -312,6 +312,13 @@ describe("patternCycle", () => {
     assert.equal(patternCycle([r(null, 324)]), DAYS);
     assert.equal(patternCycle([r(2, null), r(null, 5)]), DAYS);
   });
+  test("a period that is not a safe integer is the whole range, without lcm (decisions.md #31)", () => {
+    // 7 * 1e308 is Infinity: lcm would recurse on NaN remainders
+    for (const rules of [[r(1e308, null)], [r(null, 2 ** 53)], [r(null, 1e21), r(2, null)]])
+      assert.equal(patternCycle(rules), DAYS, JSON.stringify(rules));
+    // A safe period longer than the range is capped as before
+    assert.equal(patternCycle([r(null, 2 ** 53 - 1)]), DAYS);
+  });
 });
 
 describe("judgeableSpan", () => {

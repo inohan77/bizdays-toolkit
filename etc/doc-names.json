@@ -18,7 +18,6 @@
     "dist-tags": "npm のコマンドの名前（npm view … dist-tags）",
     "engine-strict": "npm の設定の名前",
     "eqeqeq": "oxlint の規則の名前",
-    "ERR_HTTP_HEADERS_SENT": "Node.js の HTTP の誤りの code（状態の行を書いた後に、もう一度書こうとした）",
     "Etc": "IANA のタイムゾーン名の一部（Etc/UTC など）",
     "exactOptionalPropertyTypes": "TypeScript のコンパイラーの設定の名前",
     "getDay": "JavaScript の Date#getDay（曜日の番号が同じことの説明）",

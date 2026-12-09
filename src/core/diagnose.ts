@@ -357,8 +357,11 @@ export const lcm = (a: number, b: number): number => (a / gcd(a, b)) * b;
 export function patternCycle(rules: readonly RecurringRuleCompiled<unknown>[]): number {
   let days = 7;
   for (const rule of rules) {
-    if (rule.interval !== null) days = Math.min(lcm(days, 7 * rule.interval), RANGE_DAYS);
-    if (rule.cycle !== null) days = Math.min(lcm(days, rule.cycle), RANGE_DAYS);
+    // A period that is not a safe integer (7 * interval can be Infinity) is longer than the range: it is the whole
+    // range without lcm, whose remainders would be NaN (decisions.md #31)
+    for (const period of [rule.interval === null ? null : 7 * rule.interval, rule.cycle])
+      if (period !== null)
+        days = Number.isSafeInteger(period) ? Math.min(lcm(days, period), RANGE_DAYS) : RANGE_DAYS;
   }
   return Math.min(lcm(PATTERN_DAYS, days), RANGE_DAYS);
 }
@@ -705,7 +708,8 @@ export function intervalCovers(
  * separately).
  * Precondition: both rules have `cycle`, `positions` and `anchor`.
  * @returns true when later.cycle is a multiple of earlier.cycle and every position of `later` falls on a position of
- *   `earlier`.
+ *   `earlier`. false when the later cycle is over 2^52: the sums below would be rounded (false does not report
+ *   `shadowed`; decisions.md #31).
  * @internal
  */
 export function cycleCovers(
@@ -713,6 +717,8 @@ export function cycleCovers(
   later: RecurringRuleCompiled<unknown>,
 ): boolean {
   const e = earlier.cycle!;
+  // later.cycle is a multiple of e when it covers, so it is the larger of the two
+  if (later.cycle! > 2 ** 52) return false;
   if (later.cycle! % e !== 0) return false;
   return [...later.positions!].every((position) => {
     const offset = (later.anchor! + position - 1 - earlier.anchor!) % e;
@@ -2984,6 +2990,12 @@ export function run<Value, Kind extends string>(
     checkUnconfirmedOption(c, compiled);
     const source = compiled.source as HolidaySource<string>;
     const before = c.issues.length;
+    // Without a holiday provider and a counting basis, no code of the caller runs in the rule diagnostics but the
+    // comparison of values, which catches its own errors (sameValue): what reaches the catch below is then not a
+    // provider error but a defect of the diagnostics, or a stack used up because the caller's stack was already
+    // deep (decisions.md #30)
+    const callsCaller =
+      compiled.source.providers.length > 0 || compiled.recurring.some((r) => r.calendar !== null);
     try {
       if (providersDisjoint(source)) {
         // No day can be judged: the rule and date checks are not run (they would have no meaning, and the fixes
@@ -3016,6 +3028,11 @@ export function run<Value, Kind extends string>(
     } catch (error) {
       // A defect would be hidden if reported as a provider error, so it is rethrown
       if (error instanceof InternalError) throw error;
+      if (!callsCaller)
+        throw internalError(
+          `the rule diagnostics threw without a holiday provider or a counting calendar: ${error instanceof Error ? error.message : String(error)}`,
+          error,
+        );
       // The intermediate results of the diagnostics between rules cannot be trusted after a provider error and
       // are discarded
       c.issues.length = before;

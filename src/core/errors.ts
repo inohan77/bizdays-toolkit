@@ -132,12 +132,16 @@ export class InternalError extends Error {
 /**
  * Creates the error for a defect of the library itself (an unreachable branch or a broken guarantee).
  * @param message - Description; prefixed with "bizdays-toolkit internal error: ".
+ * @param cause - The error that revealed the defect, kept as `cause` (omitted when undefined).
  * @returns An InternalError: it has no `code`, so {@link isBizdaysError} is false. Never used for invalid options or
  *   input.
  * @internal
  */
-export function internalError(message: string): InternalError {
-  return new InternalError(`bizdays-toolkit internal error: ${message}`);
+export function internalError(message: string, cause?: unknown): InternalError {
+  return new InternalError(
+    `bizdays-toolkit internal error: ${message}`,
+    cause === undefined ? undefined : { cause },
+  );
 }
 
 /**

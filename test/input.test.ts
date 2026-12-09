@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   combineCalendars,
   createCalendar,
+  createSchedule,
   isBizdaysError,
   toDateString,
   toDateTimeParts,
@@ -293,10 +294,10 @@ test("綴りを変えても結果は同じ（大文字・小文字、別名、�
   );
 });
 
-// An object shaped like a calendar that was not created by createCalendar (a combination does not validate
-// timeZone. decisions.md #16).
-// The judgement is the copied calendar's, and the combination converts instants to dates (using the timeZone
-// passed as it is)
+// An object shaped like a calendar that was not created by createCalendar (from 0.33.0 a combination validates
+// its timeZone and returns the name Intl returns. decisions.md #18).
+// The judgement is the copied calendar's, and the combination converts instants to dates (with the name Intl
+// returns for the timeZone passed)
 const calendarLike = (timeZone: string) => ({
   ...createCalendar({ closedWeekdays: [0, 6] }),
   timeZone,
@@ -379,6 +380,62 @@ test("合成は構成カレンダーの timeZone を作成時に検証し、Intl
       String(ms),
     );
   }
+});
+
+test("スケジュールの規則の calendar も timeZone を 1 回だけ読み、合成と同じに検証してそろえる（decisions.md の 18 番）", () => {
+  const outcome = (timeZone: unknown): string => {
+    try {
+      createSchedule({
+        weekdayValues: [0, 1, 1, 1, 1, 1, 0],
+        timeZone: "Asia/Tokyo",
+        recurringRules: [
+          {
+            businessDayOfMonth: 1,
+            calendar: { ...createCalendar({}), timeZone } as never,
+            value: 2,
+          },
+        ],
+      });
+      return "ok";
+    } catch (e) {
+      return `${String((e as { code?: unknown }).code)}: ${(e as Error).message}`;
+    }
+  };
+  // The same zone in another spelling or an alias is the same, as in combineCalendars
+  for (const written of ["Asia/Tokyo", "asia/tokyo", "Japan"])
+    assert.equal(outcome(written), "ok", written);
+  assert.match(outcome("+09:00"), /^time-zone-conflict: /);
+  assert.equal(
+    outcome("Nowhere/X"),
+    'invalid-time-zone: recurringRules[0].calendar.timeZone: Invalid time zone: "Nowhere/X"',
+  );
+  assert.match(outcome(42), /^invalid-option: recurringRules\[0\]\.calendar: /);
+  // A getter that answers differently when read again is read once: the first answer decides (before 0.33.5 the
+  // second did)
+  const withGetter = (first: string, second: string): { outcome: string; reads: number } => {
+    let reads = 0;
+    const flipping = {
+      isBusinessDay: () => true,
+      get timeZone() {
+        return reads++ === 0 ? first : second;
+      },
+    };
+    try {
+      createSchedule({
+        weekdayValues: [0, 1, 1, 1, 1, 1, 0],
+        timeZone: "Asia/Tokyo",
+        recurringRules: [{ businessDayOfMonth: 1, calendar: flipping as never, value: 2 }],
+      });
+      return { outcome: "ok", reads };
+    } catch (e) {
+      return { outcome: String((e as { code?: unknown }).code), reads };
+    }
+  };
+  assert.deepEqual(withGetter("Asia/Tokyo", "Europe/London"), { outcome: "ok", reads: 1 });
+  assert.deepEqual(withGetter("Europe/London", "Asia/Tokyo"), {
+    outcome: "time-zone-conflict",
+    reads: 1,
+  });
 });
 
 test("作ったカレンダーどうしの合成は 0.32.11 と同じ（綴り 10 通りの組。成否・返す timeZone・Date の判定）", () => {

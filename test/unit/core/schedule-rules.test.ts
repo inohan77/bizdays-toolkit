@@ -108,20 +108,13 @@ describe("basisFromPredicate", () => {
 });
 
 describe("isCalendarLike", () => {
-  test("true for an object with a function isBusinessDay and a string timeZone", () => {
+  test("true for an object with a function isBusinessDay (timeZone is read and checked by the caller)", () => {
     assert.equal(isCalendarLike(calendar), true);
     assert.equal(isCalendarLike({ isBusinessDay: () => true, timeZone: "UTC" }), true);
+    assert.equal(isCalendarLike({ isBusinessDay: () => true }), true);
   });
   test("false otherwise", () => {
-    for (const v of [
-      null,
-      undefined,
-      "x",
-      [],
-      {},
-      { isBusinessDay: true, timeZone: "UTC" },
-      { isBusinessDay: () => true },
-    ])
+    for (const v of [null, undefined, "x", [], {}, { isBusinessDay: true, timeZone: "UTC" }])
       assert.equal(isCalendarLike(v), false);
   });
 });
@@ -232,7 +225,7 @@ describe("emptyRuleDraft", () => {
     const draft = emptyRuleDraft();
     const { ok, ...fields } = draft;
     assert.equal(ok, true);
-    assert.equal(Object.keys(fields).length, 16);
+    assert.equal(Object.keys(fields).length, 17);
     assert.ok(Object.values(fields).every((v) => v === null));
     assert.notEqual(emptyRuleDraft(), draft);
   });
@@ -445,8 +438,38 @@ describe("checkBusinessDayRule", () => {
     const { draft, issues: found } = check({ businessDayOfMonth: 1, calendar }, false, "schedule");
     assert.deepEqual(found, []);
     assert.equal(draft.calendar, calendar);
+    assert.equal(draft.calendarTimeZone, calendar.timeZone);
     // November 2026: the 1st is a Sunday
     assert.deepEqual(draft.basis!(2026, 11).slice(0, 6), [2, 3, 4, 5, 6, 9]);
+  });
+  test("in a schedule: the calendar's timeZone is read once, validated and normalized (decisions.md #18)", () => {
+    let reads = 0;
+    const flipping = {
+      isBusinessDay: () => true,
+      get timeZone() {
+        return reads++ === 0 ? "japan" : 42;
+      },
+    };
+    const { draft, issues: found } = check(
+      { businessDayOfMonth: 1, calendar: flipping },
+      false,
+      "schedule",
+    );
+    assert.deepEqual(found, []);
+    assert.deepEqual([reads, draft.calendarTimeZone], [1, "Asia/Tokyo"]);
+    const missing = check(
+      { businessDayOfMonth: 1, calendar: { isBusinessDay: () => true } },
+      false,
+      "schedule",
+    );
+    assert.deepEqual(missing.issues, ["invalid-option r.calendar"]);
+    const unknown = check(
+      { businessDayOfMonth: 1, calendar: { isBusinessDay: () => true, timeZone: "Nowhere/Zone" } },
+      false,
+      "schedule",
+    );
+    assert.deepEqual(unknown.issues, ["invalid-time-zone r.calendar.timeZone"]);
+    assert.equal(unknown.draft.ok, false);
   });
 });
 
@@ -736,6 +759,7 @@ describe("compileRecurringRule", () => {
       weekStart: null,
       basis: null,
       calendar: null,
+      calendarTimeZone: null,
       skipWeekdays: null,
       dayAfterHoliday: false,
       dayBeforeHoliday: false,

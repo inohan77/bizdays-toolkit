@@ -6,6 +6,25 @@ Entries from 0.31.0 are in English. Earlier entries remain in Japanese (their **
 
 ## [Unreleased]
 
+## [0.33.5] - 2026-12-09
+
+This patch version fixes the time zone check of the counting calendar of a schedule rule, day-cycle rules with very large cycles, a diagnostics error for very long intervals, and the provider calls of unconfirmed-holiday errors, and corrects documents.
+
+### Fixed
+
+- The counting calendar (`calendar`) of an nth business day rule of a schedule now has its `timeZone` validated and named as `Intl` names it, as `combineCalendars` does. On runtimes without `Temporal`, the same time zone written another way (in lower case, or the alias `"Japan"` for a schedule in `"Asia/Tokyo"`) threw `time-zone-conflict`; on every runtime, a name that cannot be used threw `time-zone-conflict` instead of `invalid-time-zone` (now at `recurringRules[i].calendar.timeZone`). The `timeZone` is read once, so a getter that answers differently when read again is judged by its first answer (design decisions 18)
+- The error for a `calendar` that is not an object with a function `isBusinessDay` and a string `timeZone` now says so; it said "a calendar made with createCalendar", although any such object is accepted
+- A day-cycle rule (`cycle`) matched wrong days when `cycle` was above 2^53 minus the number of days between the anchor and the day: `cycle: 2 ** 53 - 1` with `positions: [3]` closed no day, and `cycle: 1e21` with `positions: [1]` closed every day. A rule now matches the days of its `positions` whatever the size of `cycle`; shorter cycles are not affected (design decisions 14)
+- The diagnostics no longer report `shadowed` between two day-cycle rules when the later cycle is above 2^52: for some such pairs they reported the later rule although removing it changed a day. A rule with such a cycle that is in fact covered is now reported as `redundant` (an `info`, not a `warning`) when removing it changes no day, and of two identical rules the earlier one is reported instead of the later. Cycles up to 2^52 are reported as before (design decisions 31)
+- The diagnostics returned the `error` `invalid-provider-data` at `holidayProvider` for a weekly rule whose `interval` times 7 is above the largest number (an `interval` above about 2.57e307, such as `1e308`), also without a holiday provider (design decisions 30)
+- `diagnoseCalendar` and `diagnoseSchedule` now throw an `Error` named `InternalError` (no `code`, so `isBizdaysError` is false; its message starts with "bizdays-toolkit internal error:" and the original error is its `cause`) when the rule diagnostics fail in options without a holiday provider and without a counting calendar. Such a failure is a defect of this library, or the stack used up because the caller's stack was already deep (the stack trace of the original error, its `cause`, helps to tell which); it was returned as the `error` `invalid-provider-data` at `holidayProvider`. No options are known to reach this after the fixes above. With a holiday provider or a counting calendar nothing changes (design decisions 30)
+- With `unconfirmedHolidayPolicy: "throw"`, each `unconfirmed-holiday` error called the holiday providers again to find the provider to name; the provider of each holiday is now kept with the holidays of the year, which are read once per calendar (design decisions 24; the diagnostics can still read a year twice in one diagnosis, and a year whose holidays cannot be read is read again at each judgement)
+- Documents (the results do not change):
+  - The guide now says that with `outOfRangePolicy: "ignore"` the same rules get an `out-of-range` with the same `path` and `relatedPath`, which is not removable, so the two are told apart by the policy you passed (`"throw"` when omitted; design decisions 31 said this only in parentheses)
+  - The guide now says that the diagnostics also throw an `Error` named `InternalError` (without `code`) for a defect of this library, besides a wrong second argument
+  - The type description of nth business day rules now says that `calendar` of a schedule is a calendar or an object with `isBusinessDay` and `timeZone`
+  - The design decisions now say that the type descriptions are in English (decisions 38), and that the notice for a corrected holiday `key` is chosen in the version that needs it (the release policy named a code)
+
 ## [0.33.4] - 2026-12-08
 
 This patch version corrects the guide and the design decisions on options written by someone you do not trust. The package's code and the results of calendars and schedules do not change.
@@ -1178,7 +1197,8 @@ This version rebuilds the `redundant` diagnostic so that the reported rules can 
 
 - 日本: 2026 年 2 月の官報（2027 年の春分・秋分の日）まで反映（`dataVersion: "2026-02"`、`confirmedThrough: 2027`）
 
-[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.4...HEAD
+[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.5...HEAD
+[0.33.5]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.4...v0.33.5
 [0.33.4]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.3...v0.33.4
 [0.33.3]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.2...v0.33.3
 [0.33.2]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.1...v0.33.2

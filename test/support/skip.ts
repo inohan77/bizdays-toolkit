@@ -24,7 +24,7 @@ export const INTENDED_SKIPS: Readonly<Record<string, IntendedSkip>> = {
   "temporal-unavailable-browser": { reason: "no Temporal in this browser", ci: true },
   "no-git": {
     reason:
-      "not in a git work tree, so the Markdown files cannot be classified (run it in a clone)",
+      "not in a git work tree, so what reads git (the classification of the Markdown files, the names of the repository, the git refs of the tools) is passed over (run it in a clone)",
     ci: false,
   },
   "no-release-tag": {

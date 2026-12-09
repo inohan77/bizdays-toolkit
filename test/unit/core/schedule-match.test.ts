@@ -210,6 +210,27 @@ describe("matchPattern", () => {
       "2026-11-27",
     ]);
   });
+  test("a position of a very long day cycle: not rounded after the anchor, compared by difference before it (decisions.md #14)", () => {
+    const E = 2 ** 53 - 1;
+    // A safe cycle: position 3 is 2 days after the anchor; position E is the day before it
+    assert.deepEqual(
+      matches(
+        rule({ cycle: E, anchor: "2026-11-23", positions: [3, E] }),
+        "2026-11-21",
+        "2026-11-26",
+      ),
+      ["2026-11-22", "2026-11-25"],
+    );
+    // Cycles that are not safe integers: the last positions are the days before the anchor
+    const at = (cycle: number, positions: number[]) =>
+      matches(rule({ cycle, anchor: "2026-11-23", positions }), "2026-11-19", "2026-11-24");
+    assert.deepEqual(at(2 ** 53, [1, 2 ** 53, 2 ** 53 - 2]), [
+      "2026-11-20",
+      "2026-11-22",
+      "2026-11-23",
+    ]);
+    assert.deepEqual(at(1e21, [1, 1e21]), ["2026-11-22", "2026-11-23"]);
+  });
   test("the nth business day of the month by the caller's basis; a negative index counts from the end", () => {
     assert.deepEqual(
       matches(
@@ -746,10 +767,18 @@ describe("mergeProviderYear", () => {
       holiday("2026-11-23", { name: "b" }),
       holiday("2026-11-03", { name: "b3" }),
     ]);
-    const { map, jpDates } = mergeProviderYear([a, b], "throw", 2026);
+    const { map, jpDates, sources } = mergeProviderYear([a, b], "throw", 2026);
     assert.deepEqual([...map.keys()], ["2026-11-23", "2026-11-03"]);
     assert.deepEqual([map.get("2026-11-23")!.name, map.get("2026-11-03")!.name], ["a", "b3"]);
     assert.deepEqual([...jpDates], []);
+    // sources: the provider of each remaining holiday
+    assert.deepEqual(
+      [...sources],
+      [
+        ["2026-11-23", a],
+        ["2026-11-03", b],
+      ],
+    );
     assert.equal(mergeProviderYear([b, a], "throw", 2026).map.get("2026-11-23")!.name, "b");
   });
   test("jpDates: the dates whose remaining holiday comes from a provider whose ID is JP", () => {
@@ -762,8 +791,8 @@ describe("mergeProviderYear", () => {
     assert.deepEqual([...mergeProviderYear([other, jp], "throw", 2026).jpDates], ["2026-11-03"]);
   });
   test("an empty map without providers", () => {
-    const { map, jpDates } = mergeProviderYear([], "throw", 2026);
-    assert.deepEqual([map.size, jpDates.size], [0, 0]);
+    const { map, jpDates, sources } = mergeProviderYear([], "throw", 2026);
+    assert.deepEqual([map.size, jpDates.size, sources.size], [0, 0, 0]);
   });
   test("outside a provider's supported years: out-of-range with throw, the provider is skipped with ignore", () => {
     const narrow = provider("A", [holiday("2051-01-01")]);
@@ -795,7 +824,7 @@ describe("mergeProviderYear", () => {
 describe("unconfirmedHolidayError", () => {
   const h = holiday("2030-03-20", { name: "Equinox", confirmed: false });
   test("a RangeError unconfirmed-holiday that names the date and the holiday", () => {
-    const error = unconfirmedHolidayError([provider("A", [h])], h);
+    const error = unconfirmedHolidayError(provider("A", [h]), h);
     assert.ok(error instanceof RangeError);
     assert.equal((error as RangeError & { code: string }).code, "unconfirmed-holiday");
     assert.equal(
@@ -803,29 +832,25 @@ describe("unconfirmedHolidayError", () => {
       "2030-03-20 Equinox is not yet confirmed; this evaluation looked up a predicted holiday",
     );
   });
-  test("with confirmedThrough of the provider whose unconfirmed holiday it is", () => {
-    const confirmedElsewhere = provider("A", [{ ...h, confirmed: true }], {
-      confirmedThrough: 2040,
-    });
-    const outside = provider("B", [h], {
-      supportedYears: { from: 2000, to: 2029 },
-      confirmedThrough: 2028,
-    });
-    const before = provider("D", [h], {
-      supportedYears: { from: 2031, to: 2050 },
-      confirmedThrough: 2029,
-    });
+  test("with confirmedThrough of the provider the holiday was loaded from, without calling it", () => {
+    let calls = 0;
     const owner = provider("C", [h], { confirmedThrough: 2027 });
+    const counted = {
+      ...owner,
+      holidaysInYear: (year: number) => (calls++, owner.holidaysInYear(year)),
+    };
     assert.equal(
-      unconfirmedHolidayError([confirmedElsewhere, outside, before, owner], h).message,
+      unconfirmedHolidayError(counted, h).message,
       "2030-03-20 Equinox is not yet confirmed (C is confirmed through 2027); this evaluation looked up a predicted holiday",
     );
+    assert.equal(calls, 0);
   });
-  test("without the note when no provider has it", () => {
-    assert.equal(
-      unconfirmedHolidayError([provider("A", [], { confirmedThrough: 2027 })], h).message,
-      "2030-03-20 Equinox is not yet confirmed; this evaluation looked up a predicted holiday",
-    );
+  test("without the note when the provider has no confirmedThrough or is not known", () => {
+    for (const p of [provider("A", [h]), undefined])
+      assert.equal(
+        unconfirmedHolidayError(p, h).message,
+        "2030-03-20 Equinox is not yet confirmed; this evaluation looked up a predicted holiday",
+      );
   });
 });
 

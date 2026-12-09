@@ -281,9 +281,9 @@ export interface DayOfMonthPattern {
  * the result (the diagnostics report it as info).
  *
  * In a schedule (recurringRules of createSchedule) the schedule itself has no notion of open and closed, so the
- * created calendar used as the counting basis is given with `calendar` (required; its time zone must equal the
- * schedule's). In a calendar (closedRecurringRules, openRecurringRules) `calendar` cannot be given
- * (invalid-option; the basis follows from its own options).
+ * calendar used as the counting basis is given with `calendar` (required: a calendar, or an object with
+ * `isBusinessDay` and `timeZone`; its time zone must be the schedule's). In a calendar (closedRecurringRules,
+ * openRecurringRules) `calendar` cannot be given (invalid-option; the basis follows from its own options).
  * @public
  */
 export interface BusinessDayOfMonthPattern {
@@ -1268,6 +1268,8 @@ export interface RecurringRuleCompiled<Value> extends CompiledPeriod {
   readonly basis: BasisOfMonth | null;
   /** The calendar behind `basis` (the diagnostics compare whether two bases are the same; null when basis is null) */
   readonly calendar: Calendar | null;
+  /** The time zone of `calendar` (Intl's name; null without `calendar`) */
+  readonly calendarTimeZone: string | null;
   /**
    * Weekdays skipped in addition to holidays by the "after-holiday" move and in the blocks of day-after /
    * day-before rules (null means none)
@@ -1347,11 +1349,12 @@ export function basisFromPredicate(isOpen: (date: DateString) => boolean): Basis
 }
 
 /**
- * Whether a value looks like a calendar: an object with a function `isBusinessDay` and a string `timeZone`.
+ * Whether a value looks like a calendar for a counting basis: an object with a function `isBusinessDay` (its
+ * `timeZone` is read once and checked by the caller).
  * @internal
  */
 export const isCalendarLike = (v: unknown): v is Calendar =>
-  isObject(v) && typeof v["isBusinessDay"] === "function" && typeof v["timeZone"] === "string";
+  isObject(v) && typeof v["isBusinessDay"] === "function";
 const ON_HOLIDAY_RULES: readonly HolidayOverlapPolicy[] = [
   "under-holiday",
   "over-holiday",
@@ -1474,6 +1477,8 @@ export interface RuleDraft {
   weekStart: number | null;
   basis: BasisOfMonth | null;
   calendar: Calendar | null;
+  /** The time zone of `calendar`, read once and validated (Intl's name) */
+  calendarTimeZone: string | null;
   skipWeekdays: Set<number> | null;
   kinds: Set<string> | null;
   keys: Set<string> | null;
@@ -1498,6 +1503,7 @@ export const emptyRuleDraft = (): RuleDraft => ({
   weekStart: null,
   basis: null,
   calendar: null,
+  calendarTimeZone: null,
   skipWeekdays: null,
   kinds: null,
   keys: null,
@@ -1641,7 +1647,8 @@ export function checkCycleRule(
 /**
  * Validates an nth-business-day rule: `businessDayOfMonth` (1-31 or -1 to -31) or `businessDayOfWeek` (1-7 or
  * -1 to -7) with the required `weekStart` (0-6); "after-holiday" is an error; `calendar` is an error in a
- * calendar and required (a calendar made by createCalendar) in a schedule.
+ * calendar and required in a schedule (an object with isBusinessDay and timeZone; the time zone is read once and
+ * validated).
  * @param c - Receives the errors.
  * @param p - Position of the entry.
  * @param entry - The entry (without undefined values).
@@ -1714,16 +1721,31 @@ export function checkBusinessDayRule(
       );
       draft.ok = false;
     }
-  } else if (!isCalendarLike(entry["calendar"])) {
-    c.error(
-      "invalid-option",
-      `${p}.calendar`,
-      "must be a calendar made with createCalendar (the basis for counting business days; required in a schedule)",
-    );
-    draft.ok = false;
   } else {
+    // timeZone is read once: a getter could answer differently when read again (decisions.md #18)
     const calendar = entry["calendar"];
+    const timeZone = isObject(calendar) ? calendar["timeZone"] : undefined;
+    if (!isCalendarLike(calendar) || typeof timeZone !== "string") {
+      c.error(
+        "invalid-option",
+        `${p}.calendar`,
+        "must be a calendar (an object with isBusinessDay and timeZone; the basis for counting business days; required in a schedule)",
+      );
+      draft.ok = false;
+      return;
+    }
+    // The time zone is validated and normalized as in combineCalendars, so that the same time zone written
+    // differently is the same (decisions.md #18)
+    let zone: string;
+    try {
+      zone = validateTimeZone(timeZone);
+    } catch (error) {
+      c.error("invalid-time-zone", `${p}.calendar.timeZone`, (error as Error).message);
+      draft.ok = false;
+      return;
+    }
     draft.calendar = calendar;
+    draft.calendarTimeZone = zone;
     draft.basis = basisFromPredicate((date) => calendar.isBusinessDay(date));
   }
 }
@@ -2119,6 +2141,7 @@ export function compileRecurringRule<Value>(
     weekStart: draft.weekStart,
     basis: draft.basis,
     calendar: draft.calendar,
+    calendarTimeZone: draft.calendarTimeZone,
     skipWeekdays: draft.skipWeekdays,
     dayAfterHoliday: shape.after,
     dayBeforeHoliday: shape.before,
@@ -2275,8 +2298,14 @@ export function matchPattern(
     throw internalError("the walk to the holiday before or after a day did not end within 7 days");
   }
   if (rule.cycle !== null) {
+    // The remainder is exact; its sign is that of the difference of the days. A sum with a cycle of 2^53 or more
+    // would be rounded, so it is not added to a day on or after the anchor, and a cycle that is not a safe
+    // integer is compared by difference (decisions.md #14)
     const offset = (dayNumberOf(date) - rule.anchor!) % rule.cycle;
-    return rule.positions!.has(((offset + rule.cycle) % rule.cycle) + 1);
+    if (offset >= 0) return rule.positions!.has(offset + 1);
+    if (Number.isSafeInteger(rule.cycle)) return rule.positions!.has(rule.cycle + offset + 1);
+    for (const position of rule.positions!) if (rule.cycle - position === -offset - 1) return true;
+    return false;
   }
   const dim = lengthOfMonth(year, month);
   if (rule.weekday !== null) {
@@ -2617,7 +2646,8 @@ export function loadProviderYear<Kind extends string>(
  * @param outOfRangePolicy - "throw" or "ignore".
  * @param year - The year.
  * @returns `map`: holidays by date (on a shared date the provider passed first wins); `jpDates`: the dates whose
- *   remaining holiday comes from a provider whose ID is "JP".
+ *   remaining holiday comes from a provider whose ID is "JP"; `sources`: the provider of each remaining holiday
+ *   (so that an error about it does not call the providers again; decisions.md #24).
  * @throws RangeError `out-of-range` when the year is outside a provider's supported years and the policy is
  *   "throw" (with "ignore" that provider is skipped); `invalid-provider-data`.
  * @internal
@@ -2626,9 +2656,14 @@ export function mergeProviderYear<Kind extends string>(
   providers: readonly HolidayProvider<Kind>[],
   outOfRangePolicy: "throw" | "ignore",
   year: number,
-): { map: Map<DateString, Holiday<Kind>>; jpDates: Set<DateString> } {
+): {
+  map: Map<DateString, Holiday<Kind>>;
+  jpDates: Set<DateString>;
+  sources: Map<DateString, HolidayProvider<Kind>>;
+} {
   const map = new Map<DateString, Holiday<Kind>>();
   const jpDates = new Set<DateString>();
+  const sources = new Map<DateString, HolidayProvider<Kind>>();
   for (const provider of providers) {
     const { from, to } = provider.supportedYears;
     if (year < from || year > to) {
@@ -2642,30 +2677,27 @@ export function mergeProviderYear<Kind extends string>(
       // When several providers have a holiday on the same day, the provider passed first takes priority
       if (map.has(h.date)) continue;
       map.set(h.date, h);
+      sources.set(h.date, provider);
       if (provider.id === "JP") jpDates.add(h.date);
     }
   }
-  return { map, jpDates };
+  return { map, jpDates, sources };
 }
 
 /**
  * Creates the `unconfirmed-holiday` RangeError for an unconfirmed holiday used in a judgement. The message names
  * the provider whose prediction it is and, when the provider has one, its confirmedThrough (which tells the user
  * when to recalculate).
+ * @param provider - The provider the holiday was loaded from (recorded by {@link mergeProviderYear}; no provider
+ *   is called here).
+ * @param h - The unconfirmed holiday.
  * @internal
  */
 export function unconfirmedHolidayError<Kind extends string>(
-  providers: readonly HolidayProvider<Kind>[],
+  provider: HolidayProvider<Kind> | undefined,
   h: Holiday<Kind>,
 ): RangeError {
   const date = h.date;
-  const year = parseDate(date).year;
-  const provider = providers.find(
-    (p) =>
-      year >= p.supportedYears.from &&
-      year <= p.supportedYears.to &&
-      loadProviderYear(p, year).some((x) => x.date === date && !x.confirmed),
-  );
   const through =
     provider?.confirmedThrough === undefined
       ? ""
@@ -2695,6 +2727,8 @@ export function createHolidayLookup<Kind extends string>(
 } {
   const { providers, timeZone, outOfRangePolicy, unconfirmedHolidayPolicy } = source;
   const yearCache = new Map<number, Map<DateString, Holiday<Kind>>>();
+  /** Per year, the provider of each holiday in yearCache */
+  const sourceCache = new Map<number, Map<DateString, HolidayProvider<Kind>>>();
   /**
    * Per year, the dates whose remaining holiday comes from a provider whose ID is "JP" (when several providers
    * have a holiday on the same day, the earlier provider's holiday remains)
@@ -2713,6 +2747,7 @@ export function createHolidayLookup<Kind extends string>(
       map = merged.map;
       yearCache.set(year, map);
       jpCache.set(year, merged.jpDates);
+      sourceCache.set(year, merged.sources);
     }
     return map;
   }
@@ -2735,7 +2770,7 @@ export function createHolidayLookup<Kind extends string>(
       unconfirmedHolidayPolicy === "throw" &&
       !h.confirmed
     )
-      throw unconfirmedHolidayError(providers, h);
+      throw unconfirmedHolidayError(sourceCache.get(parseDate(date).year)!.get(date), h);
     return h;
   }
 
@@ -2862,7 +2897,8 @@ export const RECURRING_RULE_KEYS = [
  * @param options - The options as given; any value.
  * @returns The compiled schedule; undefined when `options` is not an options object. A result is returned even when
  *   errors were recorded. `weekdayValues` must have 7 entries; holidayPolicy defaults to "ignore"; the `calendar` of
- *   an nth-business-day rule must have the schedule's time zone (`time-zone-conflict`).
+ *   an nth-business-day rule must have the schedule's time zone (`time-zone-conflict`; a name that cannot be used is
+ *   `invalid-time-zone`).
  * @internal
  * @see decisions.md #6, #8
  */
@@ -2963,10 +2999,8 @@ export function compileScheduleOptions<Value, Kind extends string>(
   const zoneKnown = !c.issues.some((i) => i.severity === "error" && i.path === "timeZone");
   for (const rule of recurring) {
     if (rule.businessDays === null || !zoneKnown) continue;
-    const entry = (o["recurringRules"] as Record<string, unknown>[])[
-      Number(/\[(\d+)\]$/.exec(rule.path)![1])
-    ]!;
-    const tz = (entry["calendar"] as Calendar).timeZone;
+    // The time zone was read once and validated with the rule (Intl's name, as source.timeZone)
+    const tz = rule.calendarTimeZone!;
     if (!sameTimeZone(tz, source.timeZone)) {
       c.error(
         "time-zone-conflict",
@@ -2979,10 +3013,10 @@ export function compileScheduleOptions<Value, Kind extends string>(
 }
 
 /**
- * @internal Limit of the days searched back for the original day of a move and of the days examined in the
- * blocks of day-after / day-before rules (the length of a run of holidays and skipped weekdays; even Japan's
- * long holiday of 2019 was 10 days). The `expired` diagnostic also uses it as the farthest day a move of an
- * "after-holiday" rule can reach
+ * @internal Limit of the days searched back for the original day of a move by an "after-holiday" rule (the length
+ * of a run of holidays and skipped weekdays; even Japan's long holiday of 2019 was 10 days). The diagnostics also
+ * use it as the farthest day such a move can reach (`expired`) and as the run of holidays that makes a move out of
+ * reach. The walk of the day-after / day-before rules is limited to 7 days instead (matchPattern)
  */
 export const MAX_HOLIDAY_RUN = 31;
 /**

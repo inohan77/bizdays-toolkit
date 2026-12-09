@@ -187,6 +187,80 @@ test("cycle: 診断（覆われている・当てはまる日がない）", () =
 // kinds and keys of day-after and day-before-holiday rules (filtering by the neighbouring holiday)
 // ---------------------------------------------------------------------------
 
+test("cycle: 2^53 以上の周期と、起点からの日数を足すと丸まる周期でも、判定と診断が正しい（decisions.md の 14 番・31 番）", () => {
+  const days = ["2026-01-03", "2026-01-04", "2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08"];
+  const closed = (rules: { cycle: number; anchor: string; positions: number[] }[]) => {
+    const c = createCalendar({ closedRecurringRules: rules });
+    return days.filter((d) => !c.isBusinessDay(d));
+  };
+  const E = 2 ** 53 - 1;
+  // A safe cycle: a day after the anchor is not added to the cycle (it was rounded before 0.33.5)
+  assert.deepEqual(closed([{ cycle: E, anchor: "2026-01-05", positions: [3] }]), ["2026-01-07"]);
+  assert.deepEqual(closed([{ cycle: E, anchor: "2026-01-08", positions: [E] }]), ["2026-01-07"]);
+  assert.deepEqual(closed([{ cycle: E, anchor: "2026-01-05", positions: [E - 1] }]), [
+    "2026-01-03",
+  ]);
+  // Cycles that are not safe integers: a day before the anchor is compared by difference
+  for (const cycle of [2 ** 53, 2 ** 53 + 2, 1e21]) {
+    assert.deepEqual(
+      closed([{ cycle, anchor: "2026-01-05", positions: [1] }]),
+      ["2026-01-05"],
+      String(cycle),
+    );
+    assert.deepEqual(
+      closed([{ cycle, anchor: "2026-01-05", positions: [2] }]),
+      ["2026-01-06"],
+      String(cycle),
+    );
+  }
+  assert.deepEqual(closed([{ cycle: 2 ** 53, anchor: "2026-01-05", positions: [2 ** 53] }]), [
+    "2026-01-04",
+  ]);
+  // The diagnostics: a later rule whose removal changes a day is not shadowed (the cases that were before 0.33.5)
+  for (const rules of [
+    [
+      { cycle: E, anchor: "2026-01-08", positions: [1] },
+      { cycle: E, anchor: "2026-01-08", positions: [E] },
+    ],
+    [
+      { cycle: E, anchor: "2026-01-05", positions: [E - 2] },
+      { cycle: E, anchor: "2026-01-05", positions: [E] },
+    ],
+  ])
+    assert.deepEqual(codes({ closedRecurringRules: rules }), [], JSON.stringify(rules));
+  // A cycle of 2^53: the later rule [1, 2] closes 01-06 too, so it is not shadowed; the earlier [1] is redundant
+  assert.deepEqual(
+    codes({
+      closedRecurringRules: [
+        { cycle: 2 ** 53, anchor: "2026-01-05", positions: [1] },
+        { cycle: 2 ** 53, anchor: "2026-01-05", positions: [1, 2] },
+      ],
+    }),
+    [["redundant", "closedRecurringRules[0]", "closedRecurringRules[1]"]],
+  );
+  // Up to 2^52 the covering is still computed and reported as shadowed
+  assert.deepEqual(
+    codes({
+      closedRecurringRules: [
+        { cycle: 2 ** 52, anchor: "2026-01-05", positions: [1, 2] },
+        { cycle: 2 ** 52, anchor: "2026-01-05", positions: [1] },
+      ],
+    }),
+    [["shadowed", "closedRecurringRules[1]", "closedRecurringRules[0]"]],
+  );
+  // A very long interval is diagnosed without invalid-provider-data, with or without a holiday provider
+  for (const interval of [2 ** 53, 1e21, 1e308])
+    for (const holidayProvider of [undefined, jp])
+      assert.deepEqual(
+        codes({
+          holidayProvider,
+          closedRecurringRules: [{ weekday: 3, interval, anchor: "2026-01-07" }],
+        }),
+        [],
+        `${interval} ${holidayProvider?.id ?? "no provider"}`,
+      );
+});
+
 test("祝前日・祝日の翌日: keys・kinds は隣の祝日で絞る", () => {
   // The day before Chinese New Year in Singapore (2/17 and 2/18 in 2026)
   const cny = createCalendar({

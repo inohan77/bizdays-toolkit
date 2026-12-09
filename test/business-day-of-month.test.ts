@@ -261,7 +261,7 @@ test("第 n 営業日: 入力の誤り", () => {
       JSON.stringify(entry),
     );
   }
-  // Schedule: calendar is required, must be a created calendar and must have the same time zone
+  // Schedule: calendar is required, must be an object with isBusinessDay and timeZone, and must have the same time zone
   assert.throws(
     () =>
       createSchedule({

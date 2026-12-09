@@ -569,16 +569,15 @@ test("性質（0.32.9）: 呼ぶたびに答えや投げ方を変えるカレン
               return mode === "flip" ? calls % 2 === 0 : true;
             },
           };
+          // Every shape has specific dates before and after the effective periods (from 0.33.5 also shapes 0, 1 and
+          // 3: they hold the test of diagnose-unjudgeable.test.ts that was merged here)
           const options = {
             weekdayValues: week,
             recurringRules: shapes(unstable)[shape],
-            dates:
-              shape === 2
-                ? [
-                    { from: "1990-01-10", to: "1990-03-05", value: "a" },
-                    { date: "2040-06-15", value: "q" },
-                  ]
-                : undefined,
+            dates: [
+              { from: "1990-01-10", to: "1990-03-05", value: "a" },
+              { date: "2040-06-15", value: "q" },
+            ],
           };
           const label = `shape ${shape}, limit ${limit}, ${String(code)}, ${mode}`;
           let found: readonly { severity: string }[] = [];
