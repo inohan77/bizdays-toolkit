@@ -183,10 +183,6 @@ test("cycle: 診断（覆われている・当てはまる日がない）", () =
   );
 });
 
-// ---------------------------------------------------------------------------
-// kinds and keys of day-after and day-before-holiday rules (filtering by the neighbouring holiday)
-// ---------------------------------------------------------------------------
-
 test("cycle・interval の上限: 受け付ける日付の範囲の日数（3,287,182 日、interval は 469,597 週）まで作成でき、判定と診断が正しい。1 つ上と 0.33.5 で受けた大きい値は作成時に invalid-option（0.34.0。decisions.md の 14 番・31 番）", () => {
   const days = ["2026-01-03", "2026-01-04", "2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08"];
   const closed = (rules: { cycle: number; anchor: string; positions: number[] }[]) => {
@@ -244,6 +240,10 @@ test("cycle・interval の上限: 受け付ける日付の範囲の日数（3,28
   for (const interval of [469598, 2 ** 53, 1e21, 1e308])
     stopped({ weekday: 3, interval, anchor: "2026-01-07" }, "interval", "469597");
 });
+
+// ---------------------------------------------------------------------------
+// kinds and keys of day-after and day-before-holiday rules (filtering by the neighbouring holiday)
+// ---------------------------------------------------------------------------
 
 test("祝前日・祝日の翌日: keys・kinds は隣の祝日で絞る", () => {
   // The day before Chinese New Year in Singapore (2/17 and 2/18 in 2026)

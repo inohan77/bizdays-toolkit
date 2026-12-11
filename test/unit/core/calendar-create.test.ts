@@ -337,7 +337,7 @@ describe("buildCalendar", () => {
     assert.ok(Object.isFrozen(calendar));
     assert.equal(calendar.timeZone, "UTC");
     assert.equal(calendar.providers, lookup.providers);
-    // The provider objects as given, not the records read from them (decisions.md #24)
+    // The provider objects as given, not the records read from them (decisions.md #4)
     assert.deepEqual(calendar.providers, [provider]);
     assert.equal(calendar.outOfRangePolicy, "throw");
     assert.equal(calendar.unconfirmedHolidayPolicy, "accept");
