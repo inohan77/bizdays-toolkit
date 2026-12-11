@@ -126,7 +126,8 @@ test("仕様の条件の一覧: 一覧の条件が 0 件なら失敗し、一覧
     ["a condition is listed twice"],
   );
   // The list of the repository: no name twice, and the conditions of the inputs that 0.32.9 changed the
-  // handling of are listed
+  // handling of are listed (since 0.34.0 a basis made by this library that runs code of the caller takes the place
+  // of the copy of a created calendar)
   const listed = (
     JSON.parse(readFileSync("etc/promise-dimensions.json", "utf8")) as { conditions: string[] }
   ).conditions;
@@ -134,7 +135,8 @@ test("仕様の条件の一覧: 一覧の条件が 0 件なら失敗し、一覧
   for (const name of [
     "basis: throws TypeError",
     "basis: throws null",
-    "basis: a copy of a created calendar",
+    "basis: caller code",
+    "basis: caller code with holidays",
     "basis: supported years differ from those of the schedule",
     "basis: unconfirmedHolidayPolicy throw",
     "value: a getter that throws",

@@ -206,7 +206,7 @@ test("入力の誤り: 有効期間・周期", () => {
     [
       { weekday: 3, interval: 1, anchor: "2026-01-07" },
       "invalid-option",
-      /closedRecurringRules\[0\]\.interval: must be an integer of 2 or more/,
+      /closedRecurringRules\[0\]\.interval: must be an integer from 2 to 469597 \(weeks; a longer one does not repeat within the dates 1000-01-01 to 9999-12-31\)/,
     ],
     [{ weekday: 3, interval: 2.5, anchor: "2026-01-07" }, "invalid-option", /\.interval/],
     [

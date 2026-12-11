@@ -23,7 +23,6 @@ import { isOptionsObject } from "./options.ts";
 import { renameKeys, writtenKey } from "./renamed.ts";
 import {
   distinctTimeZones,
-  validateTimeZone,
   parseTimeOfDaySeconds,
   toCivil,
   type CivilDateTime,
@@ -49,6 +48,8 @@ import {
   compileRecurringRules,
   createHolidayLookup,
   infoOfSchedule,
+  isOwned,
+  MADE_CALENDAR,
   PARTS,
   partsHolder,
   partsOf,
@@ -1087,9 +1088,9 @@ export function buildCalendar<Kind extends string>(
   const dateOf = lookup.dateOf;
   const core: CalendarCore = { isOpen, searchDayLimit };
 
-  // The parts are inherited from the origin (a schedule, a combined lookup). Without parts in the origin the
-  // holder is empty (the diagnostics treat the content as unknown)
-  const parts = partsHolder(partsOf(lookup));
+  // The parts are inherited from the origin (a schedule, a combined lookup); every caller passes an origin
+  // made by this library, so the holder has its contents
+  const parts = partsHolder(partsOf(lookup)!, "calendar");
   const calendar: Calendar<Kind> & { readonly [PARTS]: PartsHolder } = {
     [PARTS]: parts,
     timeZone: lookup.timeZone,
@@ -1207,27 +1208,14 @@ export const adjustOptions = (options: unknown, what: string): AdjustOptions =>
   optionsObject(options, what, undefined, true) as unknown as AdjustOptions;
 
 /**
- * Whether a value has the shape of a calendar: an object with functions `dayInfoOn` and `isBusinessDay`, a string
- * `timeZone` and an array `providers`. Objects not created by this library pass too.
- * @internal
- */
-export const isCalendarLike = (v: unknown): v is Calendar =>
-  typeof v === "object" &&
-  v !== null &&
-  typeof (v as Calendar).dayInfoOn === "function" &&
-  typeof (v as Calendar).isBusinessDay === "function" &&
-  typeof (v as Calendar).timeZone === "string" &&
-  Array.isArray((v as Calendar).providers);
-
-/**
  * Validates the arguments of {@link combineCalendars}.
  * @param calendars - The argument as given.
  * @param options - The argument as given (old key names are read as the new ones).
  * @returns `list`: a frozen copy of the calendars; `mode`; `searchDayLimit` (default 3660); `zone`: the common
  *   time zone (the name Intl returns for the first calendar).
- * @throws RangeError `invalid-argument` (not an array of two or more distinct calendars), `invalid-option`
- *   (options that are not an object, or with a wrong `open` or `searchDayLimit`), `invalid-time-zone` (a calendar
- *   whose `timeZone` is not usable), `time-zone-conflict`.
+ * @throws RangeError `invalid-argument` (not an array of two or more distinct calendars made by this copy of the
+ *   library), `invalid-option` (options that are not an object, or with a wrong `open` or `searchDayLimit`),
+ *   `time-zone-conflict`.
  * @internal
  * @see decisions.md #4, #6
  */
@@ -1248,8 +1236,8 @@ export function checkCombineArguments<Kind extends string>(
   // (forEach skips holes. decisions.md #6)
   const list = Object.freeze(Array.from(calendars));
   list.forEach((c, i) => {
-    if (!isCalendarLike(c))
-      throw rangeError("invalid-argument", `calendars[${i}] is not a calendar`);
+    if (!isOwned(c, "calendar"))
+      throw rangeError("invalid-argument", `calendars[${i}] is not ${MADE_CALENDAR}`);
     if (list.indexOf(c) !== i) {
       throw rangeError(
         "invalid-argument",
@@ -1272,18 +1260,8 @@ export function checkCombineArguments<Kind extends string>(
   if (!Number.isInteger(searchDayLimit) || searchDayLimit < 1) {
     throw rangeError("invalid-option", "searchDayLimit must be a positive integer");
   }
-  const zones = distinctTimeZones(
-    list.map((c, i) => {
-      try {
-        return validateTimeZone(c.timeZone);
-      } catch {
-        throw rangeError(
-          "invalid-time-zone",
-          `calendars[${i}].timeZone: Invalid time zone: ${describeValue(c.timeZone)}`,
-        );
-      }
-    }),
-  );
+  // The calendars were made by this library, so their time zones are already the names Intl returns
+  const zones = distinctTimeZones(list.map((c) => c.timeZone));
   if (zones.length > 1) {
     throw rangeError(
       "time-zone-conflict",
@@ -1381,9 +1359,9 @@ export function combinedDayInfo<Kind extends string>(
  *   the combined result, its index as `decidedBy`, and the chain of indexes through nested combinations as
  *   `decidedByPath`. Holidays are taken per date from the first calendar that has one. A combined calendar can be
  *   combined again; it cannot be diagnosed (diagnose the options of its parts).
- * @throws RangeError `invalid-argument` when `calendars` is not an array of two or more calendars or contains the
- *   same calendar twice; `invalid-option` for invalid options; `invalid-time-zone` when the time zone of a calendar
- *   is not usable; `time-zone-conflict` when the time zones differ.
+ * @throws RangeError `invalid-argument` when `calendars` is not an array of two or more calendars made by this
+ *   copy of the library or contains the same calendar twice; `invalid-option` for invalid options;
+ *   `time-zone-conflict` when the time zones differ.
  * @public
  * @see decisions.md #4, #6, #17
  */
@@ -1399,7 +1377,8 @@ export function combineCalendars<Kind extends string = string>(
   // member calendars (applying one policy to the union would apply a calendar's policy to providers that belong
   // only to another calendar and throw on a day on which no member calendar throws. decisions.md #17)
   const base = createHolidayLookup<Kind>({
-    providers: Object.freeze(providers),
+    providers: [],
+    shown: Object.freeze(providers),
     timeZone: zone,
     outOfRangePolicy: list.every((c) => c.outOfRangePolicy === "ignore") ? "ignore" : "throw",
     unconfirmedHolidayPolicy: list.some((c) => c.unconfirmedHolidayPolicy === "throw")
@@ -1420,7 +1399,7 @@ export function combineCalendars<Kind extends string = string>(
   });
   // The combined lookup holds the array of member calendars as its parts (buildCalendar passes them on to the
   // combined calendar)
-  const parts = partsHolder(list);
+  const parts = partsHolder(list, "lookup");
   const lookup: HolidayLookup<Kind> & { readonly [PARTS]: PartsHolder } = {
     ...base,
     [PARTS]: parts,
@@ -1487,10 +1466,12 @@ export function createCalendarFromSchedule<Value, Kind extends string = string>(
   options?: CalendarFromScheduleOptions,
 ): Calendar<Kind> {
   // null, numbers and the like stop before the internal mark is read (reading it would fail with a TypeError)
-  const info =
-    typeof schedule === "object" && schedule !== null ? infoOfSchedule(schedule) : undefined;
+  const info = isOwned(schedule, "schedule") ? infoOfSchedule(schedule) : undefined;
   if (info === undefined) {
-    throw rangeError("invalid-argument", "schedule must be a schedule created by createSchedule");
+    throw rangeError(
+      "invalid-argument",
+      "schedule must be a schedule made by createSchedule of this copy of bizdays-toolkit",
+    );
   }
   if (typeof isOpen !== "function") {
     throw rangeError("invalid-argument", "isOpen must be a function (value) => boolean");

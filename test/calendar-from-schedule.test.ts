@@ -170,10 +170,16 @@ test("スケジュールからのカレンダー: 入力の誤り・searchDayLim
     [
       () => createCalendarFromSchedule({} as never, () => true),
       "invalid-argument",
-      /schedule must be a schedule created by createSchedule/,
+      /^schedule must be a schedule made by createSchedule of this copy of bizdays-toolkit$/,
     ],
     [
       () => createCalendarFromSchedule(calendar as never, () => true),
+      "invalid-argument",
+      /schedule must be/,
+    ],
+    // A copy of a schedule (it held the internal mark until 0.33.5) is stopped too (0.34.0)
+    [
+      () => createCalendarFromSchedule({ ...hours } as never, () => true),
       "invalid-argument",
       /schedule must be/,
     ],

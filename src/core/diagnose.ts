@@ -33,7 +33,7 @@ import {
 import { compileCalendarOptions, type CalendarOptions } from "./calendar.ts";
 import {
   internalError,
-  InternalError,
+  isBizdaysError,
   describeValue,
   IssueCollector,
   rangeError,
@@ -45,7 +45,9 @@ import {
   compileScheduleOptions,
   createBasis,
   createDateRuleFinder,
+  callProvider,
   createHolidayLookup,
+  isProviderThrown,
   createResolver,
   lostShiftMessage,
   throwLostShift,
@@ -63,6 +65,7 @@ import {
   type DateRule,
   type DecidingRule,
   type HolidaySource,
+  type ProviderRecord,
   type RecurringRuleCompiled,
   type ScheduleOptions,
   isHolidayBasedRule,
@@ -70,7 +73,7 @@ import {
   dateOfDayNumber,
   dayNumberOf,
 } from "./schedule.ts";
-import type { Holiday, HolidayProvider } from "./types.ts";
+import type { Holiday } from "./types.ts";
 
 // ------------------------------------------------------------
 // Public types
@@ -300,12 +303,59 @@ export function scopeNote(from: number | null, to: number | null, cycle = Infini
  * Whether `error` is the `holiday-run-too-long` RangeError (an "after-holiday" day that cannot be moved).
  * The scans treat a day that throws it as a day that cannot be judged.
  * @param error - A caught value.
- * @returns true for that error code.
+ * @returns true for that error code, thrown by this library itself ({@link libraryCode}).
  * @internal
  * @see decisions.md #17
  */
 export const isLostShift = (error: unknown): boolean =>
-  (error as { code?: unknown } | null)?.code === "holiday-run-too-long";
+  libraryCode(error) === "holiday-run-too-long";
+
+/**
+ * The code of an error this library threw itself: an error of this library that no provider's code threw (a provider
+ * that passes on another provider's `out-of-range` throws the provider's error, whatever its code).
+ * @param error - A caught value.
+ * @returns The code, or undefined for anything else.
+ * @internal
+ * @see decisions.md #30
+ */
+export const libraryCode = (error: unknown): string | undefined =>
+  // The mark is looked up first: it compares identity only, while isBizdaysError reads the value (a revoked Proxy
+  // a provider threw would throw there)
+  !isProviderThrown(error) && isBizdaysError(error) ? error.code : undefined;
+
+/**
+ * Text form of a value thrown by code of the caller (a holiday provider), for a diagnostic: the message of an Error,
+ * otherwise String(). A value without a string form, or one whose message or conversion throws, is shown by its
+ * type ("an object that cannot be shown"), so showing an error of a provider does not make the diagnostics throw
+ * (decisions.md #30).
+ * @param value - The thrown value.
+ * @param prefix - Text put before the text of a value that is not an Error.
+ * @returns The text.
+ * @internal
+ */
+export function thrownText(value: unknown, prefix = ""): string {
+  try {
+    return value instanceof Error ? String(value.message) : `${prefix}${String(value)}`;
+  } catch {
+    // A value without a string form (Object.create(null), a Proxy or getter that throws, a revoked Proxy)
+    const type = typeof value;
+    return `${prefix}${/^[aeiou]/.test(type) ? "an" : "a"} ${type} that cannot be shown`;
+  }
+}
+
+/**
+ * Passes on a caught value unless it is an error of this library (it has a code) or a value a holiday provider's code
+ * threw. The rest (a stack overflow outside a provider, a defect) is not read as a day that cannot be judged or as a
+ * provider error.
+ * @param error - A caught value.
+ * @throws The value itself when it is neither.
+ * @internal
+ * @see decisions.md #30
+ */
+export function expectedOnly(error: unknown): void {
+  // The mark first, as in libraryCode
+  if (!isProviderThrown(error) && !isBizdaysError(error)) throw error;
+}
 
 /**
  * Number of days by which the days a rule looks at can leave a provider's supported years (counted from the end
@@ -328,7 +378,7 @@ const PROVIDER_EDGE_DAYS = 367;
  * @see decisions.md #17
  */
 export const atEdge = (n: number, error: unknown, window: Window | undefined): boolean => {
-  if ((error as { code?: unknown } | null)?.code !== "out-of-range" || !window) return false;
+  if (libraryCode(error) !== "out-of-range" || !window) return false;
   const first = window.ranges[0]!.from;
   const last = window.ranges[window.ranges.length - 1]!.to;
   return n < first + PROVIDER_EDGE_DAYS || n > last - PROVIDER_EDGE_DAYS;
@@ -357,11 +407,8 @@ export const lcm = (a: number, b: number): number => (a / gcd(a, b)) * b;
 export function patternCycle(rules: readonly RecurringRuleCompiled<unknown>[]): number {
   let days = 7;
   for (const rule of rules) {
-    // A period that is not a safe integer (7 * interval can be Infinity) is longer than the range: it is the whole
-    // range without lcm, whose remainders would be NaN (decisions.md #31)
-    for (const period of [rule.interval === null ? null : 7 * rule.interval, rule.cycle])
-      if (period !== null)
-        days = Number.isSafeInteger(period) ? Math.min(lcm(days, period), RANGE_DAYS) : RANGE_DAYS;
+    if (rule.interval !== null) days = Math.min(lcm(days, 7 * rule.interval), RANGE_DAYS);
+    if (rule.cycle !== null) days = Math.min(lcm(days, rule.cycle), RANGE_DAYS);
   }
   return Math.min(lcm(PATTERN_DAYS, days), RANGE_DAYS);
 }
@@ -408,14 +455,17 @@ export const dayOfYear = (year: number, last: boolean): number =>
  * @param inside - Output, appended to: `edges` (first day of each new section: both ends of effective periods,
  *   of specific dates and of the providers' supported years), `spans` (providers' supported years) and `rules`
  *   (recurring rules).
- * @returns false when a calendar's contents are unknown (not created by this library); `inside` may then be partial.
  * @internal
- * @see decisions.md #31
+ * @see decisions.md #18, #31
  */
-export function collectBasis(calendar: object, inside: BasisInside): boolean {
-  const parts = partsOf(calendar);
-  if (parts === undefined) return false;
-  if (Array.isArray(parts)) return parts.every((c: object) => collectBasis(c, inside));
+export function collectBasis(calendar: object, inside: BasisInside): void {
+  // A basis is a calendar made by this library, which always holds its parts: the compiled rules, or the member
+  // calendars of a combination (other objects are stopped at creation; decisions.md #18)
+  const parts = partsOf(calendar)!;
+  if (Array.isArray(parts)) {
+    for (const c of parts) collectBasis(c, inside);
+    return;
+  }
   const { source, annual, recurring, dates } = parts as CompiledSchedule<unknown, string>;
   // Providers' supported years: examined in full, and both ends are boundaries too (with "ignore" the outside
   // is another section without holidays; with "throw" it is a section in which the basis throws. When a section
@@ -433,7 +483,7 @@ export function collectBasis(calendar: object, inside: BasisInside): boolean {
   }
   for (const r of dates) inside.edges.push(r.from, r.to + 1);
   inside.rules.push(...recurring);
-  return recurring.every((r) => r.calendar === null || collectBasis(r.calendar, inside));
+  for (const r of recurring) if (r.calendar !== null) collectBasis(r.calendar, inside);
 }
 
 /**
@@ -464,7 +514,6 @@ export function judgeableSpan(source: HolidaySource<string>): Range {
  * each side of every boundary represents the section; a section shorter than a cycle is examined in full, and
  * years with holidays are examined in full. The returned ranges are the union of the following, clipped to the
  * span and merged:
- * - `full`: the whole span, and nothing else;
  * - without providers: `cycle` days from 2001-01-01, or the whole span when they do not fit into it;
  * - with providers: the supported years ("throw": the years all providers support; "ignore": first to last
  *   supported year), and with "ignore" one cycle before and after them (days without holidays);
@@ -476,8 +525,7 @@ export function judgeableSpan(source: HolidaySource<string>): Range {
  * @param source - Providers and outOfRangePolicy.
  * @param rules - Annual and recurring rules (only effective periods are read).
  * @param cycle - Pattern cycle in days ({@link patternCycle}).
- * @param inside - Inputs collected from the counting-basis calendars, if all are known.
- * @param full - true to return the whole span (used when the contents of a basis calendar are unknown).
+ * @param inside - Inputs collected from the counting-basis calendars.
  * @returns `ranges` (sorted, disjoint, non-adjacent) and `label` (the years of the ranges without the edge
  *   days, for messages); undefined when the span is empty.
  * @internal
@@ -488,7 +536,6 @@ export function scanWindow(
   rules: readonly (CompiledPeriod & { readonly path: string })[],
   cycle: number,
   inside?: BasisInside,
-  full = false,
 ): Window | undefined {
   const span = judgeableSpan(source);
   if (span.from > span.to) return undefined;
@@ -505,9 +552,7 @@ export function scanWindow(
       { from: after, to: after + cycle - 1 },
     ];
   };
-  if (full) {
-    ranges.push(span);
-  } else if (source.providers.length === 0) {
+  if (source.providers.length === 0) {
     const to = PATTERN_FROM + cycle - 1;
     ranges.push(to <= span.to ? { from: PATTERN_FROM, to } : span);
   } else {
@@ -520,23 +565,21 @@ export function scanWindow(
     // after the supported years (days without holidays)
     if (ignore) ranges.push(...around(from), ...around(to + 1));
   }
-  if (!full) {
-    for (const rule of rules) {
-      if (rule.effectiveFrom === null && rule.effectiveTo === null) continue;
-      const period = inDiagnosticRange(rule.effectiveFrom, rule.effectiveTo);
-      if (period) ranges.push(period);
-      // The outside of an effective period (after the rule ends, before it starts) gets one cycle too: another
-      // rule may take effect only there
-      if (rule.effectiveFrom !== null) ranges.push(...around(rule.effectiveFrom));
-      if (rule.effectiveTo !== null) ranges.push(...around(rule.effectiveTo + 1));
-    }
-    // Inside the basis calendar of nth-business-day rules: one cycle before and after each boundary (both ends
-    // of effective periods, specific dates and providers' supported years), and the years with holidays
-    // (providers' supported years) in full
-    if (inside) {
-      for (const e of inside.edges) ranges.push(...around(e));
-      ranges.push(...inside.spans);
-    }
+  for (const rule of rules) {
+    if (rule.effectiveFrom === null && rule.effectiveTo === null) continue;
+    const period = inDiagnosticRange(rule.effectiveFrom, rule.effectiveTo);
+    if (period) ranges.push(period);
+    // The outside of an effective period (after the rule ends, before it starts) gets one cycle too: another
+    // rule may take effect only there
+    if (rule.effectiveFrom !== null) ranges.push(...around(rule.effectiveFrom));
+    if (rule.effectiveTo !== null) ranges.push(...around(rule.effectiveTo + 1));
+  }
+  // Inside the basis calendar of nth-business-day rules: one cycle before and after each boundary (both ends
+  // of effective periods, specific dates and providers' supported years), and the years with holidays
+  // (providers' supported years) in full
+  if (inside) {
+    for (const e of inside.edges) ranges.push(...around(e));
+    ranges.push(...inside.spans);
   }
   /**
    * Clips ranges to the span, drops empty ones, sorts them and merges overlapping or adjacent ones.
@@ -559,8 +602,7 @@ export function scanWindow(
  * Window scanned by the rule diagnostics (`shadowed`, `never-matches`, `redundant`, `no-business-day`).
  * @param compiled - Compiled options (source, annual and recurring rules).
  * @returns The window of {@link scanWindow} including the inside of the counting-basis calendars, or undefined
- *   when no day can be judged. When a basis calendar has unknown contents (not created by this library), the
- *   window is the whole {@link judgeableSpan}: every day is examined, so nothing needs to be known about it.
+ *   when no day can be judged.
  * @internal
  * @see decisions.md #31
  */
@@ -569,12 +611,10 @@ export function rulesScanWindow(
 ): Window | undefined {
   const source = compiled.source as HolidaySource<string>;
   const inside: BasisInside = { edges: [], spans: [], rules: [] };
-  const known = compiled.recurring.every(
-    (r) => r.calendar === null || collectBasis(r.calendar, inside),
-  );
+  for (const r of compiled.recurring) if (r.calendar !== null) collectBasis(r.calendar, inside);
   // The cycles inside the bases are part of the length in which everything aligns
   const cycle = patternCycle([...compiled.recurring, ...inside.rules]);
-  return scanWindow(source, [...compiled.annual, ...compiled.recurring], cycle, inside, !known);
+  return scanWindow(source, [...compiled.annual, ...compiled.recurring], cycle, inside);
 }
 
 /**
@@ -708,8 +748,7 @@ export function intervalCovers(
  * separately).
  * Precondition: both rules have `cycle`, `positions` and `anchor`.
  * @returns true when later.cycle is a multiple of earlier.cycle and every position of `later` falls on a position of
- *   `earlier`. false when the later cycle is over 2^52: the sums below would be rounded (false does not report
- *   `shadowed`; decisions.md #31).
+ *   `earlier`.
  * @internal
  */
 export function cycleCovers(
@@ -717,8 +756,6 @@ export function cycleCovers(
   later: RecurringRuleCompiled<unknown>,
 ): boolean {
   const e = earlier.cycle!;
-  // later.cycle is a multiple of e when it covers, so it is the larger of the two
-  if (later.cycle! > 2 ** 52) return false;
   if (later.cycle! % e !== 0) return false;
   return [...later.positions!].every((position) => {
     const offset = (later.anchor! + position - 1 - earlier.anchor!) % e;
@@ -871,6 +908,7 @@ export function checkProviderData(c: IssueCollector, source: HolidaySource<strin
     const lookup = createHolidayLookup({
       ...source,
       providers: [provider],
+      shown: [],
       outOfRangePolicy: "ignore",
     });
     const from = Math.max(provider.supportedYears.from, DIAGNOSTIC_YEARS.from);
@@ -878,12 +916,9 @@ export function checkProviderData(c: IssueCollector, source: HolidaySource<strin
     try {
       for (let y = from; y <= to; y++) lookup.holidaysInYear(y);
     } catch (error) {
+      expectedOnly(error);
       ok = false;
-      c.error(
-        "invalid-provider-data",
-        path,
-        error instanceof Error ? error.message : `Holiday provider threw ${String(error)}`,
-      );
+      c.error("invalid-provider-data", path, thrownText(error, "Holiday provider threw "));
     }
   });
   return ok;
@@ -902,10 +937,11 @@ const UNJUDGED_MONTH: readonly number[] = Object.freeze([]);
  * instead of throwing.
  * - Any exception counts, whatever it is: the day cannot be judged, as when the basis is outside its supported
  *   years. The diagnostics report problems of the options they are given; what is wrong inside a basis calendar
- *   (or an object shaped like a calendar) is reported when that calendar's own options are diagnosed.
+ *   is reported when that calendar's own options are diagnosed.
  * - The first outcome of a month (its business days, or that it threw) is kept and used for the rest of the
- *   diagnosis, so an object shaped like a calendar that answers differently from call to call is seen as one
- *   consistent basis.
+ *   diagnosis: a basis calendar runs code of the caller (its holiday providers, the isOpen of a calendar made from
+ *   a schedule), which may answer differently from call to call, and the basis is still seen as one consistent
+ *   basis.
  * @param compiled - Compiled options.
  * @param unknownMonths - Output: months (year × 12 + month - 1) in which a basis threw.
  * @returns `compiled` itself when no rule has a basis calendar; otherwise a copy with wrapped bases.
@@ -966,7 +1002,7 @@ export interface Unjudgeable {
 /**
  * Days of the window on which the result of some rule with a basis calendar is unknown because the basis
  * throws (any exception: outside the supported years, an unconfirmed holiday, a move out of reach, or an error
- * of an object shaped like a calendar). Computed without evaluating rules.
+ * of code of the caller inside it: a holiday provider, an isOpen). Computed without evaluating rules.
  * - month rule: days of (effective period ∩ window) in a selected month in which the basis throws;
  * - week rule: the 7 days of each week (by weekStart) touching (effective period ∩ window) that contains a
  *   day of a selected month, when the basis throws in a month of one of the 7 days.
@@ -1274,7 +1310,7 @@ export function analyze<Value, Kind extends string>(
   // Rules that are unsure get no never-matches / redundant and are not removed by the sequential removal
   // (decisions.md #31)
   // The bases are guarded first, so that the months found here and the months the rules see later are the same
-  // evaluations (an object shaped like a calendar may answer differently from call to call)
+  // evaluations (code of the caller inside a basis may answer differently from call to call)
   const recorded = new Set<number>();
   const compiled = guardBases(original, recorded);
   const window = rulesScanWindow(original);
@@ -1620,7 +1656,8 @@ export function holidayOfSafe<Kind extends string>(
 ): Holiday<string> | undefined {
   try {
     return lookup.holidayOfDate(date);
-  } catch {
+  } catch (error) {
+    expectedOnly(error);
     return undefined;
   }
 }
@@ -1672,7 +1709,8 @@ export function businessDayRuleMatches<Value, Kind extends string>(
         (basisNoDates !== basis &&
           !inRanges(dateUnits, n) &&
           matchPattern(rule, date, undefined, basisNoDates));
-    } catch {
+    } catch (error) {
+      expectedOnly(error);
       found = false;
     }
     return found;
@@ -2027,7 +2065,7 @@ export function reportClosedToEdges<Value, Kind extends string>(
     try {
       if (noDates(dateOfDayNumber(n)).day.value === true) return;
     } catch (error) {
-      if (error instanceof InternalError) throw error;
+      expectedOnly(error);
       return;
     }
   }
@@ -2088,7 +2126,8 @@ export function originalOf<Value, Kind extends string>(
       let value: unknown;
       try {
         value = resolve(dateOfDayNumber(n)).day.value;
-      } catch {
+      } catch (error) {
+        expectedOnly(error);
         value = FAILED;
       }
       values.set(n, value);
@@ -2113,7 +2152,8 @@ export function throwsUnconfirmed<Value, Kind extends string>(
     resolve(dateOfDayNumber(n));
     return false;
   } catch (error) {
-    return (error as { code?: unknown } | null)?.code === "unconfirmed-holiday";
+    expectedOnly(error);
+    return libraryCode(error) === "unconfirmed-holiday";
   }
 }
 
@@ -2181,7 +2221,8 @@ export function removalKeeps<Value, Kind extends string>(
     let value: unknown;
     try {
       value = resolve(dateOfDayNumber(n)).day.value;
-    } catch {
+    } catch (error) {
+      expectedOnly(error);
       value = FAILED;
     }
     const before = original(n);
@@ -2283,7 +2324,8 @@ export function dateRemoval<Value, Kind extends string>(
     let decidedBy: DecidingRule<Value> | null;
     try {
       decidedBy = resolve(dateOfDayNumber(n)).rule;
-    } catch {
+    } catch (error) {
+      expectedOnly(error);
       continue;
     }
     checked++;
@@ -2426,7 +2468,8 @@ export function reportRedundant<Value, Kind extends string>(ctx: RuleContext<Val
         let by: DecidingRule<Value> | null;
         try {
           by = resolveNow(dateOfDayNumber(n)).rule;
-        } catch {
+        } catch (error) {
+          expectedOnly(error);
           unjudged.add(n);
           return;
         }
@@ -2591,8 +2634,7 @@ export function analyzeRules<Value, Kind extends string>(
  * Whether the holidays every provider involved returns are confirmed through `year`: the providers of the
  * options and, for an nth-business-day rule with a basis calendar, the providers of that calendar (and of the
  * bases inside it). A provider without `confirmedThrough` counts as confirmed only when it returns no holiday with
- * `confirmed: false` from `from` to `year` (0.33.1; it counted as confirmed in every year before). A basis whose
- * contents are unknown (not created by this library) is never confirmed.
+ * `confirmed: false` from `from` to `year` (0.33.1; it counted as confirmed in every year before).
  * @param source - Providers of the options.
  * @param calendar - The basis calendar of the rule, or null.
  * @param year - Last year that must be confirmed.
@@ -2615,8 +2657,8 @@ export function holidaysConfirmedThrough(
   )
     return false;
   if (calendar === null) return true;
-  const parts = partsOf(calendar);
-  if (parts === undefined) return false;
+  // A calendar made by this library always holds its parts (decisions.md #18)
+  const parts = partsOf(calendar)!;
   if (Array.isArray(parts))
     return parts.every((p: object) =>
       holidaysConfirmedThrough({ providers: [] } as never, p, year, from),
@@ -2645,14 +2687,17 @@ export function holidaysConfirmedThrough(
  * @see decisions.md #24
  */
 export function returnsPrediction(
-  provider: HolidayProvider<string>,
+  provider: ProviderRecord<string>,
   from: number,
   to: number,
 ): boolean {
   const last = Math.min(to, provider.supportedYears.to);
   for (let y = Math.max(from, provider.supportedYears.from); y <= last; y++) {
+    // Only the provider's code runs here (the call and the reading of what it returned): whatever it throws is its
+    // error (decisions.md #30)
     try {
-      if (provider.holidaysInYear(y).some((h) => h.confirmed === false)) return true;
+      if ((callProvider(provider, y) as readonly Holiday[]).some((h) => h.confirmed === false))
+        return true;
     } catch {
       return true;
     }
@@ -2743,7 +2788,7 @@ export function reportNoMoreMatches<Value, Kind extends string>(
                 matchPattern(rule, date, undefined, basisNoDates))
             : matchPattern(rule, date);
       } catch (error) {
-        if (error instanceof InternalError) throw error;
+        expectedOnly(error);
         found = true;
       }
     }
@@ -2789,7 +2834,7 @@ export function moveBlockStart<Kind extends string>(
       )
         return n + 1;
     } catch (error) {
-      if (error instanceof InternalError) throw error;
+      expectedOnly(error);
       return null;
     }
   }
@@ -2975,7 +3020,8 @@ export function checkUnconfirmedOption<Value, Kind extends string>(
  *   unconfirmedHolidayPolicy check and the rule diagnostics; if a provider throws during the rule diagnostics,
  *   their partial issues are replaced by one error at "holidayProvider" (`out-of-range` or `invalid-provider-data`).
  *   Adds "did you mean" suggestions to unknown-key messages.
- * @throws InternalError on a defect of the diagnostics themselves.
+ * @throws InternalError on a defect of the diagnostics themselves; a value that is neither an error of this library
+ *   nor thrown by a provider's code (a stack overflow outside a provider) is passed on unchanged.
  * @internal
  */
 export function run<Value, Kind extends string>(
@@ -2990,12 +3036,6 @@ export function run<Value, Kind extends string>(
     checkUnconfirmedOption(c, compiled);
     const source = compiled.source as HolidaySource<string>;
     const before = c.issues.length;
-    // Without a holiday provider and a counting basis, no code of the caller runs in the rule diagnostics but the
-    // comparison of values, which catches its own errors (sameValue): what reaches the catch below is then not a
-    // provider error but a defect of the diagnostics, or a stack used up because the caller's stack was already
-    // deep (decisions.md #30)
-    const callsCaller =
-      compiled.source.providers.length > 0 || compiled.recurring.some((r) => r.calendar !== null);
     try {
       if (providersDisjoint(source)) {
         // No day can be judged: the rule and date checks are not run (they would have no meaning, and the fixes
@@ -3026,21 +3066,24 @@ export function run<Value, Kind extends string>(
         }
       }
     } catch (error) {
-      // A defect would be hidden if reported as a provider error, so it is rethrown
-      if (error instanceof InternalError) throw error;
-      if (!callsCaller)
+      // A defect or a stack overflow outside a provider would be hidden if reported as a provider error, so it is
+      // passed on (decisions.md #30)
+      expectedOnly(error);
+      // Without a holiday provider nothing in the try runs code of the caller or reads data of a provider (the
+      // counting calendars are guarded by guardBases), so an error of this library here is a defect: thrown as the
+      // internal error, not shown as an error of a provider or passed on with a code (decisions.md #30)
+      if (source.providers.length === 0)
         throw internalError(
-          `the rule diagnostics threw without a holiday provider or a counting calendar: ${error instanceof Error ? error.message : String(error)}`,
-          error,
+          `the rule diagnostics threw without a holiday provider: ${libraryCode(error) ?? "no code"}: ${thrownText(error)}`,
         );
       // The intermediate results of the diagnostics between rules cannot be trusted after a provider error and
       // are discarded
       c.issues.length = before;
-      const code = (error as { code?: unknown } | null)?.code;
+      // An out-of-range thrown inside a provider (one that calls another provider) is the provider's error
       c.error(
-        code === "out-of-range" ? "out-of-range" : "invalid-provider-data",
+        libraryCode(error) === "out-of-range" ? "out-of-range" : "invalid-provider-data",
         "holidayProvider",
-        error instanceof Error ? error.message : String(error),
+        thrownText(error, "Holiday provider threw "),
       );
     }
   }

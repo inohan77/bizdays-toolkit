@@ -4,17 +4,40 @@
 import { execFileSync } from "node:child_process";
 
 /**
- * The environment for git: messages in English, and without GIT_DIR and GIT_WORK_TREE (set inside git hooks and
- * `git rebase --exec`), which would make git answer for that repository wherever it runs.
+ * The variables that move the repository git reads: those `git rev-parse --local-env-vars` lists (git 2.43), except
+ * the ones of its settings (GIT_CONFIG, GIT_CONFIG_PARAMETERS, GIT_CONFIG_COUNT, which carry safe.directory), and
+ * GIT_NAMESPACE and GIT_CEILING_DIRECTORIES. test/tools/git-work-tree.test.ts compares it with the list of the git
+ * that runs the tests.
+ */
+export const GIT_LOCATION_VARIABLES: readonly string[] = [
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_IMPLICIT_WORK_TREE",
+  "GIT_COMMON_DIR",
+  "GIT_INDEX_FILE",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_GRAFT_FILE",
+  "GIT_NO_REPLACE_OBJECTS",
+  "GIT_REPLACE_REF_BASE",
+  "GIT_PREFIX",
+  "GIT_SHALLOW_FILE",
+  "GIT_NAMESPACE",
+  "GIT_CEILING_DIRECTORIES",
+];
+
+/**
+ * The environment for git: messages in English, and without the variables that move the repository git reads
+ * (GIT_DIR and GIT_WORK_TREE, set inside git hooks and `git rebase --exec`; GIT_COMMON_DIR, GIT_INDEX_FILE and the
+ * others of {@link GIT_LOCATION_VARIABLES}), which would make git answer for that repository wherever it runs. The
+ * variables of its settings (GIT_CONFIG_*) are kept.
  * @param ceiling - A directory git does not look into or above for a repository (GIT_CEILING_DIRECTORIES; for the
  *   tests, whose temporary directory may lie inside a repository of the machine, such as a home directory that is
  *   one); none when omitted.
  */
 export function gitEnv(ceiling?: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, LC_ALL: "C", LANGUAGE: "C" };
-  delete env["GIT_DIR"];
-  delete env["GIT_WORK_TREE"];
-  delete env["GIT_CEILING_DIRECTORIES"];
+  for (const name of GIT_LOCATION_VARIABLES) delete env[name];
   if (ceiling !== undefined) env["GIT_CEILING_DIRECTORIES"] = ceiling;
   return env;
 }

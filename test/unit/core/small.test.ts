@@ -13,8 +13,9 @@ import {
   typeError,
   withCode,
   withoutUndefined,
+  type InternalErrorName,
 } from "../../../src/core/errors.ts";
-import { checkNames } from "../../../src/core/names.ts";
+import { checkNames, readNames } from "../../../src/core/names.ts";
 import { isOptionsObject } from "../../../src/core/options.ts";
 import { conflict, join, renameKeys, renameValue, writtenKey } from "../../../src/core/renamed.ts";
 
@@ -279,12 +280,34 @@ describe("typeError", () => {
 });
 
 describe("internalError", () => {
-  test("an InternalError with the prefixed message and without a code", () => {
+  test("an InternalError named by InternalErrorName, with the prefixed message and without a code", () => {
     const error = internalError("broken");
     assert.ok(error instanceof InternalError);
-    assert.equal(error.name, "InternalError");
+    // The published type and the value at run time are the same name (the type is checked by check-names)
+    const name: InternalErrorName = error.name;
+    assert.equal(name, "BizdaysInternalError" satisfies InternalErrorName);
     assert.equal(error.message, "bizdays-toolkit internal error: broken");
     assert.equal("code" in error, false);
+    assert.equal(isBizdaysError(error), false);
+    // Not the name of an error of the runtime (Firefox names a stack overflow "InternalError")
+    assert.notEqual(name, "InternalError");
+  });
+});
+
+describe("readNames", () => {
+  test("the entries, read once; the reason of checkNames when invalid", () => {
+    let reads = 0;
+    const names = Object.defineProperty({ en: "x" }, "ja", {
+      enumerable: true,
+      get: () => (reads++, "元日"),
+    });
+    assert.deepEqual(readNames(names), [
+      ["en", "x"],
+      ["ja", "元日"],
+    ]);
+    assert.equal(reads, 1);
+    assert.equal(readNames([]), "must be a plain object of { [language tag]: name }");
+    assert.equal(readNames({ JA: "x" }), '"JA" must be written in canonical form "ja"');
   });
 });
 

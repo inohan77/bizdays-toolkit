@@ -6,6 +6,7 @@
 // check, or returns other holidays on each call) has results that are not defined (decisions.md #24); only that
 // the diagnostics do not throw is checked for it (the last test; decisions.md #30).
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import {
   addDays,
@@ -669,4 +670,483 @@ test("約束: 契約を破る提供元でも、診断は例外を投げない（
         });
       }
   runCases(cases);
+});
+
+/** What f throws (undefined when it returns) */
+const caught = (f: () => unknown): unknown => {
+  try {
+    f();
+    return undefined;
+  } catch (e) {
+    return e;
+  }
+};
+
+/** A provider of UTC with a holiday on January 1 of each year (implementation overridable) */
+const plainProvider = (
+  id: string,
+  from: number,
+  to: number,
+  extra: Record<string, unknown> = {},
+) => ({
+  id,
+  timeZone: "UTC",
+  dataVersion: "1",
+  supportedYears: { from, to },
+  holidaysInYear: (y: number) => [
+    { date: `${y}-01-01`, name: "N", nameEn: "N", kind: "regular", confirmed: true },
+  ],
+  ...extra,
+});
+
+test("提供元のメンバーは作成時に 1 回だけ読む: 作成の後で supportedYears・confirmedThrough・id を書き換えても、判定とメッセージは変わらない（0.34.0）", () => {
+  const p = plainProvider("G", 2000, 2030, { confirmedThrough: 2027 });
+  const calendar = createCalendar({ holidayProvider: p });
+  throwsCode(() => calendar.isBusinessDay("2031-06-02"), "out-of-range", "作成時の対応年");
+  p.supportedYears = { from: 2000, to: 2040 };
+  p.id = "H";
+  throwsCode(() => calendar.isBusinessDay("2031-06-02"), "out-of-range", "書き換えの後");
+  assert.throws(
+    () => calendar.isBusinessDay("2031-06-02"),
+    /Holidays for G are supported for 2000-2030/,
+  );
+  // The provider object given is what the calendar shows (the same object, not a copy)
+  assert.equal(calendar.providers[0], p);
+});
+
+test("同じ年に 2 つの問題があるときは、対応年の外が先に決まる（どの提供元も呼ぶ前。提供元の順によらない。0.34.0）", () => {
+  for (const how of ["bad", "throws"] as const)
+    for (const first of [true, false]) {
+      let calls = 0;
+      const wrong = plainProvider("A", 2000, 2050, {
+        holidaysInYear: () => {
+          calls++;
+          if (how === "throws") throw new Error("own failure");
+          return [{ date: "bad" }];
+        },
+      });
+      const narrow = plainProvider("B", 2000, 2029);
+      const calendar = createCalendar({
+        holidayProvider: first ? [wrong, narrow] : [narrow, wrong],
+      });
+      throwsCode(() => calendar.isBusinessDay("2030-06-03"), "out-of-range", `${how} ${first}`);
+      assert.equal(calls, 0, `${how} ${first}: no provider is called`);
+    }
+});
+
+test("データの誤りは提供元ごと・年ごとに覚えて、同じ年では提供元を呼ばずに作り直す。提供元が自分で投げた例外は覚えず、その提供元だけを呼び直す（0.34.0）", () => {
+  let badCalls = 0;
+  let flakyCalls = 0;
+  let goodCalls = 0;
+  const bad = plainProvider("BAD", 2000, 2050, {
+    holidaysInYear: (y: number) =>
+      ++badCalls === 1
+        ? [{ date: "bad" }]
+        : [{ date: `${y}-02-01`, name: "N", nameEn: "N", kind: "regular", confirmed: true }],
+  });
+  const calendar = createCalendar({ holidayProvider: bad });
+  const first = caught(() => calendar.isBusinessDay("2026-03-02"));
+  const second = caught(() => calendar.isBusinessDay("2026-03-02"));
+  assert.ok(isBizdaysError(first) && first.code === "invalid-provider-data");
+  assert.ok(isBizdaysError(second) && second.code === "invalid-provider-data");
+  assert.notEqual(first, second, "created again");
+  assert.equal((first as Error).message, (second as Error).message);
+  assert.equal(badCalls, 1, "a provider whose data was invalid is not called again for the year");
+  // A provider that throws once is called again; the provider read before it is not
+  const good = plainProvider("OK", 2000, 2050, { holidaysInYear: () => (goodCalls++, []) });
+  const flaky = plainProvider("FLAKY", 2000, 2050, {
+    holidaysInYear: () => {
+      if (++flakyCalls === 1) throw new Error("busy");
+      return [];
+    },
+  });
+  const both = createCalendar({ holidayProvider: [good, flaky] });
+  assert.throws(() => both.isBusinessDay("2026-03-02"), /busy/);
+  assert.equal(both.isBusinessDay("2026-03-02"), true);
+  assert.deepEqual([goodCalls, flakyCalls], [1, 2]);
+});
+
+test("提供元が返したデータを読むときに投げても、診断は例外を投げず invalid-provider-data を返す。判定では例外がそのまま伝わる（0.34.0）", () => {
+  const good = (y: number) => ({
+    date: `${y}-01-01`,
+    name: "N",
+    nameEn: "N",
+    kind: "regular",
+    confirmed: true,
+  });
+  const cases: Record<string, (y: number) => unknown> = {
+    getter: (y) => [
+      Object.defineProperty({ ...good(y) }, "date", {
+        get() {
+          throw new Error("getter");
+        },
+        enumerable: true,
+      }),
+    ],
+    proxy: () =>
+      new Proxy([], {
+        get(t, k) {
+          if (k === "length") throw new Error("proxy");
+          return Reflect.get(t, k);
+        },
+      }),
+    call: () => {
+      throw new Error("call");
+    },
+    "a string": () => {
+      // eslint-disable-next-line no-throw-literal -- what a provider may do
+      throw "thrown string";
+    },
+  };
+  for (const [label, holidaysInYear] of Object.entries(cases)) {
+    const p = plainProvider("P", 1955, 2099, { holidaysInYear });
+    assert.throws(
+      () => createCalendar({ holidayProvider: p }).isBusinessDay("2026-01-05"),
+      (e: unknown) => !isBizdaysError(e),
+      label,
+    );
+    const list = diagnoseCalendar({
+      holidayProvider: p,
+      closedWeekdays: [0, 6],
+      closedRecurringRules: [{ weekday: 1, nth: [1] }, { holiday: true }],
+    });
+    assert.deepEqual(
+      list.filter((d) => d.severity === "error").map((d) => [d.code, d.path]),
+      [["invalid-provider-data", "holidayProvider"]],
+      label,
+    );
+  }
+});
+
+test("提供元が投げた、このライブラリの code つきの例外（別の提供元に任せる提供元）は、診断では提供元の誤りとして報告する（0.34.0）", () => {
+  // A provider of 1900-2200 that hands the year to a narrower provider: the inner provider's out-of-range comes out
+  // of the outer provider's call
+  const inner = plainProvider("IN", 2000, 2050);
+  const outer = plainProvider("OUT", 1900, 2200, {
+    holidaysInYear: (y: number) => createCalendar({ holidayProvider: inner }).holidaysInYear(y),
+  });
+  const list = diagnoseCalendar({
+    holidayProvider: outer,
+    closedRecurringRules: [{ holiday: true }],
+  });
+  const errors = list.filter((d) => d.severity === "error");
+  assert.deepEqual(
+    errors.map((d) => [d.code, d.path]),
+    [["invalid-provider-data", "holidayProvider"]],
+    JSON.stringify(list),
+  );
+});
+
+test("呼び出し側のスタックが深い所で判定が失敗しても、作ったものに何も残らない: 後のふつうの判定は、新しく作ったものと同じ（冷えた子プロセスで、あふれの近くのすべての深さ。0.34.0）", () => {
+  // A failure on a nearly used-up stack must not be remembered (decisions.md #24). It shows only while the
+  // functions of the library are cold (V8 compiles a function at its first call, which needs stack), so each kind
+  // runs in a new process, and the reference result is taken after the dive. Regular expressions stay interpreted
+  // (compiling one near the stack limit aborts V8, an engine limit outside the library)
+  const index = new URL("../src/index.ts", import.meta.url).href;
+  const script = (make: string, judge: string): string => `
+const lib = await import(${JSON.stringify(index)});
+const h = (y) => ({ date: y + "-01-01", name: "n", nameEn: "n", kind: "regular", confirmed: true, names: { ja: "n" }, key: "new-year" });
+const provider = { id: "P", timeZone: "UTC", dataVersion: "1", supportedYears: { from: 2000, to: 2100 }, holidaysInYear: (y) => [h(y)] };
+const make = () => { ${make} };
+const show = (f) => { try { return JSON.stringify(f()); } catch (e) { return String(e && e.code) + " " + String(e && e.message); } };
+const made = [];
+let count = 0;
+const dive = () => {
+  try { dive(); } catch {}
+  if (count >= 1500) return;
+  count++;
+  let o;
+  try { o = make(); } catch { return; }
+  show(() => ${judge});
+  made.push(o);
+};
+dive();
+const o = make();
+const expected = show(() => ${judge});
+const differ = [...new Set(made.map((o) => show(() => ${judge})).filter((r) => r !== expected))];
+console.log(JSON.stringify({ judged: made.length, expected, differ }));
+`;
+  const kinds: [string, string, string][] = [
+    [
+      "calendar",
+      "return lib.createCalendar({ holidayProvider: provider });",
+      "o.isBusinessDay('2030-01-01')",
+    ],
+    [
+      "schedule",
+      "return lib.createSchedule({ holidayProvider: provider, weekdayValues: [1, 1, 1, 1, 1, 1, 1], holidayPolicy: { value: 0 } });",
+      "o.valueOn('2030-01-01')",
+    ],
+    [
+      "combined",
+      "return lib.combineCalendars([lib.createCalendar({ holidayProvider: provider }), lib.createCalendar({ timeZone: 'UTC' })], { open: 'all' });",
+      "o.isBusinessDay('2030-01-01')",
+    ],
+    [
+      "from a schedule",
+      "return lib.createCalendarFromSchedule(lib.createSchedule({ holidayProvider: provider, weekdayValues: [1, 1, 1, 1, 1, 1, 1], holidayPolicy: { value: 0 } }), (v) => v === 1);",
+      "o.isBusinessDay('2030-01-01')",
+    ],
+    [
+      "basis",
+      "return lib.createSchedule({ timeZone: 'UTC', weekdayValues: ['a', 'a', 'a', 'a', 'a', 'a', 'a'], recurringRules: [{ businessDayOfMonth: 1, calendar: lib.createCalendar({ holidayProvider: provider }), value: 'b' }] });",
+      "o.valueOn('2030-01-02')",
+    ],
+  ];
+  for (const [label, make, judge] of kinds) {
+    const out = execFileSync(
+      process.execPath,
+      ["--no-regexp-tier-up", "--input-type=module", "-e", script(make, judge)],
+      { encoding: "utf8" },
+    );
+    const result = JSON.parse(out.trim().split("\n").pop()!) as {
+      judged: number;
+      expected: string;
+      differ: string[];
+    };
+    assert.ok(result.judged > 500, `${label}: ${out}`);
+    assert.deepEqual(result.differ, [], `${label}: expected ${result.expected}`);
+  }
+});
+
+test("規則の calendar と合成の構成カレンダーにスケジュールを渡すと、作成と診断で止まる（このライブラリが作ったものでも、カレンダーでなければ受けない。0.34.0）", () => {
+  const calendar = createCalendar({ closedWeekdays: [0, 6] });
+  const schedule = createSchedule({ weekdayValues: [0, 1, 1, 1, 1, 1, 0] });
+  throwsCode(
+    () => combineCalendars([calendar, schedule as never], { open: "all" }),
+    "invalid-argument",
+    "合成",
+  );
+  const options = {
+    weekdayValues: ["a", "a", "a", "a", "a", "a", "a"],
+    recurringRules: [{ businessDayOfMonth: 1, calendar: schedule as never, value: "b" }],
+  };
+  throwsCode(() => createSchedule(options as never), "invalid-option", "規則の calendar");
+  assert.deepEqual(
+    diagnoseSchedule(options)
+      .filter((d) => d.severity === "error")
+      .map((d) => [d.code, d.path]),
+    [["invalid-option", "recurringRules[0].calendar"]],
+  );
+  // The other way round (a calendar for createCalendarFromSchedule) stops too
+  throwsCode(
+    () => createCalendarFromSchedule(calendar as never, () => true),
+    "invalid-argument",
+    "createCalendarFromSchedule",
+  );
+});
+
+test("提供元の holidaysInYear も作成時に 1 回だけ読む: 作成の後で差し替えても効かず、関数でない値にしても判定は変わらない（0.34.0）", () => {
+  const p = plainProvider("P", 2000, 2050);
+  const calendar = createCalendar({ holidayProvider: p });
+  assert.equal(calendar.isBusinessDay("2030-01-01"), false);
+  p.holidaysInYear = () => [];
+  assert.equal(
+    calendar.isBusinessDay("2031-01-01"),
+    false,
+    "the function read at creation is used",
+  );
+  (p as { holidaysInYear: unknown }).holidaysInYear = 5;
+  assert.equal(calendar.isBusinessDay("2032-01-01"), false);
+  // `this` is the provider (a provider written as a class)
+  class Provider {
+    readonly id = "C";
+    readonly timeZone = "UTC";
+    readonly dataVersion = "1";
+    readonly supportedYears = { from: 2000, to: 2050 };
+    readonly day = "05-01";
+    holidaysInYear(y: number) {
+      return [
+        { date: `${y}-${this.day}`, name: "n", nameEn: "n", kind: "regular", confirmed: true },
+      ];
+    }
+  }
+  assert.equal(
+    createCalendar({ holidayProvider: new Provider() }).isBusinessDay("2030-05-01"),
+    false,
+  );
+});
+
+test("名前（names）の誤りは、確かめが実行環境の Intl に頼るので覚えず、次の判定で提供元を呼び直す（0.34.0）", () => {
+  let calls = 0;
+  const p = plainProvider("P", 2000, 2050, {
+    holidaysInYear: (y: number) => (
+      calls++,
+      [
+        {
+          date: `${y}-01-01`,
+          name: "n",
+          nameEn: "n",
+          kind: "regular",
+          confirmed: true,
+          names: { "not a tag": "n" },
+        },
+      ]
+    ),
+  });
+  const calendar = createCalendar({ holidayProvider: p });
+  for (let i = 0; i < 2; i++)
+    throwsCode(() => calendar.isBusinessDay("2030-01-02"), "invalid-provider-data", `${i}`);
+  assert.equal(calls, 2);
+  // Data invalid by itself (a date) is remembered: the provider is not called again for the year
+  let dateCalls = 0;
+  const q = plainProvider("Q", 2000, 2050, {
+    holidaysInYear: () => (dateCalls++, [{ date: "bad" }]),
+  });
+  const other = createCalendar({ holidayProvider: q });
+  for (let i = 0; i < 2; i++)
+    throwsCode(() => other.isBusinessDay("2030-01-02"), "invalid-provider-data", `${i}`);
+  assert.equal(dateCalls, 1);
+});
+
+test("提供元が中で使う別のカレンダーの invalid-provider-data は、外のカレンダーでは提供元が投げたもの: 外は覚えず、次の判定で外の提供元を呼び直す。中のカレンダーは自分の提供元の誤りを覚える（0.34.0）", () => {
+  // The outer provider makes an inner calendar on each call; the inner provider returns invalid data once
+  let innerCalls = 0;
+  let outerCalls = 0;
+  const inner = plainProvider("IN", 2000, 2050, {
+    holidaysInYear: (y: number) =>
+      ++innerCalls === 1
+        ? [{ date: "bad" }]
+        : [{ date: `${y}-01-01`, name: "n", nameEn: "n", kind: "regular", confirmed: true }],
+  });
+  const outer = plainProvider("OUT", 2000, 2050, {
+    holidaysInYear: (y: number) => (
+      outerCalls++,
+      createCalendar({ holidayProvider: inner }).holidaysInYear(y)
+    ),
+  });
+  const calendar = createCalendar({ holidayProvider: outer });
+  throwsCode(() => calendar.isBusinessDay("2030-01-01"), "invalid-provider-data", "1 回目");
+  assert.equal(calendar.isBusinessDay("2030-01-01"), false, "2 回目は判定できる");
+  assert.equal(calendar.isBusinessDay("2030-01-01"), false, "3 回目");
+  assert.equal(outerCalls, 2);
+  // A provider that looks at the year before in a calendar of its own: the inner calendar remembers the invalid
+  // data of its provider (not called again); the outer provider is called again each time
+  let previousCalls = 0;
+  let selfCalls = 0;
+  const previous = plainProvider("PREV", 2000, 2050, {
+    holidaysInYear: (y: number) => (
+      previousCalls++,
+      y === 2029
+        ? [{ date: "bad" }]
+        : [{ date: `${y}-01-01`, name: "n", nameEn: "n", kind: "regular", confirmed: true }]
+    ),
+  });
+  const own = createCalendar({ holidayProvider: previous });
+  const looking = plainProvider("P", 2000, 2050, {
+    holidaysInYear: (y: number) => (selfCalls++, own.holidaysInYear(y - 1), []),
+  });
+  const outerCalendar = createCalendar({ holidayProvider: looking });
+  for (let i = 0; i < 2; i++)
+    throwsCode(() => outerCalendar.isBusinessDay("2030-06-03"), "invalid-provider-data", `${i}`);
+  assert.deepEqual([selfCalls, previousCalls], [2, 1]);
+});
+
+/** Values without a string form: Object.create(null), an Error whose message throws, a revoked Proxy */
+function unshowableValues(): unknown[] {
+  const badMessage = Object.defineProperty(new Error("x"), "message", {
+    get: () => {
+      throw new Error("no");
+    },
+  });
+  const { proxy, revoke } = Proxy.revocable({}, {});
+  revoke();
+  return [Object.create(null), badMessage, proxy];
+}
+
+test("提供元が最初の読み込みで文字にできない値（Object.create(null)・message が投げる Error・取り消した Proxy）を投げても、診断は投げずに invalid-provider-data を返し、値は型で書く（0.34.0）", () => {
+  for (const thrown of unshowableValues()) {
+    const list = diagnoseCalendar({
+      timeZone: "UTC",
+      holidayProvider: {
+        id: "THROWS",
+        timeZone: "UTC",
+        dataVersion: "1",
+        supportedYears: { from: 2020, to: 2030 },
+        holidaysInYear: () => {
+          throw thrown;
+        },
+      },
+    });
+    assert.deepEqual(
+      list.map((d) => `${d.severity} ${d.code} ${d.path}`),
+      ["error invalid-provider-data holidayProvider"],
+    );
+    assert.equal(list[0]!.message, "Holiday provider threw an object that cannot be shown");
+  }
+});
+
+test("提供元が規則の診断の途中から文字にできない値を投げても、診断は投げずに invalid-provider-data を返し、値は型で書く（0.34.0。0.33.5 は例外が診断の外に出た）", () => {
+  for (const thrown of unshowableValues()) {
+    let calls = 0;
+    const list = diagnoseSchedule({
+      timeZone: "UTC",
+      weekdayValues: ["a", "b", "b", "b", "b", "b", "a"],
+      holidayPolicy: { value: "h" },
+      recurringRules: [{ weekday: 3, value: "d", holidayOverlapPolicy: "after-holiday" }],
+      holidayProvider: {
+        id: "LATER",
+        timeZone: "UTC",
+        dataVersion: "1",
+        supportedYears: { from: 1900, to: 2200 },
+        holidaysInYear: (year: number) => {
+          // The data check reads fewer years than this, so the throw comes during the rule diagnostics
+          if (++calls > 250) throw thrown;
+          return [
+            { date: `${year}-01-01`, name: "n", nameEn: "n", kind: "regular", confirmed: true },
+          ];
+        },
+      },
+    });
+    assert.ok(calls > 250);
+    assert.deepEqual(
+      list.map((d) => `${d.severity} ${d.code} ${d.path}: ${d.message}`),
+      [
+        "error invalid-provider-data holidayProvider: Holiday provider threw an object that cannot be shown",
+      ],
+    );
+  }
+});
+
+test("祝日の names・key と names の中身を 1 回ずつ読み、確かめた値を持つ（読むたびに値が変わっても、確かめていない値は入らない。0.34.0。0.33.5 は names を 3 回・key を 4 回・names の中身を 2 回読み、後から読んだ値を持った）", () => {
+  const reads = { names: 0, key: 0, en: 0 };
+  const names = new Proxy(
+    { en: "E" },
+    {
+      get: (target, property, receiver) => {
+        if (property !== "en") return Reflect.get(target, property, receiver);
+        return ++reads.en === 1 ? "E" : 42;
+      },
+    },
+  );
+  const item = (year: number) => ({
+    date: `${year}-01-01`,
+    name: "n",
+    nameEn: "n",
+    kind: "k",
+    confirmed: true,
+    get names() {
+      return ++reads.names === 1 ? names : { en: 42 };
+    },
+    get key() {
+      return ++reads.key === 1 ? "first-key" : "NOT A KEY";
+    },
+  });
+  const calendar = createCalendar({
+    timeZone: "UTC",
+    holidayProvider: {
+      id: "CHANGING",
+      timeZone: "UTC",
+      dataVersion: "1",
+      supportedYears: { from: 2020, to: 2030 },
+      // names may return a number: the provider breaks the contract on purpose
+      holidaysInYear: (year: number) => [item(year)] as never,
+    },
+  });
+  const [holiday] = calendar.holidaysInYear(2025);
+  assert.deepEqual(
+    { names: holiday!.names, key: holiday!.key },
+    { names: { en: "E" }, key: "first-key" },
+  );
+  assert.deepEqual(reads, { names: 1, key: 1, en: 1 });
 });

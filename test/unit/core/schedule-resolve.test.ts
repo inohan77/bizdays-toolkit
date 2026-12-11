@@ -1158,19 +1158,18 @@ describe("mapDays", () => {
 });
 
 describe("partsHolder", () => {
-  test("a holder with the value and no owner", () => {
+  test("a holder with the value, the kind and no owner", () => {
     const value = [{}];
-    const holder = partsHolder(value);
-    assert.deepEqual(holder, { owner: undefined, value });
+    const holder = partsHolder(value, "lookup");
+    assert.deepEqual(holder, { owner: undefined, kind: "lookup", value });
     assert.equal(holder.value, value);
-    assert.deepEqual(partsHolder(undefined), { owner: undefined, value: undefined });
   });
 });
 
 describe("partsOf", () => {
   test("the value of the holder whose owner is the object", () => {
     const value = [{}];
-    const holder = partsHolder(value);
+    const holder = partsHolder(value, "lookup");
     const object = { [PARTS]: holder };
     holder.owner = object;
     assert.equal(partsOf(object), value);
@@ -1181,7 +1180,7 @@ describe("partsOf", () => {
     assert.equal(partsOf({}), undefined);
     const schedule = createSchedule({ weekdayValues: WEEK });
     assert.equal(partsOf({ ...schedule }), undefined);
-    assert.equal(partsOf({ [PARTS]: partsHolder([]) }), undefined);
+    assert.equal(partsOf({ [PARTS]: partsHolder([], "lookup") }), undefined);
   });
 });
 
@@ -1195,17 +1194,6 @@ describe("valuesOfSchedule", () => {
     assert.deepEqual(
       valuesOfSchedule(createSchedule({ weekdayValues: WEEK, holidayPolicy: { sameAs: 0 } })),
       WEEK,
-    );
-  });
-  test("empty for an object not created by createSchedule", () => {
-    const schedule = createSchedule({ weekdayValues: WEEK });
-    assert.deepEqual(
-      valuesOfSchedule({ ...schedule, valueOn: schedule.valueOn } as typeof schedule).length,
-      7,
-    );
-    assert.deepEqual(
-      valuesOfSchedule({ valueOn: schedule.valueOn } as unknown as typeof schedule),
-      [],
     );
   });
 });

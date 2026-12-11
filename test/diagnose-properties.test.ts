@@ -30,7 +30,12 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createCalendar, createSchedule, type CalendarOptions } from "../src/index.ts";
+import {
+  createCalendar,
+  createCalendarFromSchedule,
+  createSchedule,
+  type CalendarOptions,
+} from "../src/index.ts";
 import { jp } from "../src/jp/index.ts";
 import { diagnoseCalendar, diagnoseSchedule } from "../src/diagnose/index.ts";
 import { CALENDAR_REF, random, type Obj } from "./support/catalog.ts";
@@ -503,7 +508,10 @@ test('性質（0.32.8）: 日本の提供元の outOfRangePolicy: "throw" と un
     assert.ok((found[key] ?? 0) > 0, `${key} が 0 件: ${JSON.stringify(found)}`);
 });
 
-test("性質（0.32.9）: 呼ぶたびに答えや投げ方を変えるカレンダーの形のオブジェクトを基準にしても、診断は例外を投げず、error を出さない", () => {
+test("性質（0.32.9。0.34.0 で基準を作成済みのカレンダーに）: 基準の中の isOpen や提供元が呼ぶたびに答えや投げ方を変えても、診断は例外を投げず、error を出さない", () => {
+  // Since 0.34.0 a basis is a calendar made by this library; code of the caller still runs inside it: the isOpen
+  // of a calendar made from a schedule (called at every judgement) and the holiday provider of a calendar (called
+  // once per year it reads, and again for a year whose call threw)
   const week = ["a", "b", "c", "d", "e", "f", "g"];
   const shapes = (calendar: object): Obj[][] => [
     [{ businessDayOfMonth: 1, calendar, value: "y" }],
@@ -524,75 +532,120 @@ test("性質（0.32.9）: 呼ぶたびに答えや投げ方を変えるカレン
       { businessDayOfMonth: 1, calendar, value: "a" },
     ],
   ];
-  // What the object throws: the three codes of a judgement, and something that is not an error of this library
+  // What the code of the caller throws: errors with the three codes of a judgement (look-alikes: they are not made
+  // by this library), and an error without a code
   const thrown = ["out-of-range", "unconfirmed-holiday", "holiday-run-too-long", undefined];
-  // The number of calls after which the object changes. How often the diagnostics call a basis differs between
+  // The number of calls after which the code changes. How often the diagnostics call a basis differs between
   // versions, so the limits are spread from the first call to more calls than one diagnosis makes (up to 0.32.8,
   // 18 of the 720 combinations threw an internal error, all of them with the limit 10000)
   const limits = [
     0, 1, 7, 31, 100, 365, 1000, 5000, 10000, 20000, 40000, 53000, 80000, 150000, 400000,
   ];
   const modes = ["after", "every-third", "flip"];
+  const kinds = ["isOpen", "provider"] as const;
   let checkedRuns = 0;
+  /** Per kind, the runs in which the basis really threw during the diagnosis (not the runs set up to throw) */
+  const threwRuns = [0, 0];
   /** The pairs of two conditions that were checked (the sample must hold every pair) */
   const pairs = new Set<string>();
-  for (let shape = 0; shape < 4; shape++)
-    for (const [li, limit] of limits.entries())
-      for (const [ci, code] of thrown.entries())
-        for (const [mi, mode] of modes.entries()) {
-          // pnpm check runs 1 combination in 6, chosen so that every pair of two conditions occurs
-          if (!FULL && (shape + li + ci + 2 * mi) % 6 !== 0) continue;
-          for (const pair of [
-            `s${shape} l${li}`,
-            `s${shape} c${ci}`,
-            `s${shape} m${mi}`,
-            `l${li} c${ci}`,
-            `l${li} m${mi}`,
-            `c${ci} m${mi}`,
-          ])
-            pairs.add(pair);
-          let calls = 0;
-          // After `limit` calls the object starts to throw (always, every third call, or in runs of 512 calls);
-          // in the mode "flip" its answers alternate as well
-          const unstable = {
-            timeZone: "UTC",
-            isBusinessDay: (): boolean => {
+  for (const [ki, kind] of kinds.entries())
+    for (let shape = 0; shape < 4; shape++)
+      for (const [li, limit] of limits.entries())
+        for (const [ci, code] of thrown.entries())
+          for (const [mi, mode] of modes.entries()) {
+            // pnpm check runs 1 combination in 12 (as many as the 0.33.5 test it replaces), chosen so that every pair
+            // of two conditions occurs
+            if (!FULL && (shape + li + 3 * ci + 4 * mi) % 12 !== 0) continue;
+            for (const pair of [
+              `k${ki} s${shape}`,
+              `k${ki} l${li}`,
+              `k${ki} c${ci}`,
+              `k${ki} m${mi}`,
+              `s${shape} l${li}`,
+              `s${shape} c${ci}`,
+              `s${shape} m${mi}`,
+              `l${li} c${ci}`,
+              `l${li} m${mi}`,
+              `c${ci} m${mi}`,
+            ])
+              pairs.add(pair);
+            let calls = 0;
+            let counting = false;
+            let threw = false;
+            /** After `limit` calls it starts to throw (always, every third call, or in runs of 512 calls) */
+            const fail = (): void => {
+              if (!counting) return;
               calls++;
               const fails =
                 calls > limit &&
                 (mode === "after" ||
                   (mode === "every-third" ? calls % 3 === 0 : (calls >> 9) % 2 === 1));
+              if (fails) threw = true;
               if (fails)
                 throw code === undefined
                   ? new TypeError("changed")
                   : Object.assign(new RangeError("changed"), { code });
-              return mode === "flip" ? calls % 2 === 0 : true;
-            },
-          };
-          // Every shape has specific dates before and after the effective periods (from 0.33.5 also shapes 0, 1 and
-          // 3: they hold the test of diagnose-unjudgeable.test.ts that was merged here)
-          const options = {
-            weekdayValues: week,
-            recurringRules: shapes(unstable)[shape],
-            dates: [
-              { from: "1990-01-10", to: "1990-03-05", value: "a" },
-              { date: "2040-06-15", value: "q" },
-            ],
-          };
-          const label = `shape ${shape}, limit ${limit}, ${String(code)}, ${mode}`;
-          let found: readonly { severity: string }[] = [];
-          assert.doesNotThrow(() => {
-            found = diagnoseSchedule(options as never);
-          }, label);
-          assert.deepEqual(
-            found.filter((d) => d.severity === "error"),
-            [],
-            label,
-          );
-          checkedRuns++;
-        }
-  console.log(`# 呼ぶたびに変わる基準: 確かめた組み合わせ ${checkedRuns}`);
-  assert.equal(checkedRuns, FULL ? 720 : 120);
-  // 4 × 15 + 4 × 4 + 4 × 3 + 15 × 4 + 15 × 3 + 4 × 3 pairs
-  assert.equal(pairs.size, 205);
+            };
+            // In the mode "flip" the answers alternate as well
+            const unstable =
+              kind === "isOpen"
+                ? createCalendarFromSchedule(
+                    createSchedule({ timeZone: "UTC", weekdayValues: [1, 1, 1, 1, 1, 1, 1] }),
+                    (): boolean => (fail(), mode === "flip" ? calls % 2 === 0 : true),
+                  )
+                : createCalendar({
+                    timeZone: "UTC",
+                    holidayProvider: {
+                      id: "U",
+                      timeZone: "UTC",
+                      dataVersion: "1",
+                      supportedYears: { from: 1000, to: 9999 },
+                      holidaysInYear: (y: number) => (
+                        fail(),
+                        mode === "flip" && calls % 2 === 1
+                          ? [
+                              {
+                                date: `${y}-03-02`,
+                                name: "n",
+                                nameEn: "n",
+                                kind: "regular",
+                                confirmed: true,
+                              },
+                            ]
+                          : []
+                      ),
+                    },
+                  });
+            counting = true;
+            // Every shape has specific dates before and after the effective periods (from 0.33.5 also shapes 0, 1 and
+            // 3: they hold the test of diagnose-unjudgeable.test.ts that was merged here)
+            const options = {
+              weekdayValues: week,
+              recurringRules: shapes(unstable)[shape],
+              dates: [
+                { from: "1990-01-10", to: "1990-03-05", value: "a" },
+                { date: "2040-06-15", value: "q" },
+              ],
+            };
+            const label = `${kind}, shape ${shape}, limit ${limit}, ${String(code)}, ${mode}`;
+            let found: readonly { severity: string }[] = [];
+            assert.doesNotThrow(() => {
+              found = diagnoseSchedule(options as never);
+            }, label);
+            assert.deepEqual(
+              found.filter((d) => d.severity === "error"),
+              [],
+              label,
+            );
+            checkedRuns++;
+            if (threw) threwRuns[ki]!++;
+          }
+  console.log(
+    `# 呼ぶたびに変わる基準: 確かめた組み合わせ ${checkedRuns}、基準が投げた組み合わせ isOpen ${threwRuns[0]}・提供元 ${threwRuns[1]}`,
+  );
+  for (const [ki, kind] of kinds.entries())
+    assert.ok(threwRuns[ki]! > 0, `${kind}: 基準が投げた組み合わせが 0 件`);
+  assert.equal(checkedRuns, FULL ? 1440 : 120);
+  // 4 × 15 + 4 × 4 + 4 × 3 + 15 × 4 + 15 × 3 + 4 × 3 pairs, and 2 × (4 + 15 + 4 + 3) with the kind of basis
+  assert.equal(pairs.size, 257);
 });

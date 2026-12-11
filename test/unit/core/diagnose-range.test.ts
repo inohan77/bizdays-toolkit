@@ -23,7 +23,7 @@ import {
   yearOf,
   yearsText,
 } from "../../../src/core/diagnose.ts";
-import { IssueCollector } from "../../../src/core/errors.ts";
+import { IssueCollector, rangeError } from "../../../src/core/errors.ts";
 import { compileScheduleOptions, dayNumberOf } from "../../../src/core/schedule.ts";
 
 const FROM = dayNumberOf(`${DIAGNOSTIC_YEARS.from}-01-01`);
@@ -251,9 +251,10 @@ describe("scopeNote", () => {
 });
 
 describe("isLostShift", () => {
-  test("true only for a value whose code is holiday-run-too-long", () => {
-    assert.equal(isLostShift({ code: "holiday-run-too-long" }), true);
-    assert.equal(isLostShift({ code: "out-of-range" }), false);
+  test("true only for an error of this library whose code is holiday-run-too-long (0.34.0: not a look-alike)", () => {
+    assert.equal(isLostShift(rangeError("holiday-run-too-long", "x")), true);
+    assert.equal(isLostShift(rangeError("out-of-range", "x")), false);
+    assert.equal(isLostShift({ code: "holiday-run-too-long" }), false);
     assert.equal(isLostShift(new Error("x")), false);
     assert.equal(isLostShift(null), false);
     assert.equal(isLostShift(undefined), false);
@@ -270,7 +271,7 @@ describe("atEdge", () => {
     label: "",
     years: [],
   };
-  const error = { code: "out-of-range" };
+  const error = rangeError("out-of-range", "x");
   test("true within 367 days of the first or the last day of the window", () => {
     assert.equal(atEdge(1000, error, window), true);
     assert.equal(atEdge(1366, error, window), true);
@@ -284,7 +285,9 @@ describe("atEdge", () => {
     assert.equal(atEdge(5000, error, window), false);
   });
   test("false for another error code and without a window", () => {
-    assert.equal(atEdge(1000, { code: "holiday-run-too-long" }, window), false);
+    assert.equal(atEdge(1000, rangeError("holiday-run-too-long", "x"), window), false);
+    // A look-alike is not an error of this library (0.34.0)
+    assert.equal(atEdge(1000, { code: "out-of-range" }, window), false);
     assert.equal(atEdge(1000, null, window), false);
     assert.equal(atEdge(1000, error, undefined), false);
   });
@@ -312,12 +315,15 @@ describe("patternCycle", () => {
     assert.equal(patternCycle([r(null, 324)]), DAYS);
     assert.equal(patternCycle([r(2, null), r(null, 5)]), DAYS);
   });
-  test("a period that is not a safe integer is the whole range, without lcm (decisions.md #31)", () => {
-    // 7 * 1e308 is Infinity: lcm would recurse on NaN remainders
-    for (const rules of [[r(1e308, null)], [r(null, 2 ** 53)], [r(null, 1e21), r(2, null)]])
+  test("the longest periods that can be written are capped too, with lcm in safe integers (decisions.md #14, #31)", () => {
+    // cycle and 7 × interval are at most the number of days from 1000-01-01 to 9999-12-31 (3287182); the least
+    // common multiple with 28 years is then far below 2^53
+    for (const rules of [
+      [r(null, 3287182)],
+      [r(469597, null)],
+      [r(null, 3287182), r(469597, null)],
+    ])
       assert.equal(patternCycle(rules), DAYS, JSON.stringify(rules));
-    // A safe period longer than the range is capped as before
-    assert.equal(patternCycle([r(null, 2 ** 53 - 1)]), DAYS);
   });
 });
 
@@ -359,16 +365,6 @@ describe("scanWindow", () => {
     const fits = day("2099-12-31") - day("2001-01-01") + 1;
     assert.deepEqual(years(scanWindow(source("throw"), [], fits)!.ranges), ["2001-2099"]);
     assert.deepEqual(scanWindow(source("throw"), [], fits + 1)!.ranges, [{ from: FROM, to: TO }]);
-  });
-  test("full: the whole span and nothing else", () => {
-    assert.deepEqual(
-      scanWindow(source("throw"), [period("2030-01-01", null)], YEARS_28, undefined, true)!.ranges,
-      [{ from: FROM, to: TO }],
-    );
-    assert.deepEqual(
-      years(scanWindow(source("throw", [2020, 2027]), [], YEARS_28, undefined, true)!.ranges),
-      ["2020-2027"],
-    );
   });
   test("throw with providers: the supported years; the label has the same years", () => {
     const w = scanWindow(source("throw", [2020, 2027]), [], YEARS_28)!;

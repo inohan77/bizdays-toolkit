@@ -580,6 +580,12 @@ export interface HolidaySourceOptions<Kind extends string = string> {
 export type HolidayValueRule<Value> = ScheduleHolidayPolicy<Value> | "weekday";
 ```
 
+### InternalErrorName (@public)
+
+```ts
+export type InternalErrorName = "BizdaysInternalError";
+```
+
 ### isBizdaysError (@public)
 
 ```ts

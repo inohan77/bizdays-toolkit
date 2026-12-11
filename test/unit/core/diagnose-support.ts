@@ -8,8 +8,10 @@ import {
   compileScheduleOptions,
   dateOfDayNumber,
   dayNumberOf,
+  validateProvider,
   RECURRING_RULE_KEYS,
   type CompiledSchedule,
+  type ProviderRecord,
 } from "../../../src/core/schedule.ts";
 import type { Holiday, HolidayProvider } from "../../../src/core/types.ts";
 
@@ -45,6 +47,10 @@ export const provider = (
     holidaysInYear: (year: number) => list.filter((h) => h.date.startsWith(`${year}-`)),
     ...extra,
   }) as unknown as HolidayProvider<string>;
+
+/** The record of a valid provider, as the validation of the options makes it */
+export const recordOf = (p: unknown): ProviderRecord<string> =>
+  validateProvider<string>(new IssueCollector(), "holidayProvider", p)!;
 
 /** Holidays on consecutive days */
 export const holidayRun = (from: string, length: number): Holiday<string>[] =>

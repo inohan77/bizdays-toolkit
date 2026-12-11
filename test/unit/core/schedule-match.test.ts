@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { createCalendar } from "../../../src/core/calendar.ts";
 import { toDayNumber } from "../../../src/core/date.ts";
-import { IssueCollector } from "../../../src/core/errors.ts";
+import { IssueCollector, rangeError } from "../../../src/core/errors.ts";
 import {
   basisFromPredicate,
   compileHolidaySource,
@@ -13,16 +13,19 @@ import {
   compileRecurringRules,
   createHolidayLookup,
   jpUsage,
+  callProvider,
+  isProviderThrown,
   loadProviderYear,
   matchPattern,
   matchRecurring,
   mergeProviderYear,
-  providerDataError,
+  type ProviderMemo,
   RECURRING_RULE_KEYS,
   reportNational,
   requiredValue,
   unconfirmedHolidayError,
   validateProvider,
+  type ProviderRecord,
   weekdayOfDate,
   type HolidaySource,
   type JpUsage,
@@ -41,13 +44,16 @@ const holiday = (date: string, extra: Partial<Holiday<string>> = {}): Holiday<st
   confirmed: true,
   ...extra,
 });
-/** A provider that returns the holidays of the list that are in the asked year */
+/**
+ * A provider that returns the holidays of the list that are in the asked year. It is its own record too (`provider`
+ * points to itself), so it can be passed where a validated provider is used
+ */
 const provider = (
   id: string,
   list: readonly unknown[],
   extra: Record<string, unknown> = {},
-): HolidayProvider<string> =>
-  ({
+): HolidayProvider<string> & ProviderRecord<string> => {
+  const p = {
     id,
     timeZone: "UTC",
     supportedYears: { from: 2000, to: 2050 },
@@ -59,7 +65,10 @@ const provider = (
           (h as { date: string }).date.startsWith(`${year}-`),
       ),
     ...extra,
-  }) as unknown as HolidayProvider<string>;
+  } as unknown as HolidayProvider<string> & { provider: HolidayProvider<string> };
+  p.provider = p;
+  return p;
+};
 /** Compiles one rule of a calendar (or of a schedule when it has `calendar`) */
 function rule(entry: Record<string, unknown>, jp: JpUsage = "none") {
   const c = new IssueCollector();
@@ -210,9 +219,10 @@ describe("matchPattern", () => {
       "2026-11-27",
     ]);
   });
-  test("a position of a very long day cycle: not rounded after the anchor, compared by difference before it (decisions.md #14)", () => {
-    const E = 2 ** 53 - 1;
-    // A safe cycle: position 3 is 2 days after the anchor; position E is the day before it
+  test("a position of the longest day cycle that can be written, after and before the anchor (decisions.md #14)", () => {
+    // 3287182 days (1000-01-01 to 9999-12-31): position 3 is 2 days after the anchor; position 3287182 is the day
+    // before it; the remainder plus the cycle stays far below 2^53
+    const E = 3287182;
     assert.deepEqual(
       matches(
         rule({ cycle: E, anchor: "2026-11-23", positions: [3, E] }),
@@ -221,15 +231,10 @@ describe("matchPattern", () => {
       ),
       ["2026-11-22", "2026-11-25"],
     );
-    // Cycles that are not safe integers: the last positions are the days before the anchor
-    const at = (cycle: number, positions: number[]) =>
-      matches(rule({ cycle, anchor: "2026-11-23", positions }), "2026-11-19", "2026-11-24");
-    assert.deepEqual(at(2 ** 53, [1, 2 ** 53, 2 ** 53 - 2]), [
-      "2026-11-20",
-      "2026-11-22",
-      "2026-11-23",
-    ]);
-    assert.deepEqual(at(1e21, [1, 1e21]), ["2026-11-22", "2026-11-23"]);
+    assert.deepEqual(
+      matches(rule({ cycle: E, anchor: "5000-06-15", positions: [1] }), "1000-01-01", "1000-01-03"),
+      [],
+    );
   });
   test("the nth business day of the month by the caller's basis; a negative index counts from the end", () => {
     assert.deepEqual(
@@ -498,14 +503,58 @@ describe("validateProvider", () => {
   });
   const check = (p: unknown) => {
     const c = new IssueCollector();
-    return { ok: validateProvider(c, "hp", p), issues: issues(c) };
+    const record = validateProvider(c, "hp", p);
+    return { ok: record !== undefined, issues: issues(c), record };
   };
-  test("true for a provider with every required member, with or without confirmedThrough", () => {
-    assert.deepEqual(check(good()), { ok: true, issues: [] });
-    assert.deepEqual(check({ ...good(), confirmedThrough: 2027 }), { ok: true, issues: [] });
-    assert.deepEqual(check({ ...good(), confirmedThrough: undefined }), { ok: true, issues: [] });
+  test("the record of a provider with every required member, with or without confirmedThrough", () => {
+    const p = { ...good(), timeZone: "asia/tokyo", confirmedThrough: 2027 };
+    const { ok, issues: found, record } = check(p);
+    assert.deepEqual([ok, found], [true, []]);
+    // The members read once; the time zone normalized; the provider itself kept
+    assert.deepEqual(record, {
+      provider: p,
+      id: "X",
+      timeZone: "Asia/Tokyo",
+      supportedYears: { from: 1000, to: 9999 },
+      confirmedThrough: 2027,
+      holidaysInYear: p.holidaysInYear,
+    });
+    assert.equal(record!.provider, p);
+    assert.ok(Object.isFrozen(record) && Object.isFrozen(record!.supportedYears));
+    assert.equal(check(good()).record!.confirmedThrough, undefined);
+    assert.equal(check({ ...good(), confirmedThrough: undefined }).ok, true);
   });
-  test("false and one invalid-provider error for anything else", () => {
+  test("each member is read once", () => {
+    const reads = new Map<string, number>();
+    const counted = new Proxy(good(), {
+      get(target, key, receiver) {
+        reads.set(String(key), (reads.get(String(key)) ?? 0) + 1);
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    const years = new Proxy(
+      { from: 1000, to: 9999 },
+      {
+        get(target, key, receiver) {
+          reads.set(
+            `supportedYears.${String(key)}`,
+            (reads.get(`supportedYears.${String(key)}`) ?? 0) + 1,
+          );
+          return Reflect.get(target, key, receiver);
+        },
+      },
+    );
+    reads.clear();
+    assert.ok(check(new Proxy(counted, {})).ok);
+    assert.ok(
+      [...reads.values()].every((n) => n === 1),
+      JSON.stringify([...reads]),
+    );
+    reads.clear();
+    assert.ok(check({ ...good(), supportedYears: years }).ok);
+    assert.deepEqual([reads.get("supportedYears.from"), reads.get("supportedYears.to")], [1, 1]);
+  });
+  test("undefined and one invalid-provider error for anything else", () => {
     const wrong: unknown[] = [
       null,
       "JP",
@@ -528,7 +577,7 @@ describe("validateProvider", () => {
     for (const p of wrong)
       assert.deepEqual(
         check(p),
-        { ok: false, issues: ["error invalid-provider hp"] },
+        { ok: false, issues: ["error invalid-provider hp"], record: undefined },
         JSON.stringify(p),
       );
   });
@@ -616,7 +665,11 @@ describe("compileHolidaySource", () => {
   test("a single provider or an array; the time zone is the providers' common zone", () => {
     const single = compile({ holidayProvider: tokyo });
     assert.deepEqual(
-      [single.source.providers, single.source.providerIndexes, single.source.timeZone],
+      [
+        single.source.providers.map((r) => r.provider),
+        single.source.providerIndexes,
+        single.source.timeZone,
+      ],
       [[tokyo], [0], "Asia/Tokyo"],
     );
     const two = compile({
@@ -631,7 +684,10 @@ describe("compileHolidaySource", () => {
       timeZone: "UTC",
     });
     assert.deepEqual(found, []);
-    assert.deepEqual(source.providers, [tokyo, london]);
+    assert.deepEqual(
+      source.providers.map((r) => r.provider),
+      [tokyo, london],
+    );
     assert.deepEqual(source.providerIndexes, [0, 2]);
   });
   test("an invalid provider is reported at its position and left out", () => {
@@ -640,7 +696,10 @@ describe("compileHolidaySource", () => {
     ]);
     const { source, issues: found } = compile({ holidayProvider: [null, tokyo] });
     assert.deepEqual(found, ["error invalid-provider holidayProvider[0]"]);
-    assert.deepEqual([source.providers, source.providerIndexes], [[tokyo], [1]]);
+    assert.deepEqual(
+      [source.providers.map((r) => r.provider), source.providerIndexes],
+      [[tokyo], [1]],
+    );
   });
   test("providers in different zones are a time-zone-conflict unless timeZone is given", () => {
     const conflict = compile({ holidayProvider: [tokyo, london] });
@@ -672,19 +731,22 @@ describe("compileHolidaySource", () => {
   });
 });
 
-describe("providerDataError", () => {
-  test("a RangeError invalid-provider-data that names the provider and the year", () => {
-    const error = providerDataError(provider("X", []), 2026, "broken");
-    assert.ok(error instanceof RangeError);
-    assert.equal((error as RangeError & { code: string }).code, "invalid-provider-data");
-    assert.equal(error.message, "Holiday provider X returned invalid data for 2026: broken");
-  });
-});
-
 describe("loadProviderYear", () => {
   const load = (list: unknown) =>
-    loadProviderYear(provider("X", [], { holidaysInYear: () => list }), 2026);
-  const bad = { name: "RangeError", code: "invalid-provider-data" };
+    loadProviderYear(provider("X", [], { holidaysInYear: () => list }), 2026) as Holiday<string>[];
+  /** The problem returned for the list (fails when holidays are returned) */
+  const problem = (list: unknown) => {
+    const read = loadProviderYear(provider("X", [], { holidaysInYear: () => list }), 2026);
+    assert.ok(!Array.isArray(read), JSON.stringify(read));
+    return read;
+  };
+  /** The problem is returned, remembered (a decision from the data alone), with the message of the provider and year */
+  const bad = (list: unknown, message: RegExp = /./, remembered = true) => {
+    const found = problem(list);
+    assert.equal(found.remembered, remembered, found.message);
+    assert.match(found.message, /^Holiday provider X returned invalid data for 2026: /);
+    assert.match(found.message, message);
+  };
   test("new frozen holidays with only the contract's properties", () => {
     const names = { ja: "N" };
     const given = { ...holiday("2026-11-23", { key: "labour-day", names }), extra: 1 };
@@ -718,27 +780,24 @@ describe("loadProviderYear", () => {
     );
     assert.deepEqual(years, [2031]);
   });
-  test("invalid-provider-data when the result is not an array", () => {
-    for (const list of [undefined, null, {}, "x"]) assert.throws(() => load(list), bad);
+  test("a problem when the result is not an array", () => {
+    for (const list of [undefined, null, {}, "x"]) bad(list);
   });
-  test("invalid-provider-data when an item is not an object; a hole is an item", () => {
-    assert.throws(() => load([null]), bad);
-    assert.throws(() => load(["2026-11-23"]), bad);
+  test("a problem when an item is not an object; a hole is an item", () => {
+    bad([null]);
+    bad(["2026-11-23"]);
     // eslint-disable-next-line no-sparse-arrays
-    assert.throws(() => load([holiday("2026-11-23"), ,]), /item 1 is not an object/);
+    bad([holiday("2026-11-23"), ,], /item 1 is not an object/);
   });
-  test("invalid-provider-data for an invalid date and a date outside the year", () => {
-    assert.throws(() => load([holiday("2026-02-30")]), bad);
-    assert.throws(() => load([{ ...holiday("2026-11-23"), date: 20261123 }]), bad);
-    assert.throws(() => load([holiday("2027-01-01")]), bad);
+  test("a problem for an invalid date and a date outside the year", () => {
+    bad([holiday("2026-02-30")]);
+    bad([{ ...holiday("2026-11-23"), date: 20261123 }]);
+    bad([holiday("2027-01-01")]);
   });
-  test("invalid-provider-data for a repeated date", () => {
-    assert.throws(
-      () => load([holiday("2026-11-23"), holiday("2026-11-23")]),
-      /duplicate date 2026-11-23/,
-    );
+  test("a problem for a repeated date", () => {
+    bad([holiday("2026-11-23"), holiday("2026-11-23")], /duplicate date 2026-11-23/);
   });
-  test("invalid-provider-data for a name, nameEn or kind that is not a string, and a confirmed that is not a boolean", () => {
+  test("a problem for a name, nameEn or kind that is not a string, and a confirmed that is not a boolean", () => {
     for (const extra of [
       { name: 1 },
       { nameEn: undefined },
@@ -746,17 +805,163 @@ describe("loadProviderYear", () => {
       { confirmed: "yes" },
       { confirmed: undefined },
     ])
-      assert.throws(
-        () => load([{ ...holiday("2026-11-23"), ...extra }]),
-        bad,
-        JSON.stringify(extra),
-      );
+      bad([{ ...holiday("2026-11-23"), ...extra }], /must have/);
   });
-  test("invalid-provider-data for invalid names and an invalid key", () => {
-    assert.throws(() => load([{ ...holiday("2026-11-23"), names: "N" }]), bad);
-    assert.throws(() => load([{ ...holiday("2026-11-23"), names: { ja: 1 } }]), bad);
-    assert.throws(() => load([{ ...holiday("2026-11-23"), key: "Labour Day" }]), bad);
-    assert.throws(() => load([{ ...holiday("2026-11-23"), key: 1 }]), bad);
+  test("a problem for invalid names (not remembered: the check asks Intl) and an invalid key", () => {
+    bad([{ ...holiday("2026-11-23"), names: "N" }], /names/, false);
+    bad([{ ...holiday("2026-11-23"), names: { ja: 1 } }], /names/, false);
+    bad([{ ...holiday("2026-11-23"), names: { "not a tag": "n" } }], /names/, false);
+    bad([{ ...holiday("2026-11-23"), key: "Labour Day" }]);
+    bad([{ ...holiday("2026-11-23"), key: 1 }]);
+  });
+});
+
+describe("callProvider", () => {
+  test("calls the function read at validation with the provider as this, without reading a call property", () => {
+    const seen: unknown[] = [];
+    function holidaysInYear(this: unknown, year: number) {
+      seen.push(this, year);
+      return [];
+    }
+    (holidaysInYear as unknown as { call: unknown }).call = () => {
+      throw new Error("call was read");
+    };
+    const given = { ...provider("X", []), holidaysInYear };
+    const record = validateProvider(new IssueCollector(), "hp", given)!;
+    given.holidaysInYear = () => {
+      throw new Error("replaced after validation");
+    };
+    assert.deepEqual(callProvider(record, 2026), []);
+    assert.deepEqual(seen, [given, 2026]);
+  });
+});
+
+describe("isProviderThrown", () => {
+  const thrownBy = (holidaysInYear: () => unknown): unknown => {
+    try {
+      loadProviderYear(provider("X", [], { holidaysInYear }), 2026);
+    } catch (e) {
+      return e;
+    }
+    return undefined;
+  };
+  test("what the provider's code throws (the call, a getter or a Proxy of what it returned, an error with a code of this library) is passed on unchanged and is the provider's", () => {
+    const own = new TypeError("own");
+    const coded = rangeError("out-of-range", "from another provider");
+    const getter = new Error("getter");
+    const found = [
+      thrownBy(() => {
+        throw own;
+      }),
+      thrownBy(() => {
+        throw coded;
+      }),
+      thrownBy(() => [
+        Object.defineProperty({}, "date", {
+          get() {
+            throw getter;
+          },
+        }),
+      ]),
+    ];
+    assert.deepEqual(found, [own, coded, getter]);
+    assert.ok(found.every((e) => isProviderThrown(e)));
+  });
+  test("a decision of this library is not thrown at all; other errors are not the provider's; a value that is not an object is", () => {
+    // A decision of this library is returned, not thrown (loadProviderYear)
+    assert.equal(
+      thrownBy(() => null),
+      undefined,
+    );
+    assert.equal(isProviderThrown(new RangeError("Maximum call stack size exceeded")), false);
+    assert.equal(isProviderThrown(rangeError("out-of-range", "x")), false);
+    for (const value of ["text", null, undefined, 0]) assert.equal(isProviderThrown(value), true);
+  });
+});
+
+/** A new memo of the years of each provider (what createHolidayLookup keeps) */
+const memoFor = (list: readonly unknown[]): ProviderMemo<string> => list.map(() => new Map());
+
+describe("mergeProviderYear", () => {
+  // With a memo (decisions.md #24)
+  const counting = (
+    id: string,
+    impl: (year: number) => unknown,
+    extra: Record<string, unknown> = {},
+  ) => {
+    const calls = { n: 0 };
+    const p = provider(id, [], {
+      holidaysInYear: (year: number) => (calls.n++, impl(year)),
+      ...extra,
+    });
+    return { p, calls };
+  };
+  test("out-of-range is decided before any provider is called, whatever the order", () => {
+    const wrong = counting("A", () => [{ date: "bad" }]);
+    const narrow = counting("B", () => [], { supportedYears: { from: 2000, to: 2029 } });
+    for (const list of [
+      [wrong.p, narrow.p],
+      [narrow.p, wrong.p],
+    ])
+      assert.throws(() => mergeProviderYear(list, "throw", 2030, memoFor(list)), {
+        code: "out-of-range",
+        message: "Holidays for B are supported for 2000-2029; requested 2030",
+      });
+    assert.deepEqual([wrong.calls.n, narrow.calls.n], [0, 0]);
+  });
+  test("only an error this library made from the data is remembered: an invalid-provider-data error with the same message that the provider threw itself, or a check that asks Intl, is not", () => {
+    let calls = 0;
+    const lookalike = counting("L", () => {
+      calls++;
+      throw rangeError(
+        "invalid-provider-data",
+        "Holiday provider L returned invalid data for 2026: x",
+      );
+    });
+    const memo = [new Map()];
+    for (let i = 0; i < 2; i++)
+      assert.throws(() => mergeProviderYear([lookalike.p], "throw", 2026, memo), {
+        code: "invalid-provider-data",
+      });
+    assert.equal(calls, 2);
+    assert.equal(memo[0]!.size, 0);
+    const tags = counting("T", (y) => [{ ...holiday(`${y}-01-01`), names: { "not a tag": "n" } }]);
+    const memo2 = [new Map()];
+    for (let i = 0; i < 2; i++)
+      assert.throws(() => mergeProviderYear([tags.p], "throw", 2026, memo2), /names/);
+    assert.equal(tags.calls.n, 2);
+  });
+  test("invalid data is remembered and the error created again; what a provider threw is not remembered; a provider read before is not called again", () => {
+    const good = counting("G", () => []);
+    const bad = counting("BAD", () => [{ date: "bad" }]);
+    let fail = true;
+    const flaky = counting("F", () => {
+      if (fail) throw new Error("busy");
+      return [];
+    });
+    const memo = [new Map(), new Map(), new Map()];
+    const errors: unknown[] = [];
+    for (let i = 0; i < 2; i++)
+      try {
+        mergeProviderYear([good.p, bad.p], "throw", 2026, memo.slice(0, 2));
+      } catch (e) {
+        errors.push(e);
+      }
+    assert.equal(errors.length, 2);
+    assert.notEqual(errors[0], errors[1]);
+    assert.deepEqual(
+      errors.map((e) => [(e as { code?: unknown }).code, (e as Error).message]),
+      Array(2).fill([
+        "invalid-provider-data",
+        'Holiday provider BAD returned invalid data for 2026: item 0 has an invalid date "bad"',
+      ]),
+    );
+    assert.deepEqual([good.calls.n, bad.calls.n], [1, 1]);
+    const memo2 = [new Map(), new Map()];
+    assert.throws(() => mergeProviderYear([good.p, flaky.p], "throw", 2026, memo2), /busy/);
+    fail = false;
+    assert.equal(mergeProviderYear([good.p, flaky.p], "throw", 2026, memo2).map.size, 0);
+    assert.deepEqual([good.calls.n, flaky.calls.n], [2, 2]);
   });
 });
 
@@ -767,7 +972,7 @@ describe("mergeProviderYear", () => {
       holiday("2026-11-23", { name: "b" }),
       holiday("2026-11-03", { name: "b3" }),
     ]);
-    const { map, jpDates, sources } = mergeProviderYear([a, b], "throw", 2026);
+    const { map, jpDates, sources } = mergeProviderYear([a, b], "throw", 2026, memoFor([a, b]));
     assert.deepEqual([...map.keys()], ["2026-11-23", "2026-11-03"]);
     assert.deepEqual([map.get("2026-11-23")!.name, map.get("2026-11-03")!.name], ["a", "b3"]);
     assert.deepEqual([...jpDates], []);
@@ -779,19 +984,25 @@ describe("mergeProviderYear", () => {
         ["2026-11-03", b],
       ],
     );
-    assert.equal(mergeProviderYear([b, a], "throw", 2026).map.get("2026-11-23")!.name, "b");
+    assert.equal(
+      mergeProviderYear([b, a], "throw", 2026, memoFor([b, a])).map.get("2026-11-23")!.name,
+      "b",
+    );
   });
   test("jpDates: the dates whose remaining holiday comes from a provider whose ID is JP", () => {
     const jp = provider("JP", [holiday("2026-11-23"), holiday("2026-11-03")]);
     const other = provider("B", [holiday("2026-11-23"), holiday("2026-12-25")]);
     assert.deepEqual(
-      [...mergeProviderYear([jp, other], "throw", 2026).jpDates],
+      [...mergeProviderYear([jp, other], "throw", 2026, memoFor([jp, other])).jpDates],
       ["2026-11-23", "2026-11-03"],
     );
-    assert.deepEqual([...mergeProviderYear([other, jp], "throw", 2026).jpDates], ["2026-11-03"]);
+    assert.deepEqual(
+      [...mergeProviderYear([other, jp], "throw", 2026, memoFor([other, jp])).jpDates],
+      ["2026-11-03"],
+    );
   });
   test("an empty map without providers", () => {
-    const { map, jpDates, sources } = mergeProviderYear([], "throw", 2026);
+    const { map, jpDates, sources } = mergeProviderYear([], "throw", 2026, memoFor([]));
     assert.deepEqual([map.size, jpDates.size, sources.size], [0, 0, 0]);
   });
   test("outside a provider's supported years: out-of-range with throw, the provider is skipped with ignore", () => {
@@ -799,21 +1010,26 @@ describe("mergeProviderYear", () => {
     const wide = provider("B", [holiday("2051-05-05")], {
       supportedYears: { from: 2000, to: 2099 },
     });
-    assert.throws(() => mergeProviderYear([wide, narrow], "throw", 2051), {
+    assert.throws(() => mergeProviderYear([wide, narrow], "throw", 2051, memoFor([wide, narrow])), {
       name: "RangeError",
       code: "out-of-range",
     });
-    assert.throws(() => mergeProviderYear([narrow], "throw", 1999), { code: "out-of-range" });
+    assert.throws(() => mergeProviderYear([narrow], "throw", 1999, memoFor([narrow])), {
+      code: "out-of-range",
+    });
     assert.deepEqual(
-      [...mergeProviderYear([narrow, wide], "ignore", 2051).map.keys()],
+      [...mergeProviderYear([narrow, wide], "ignore", 2051, memoFor([narrow, wide])).map.keys()],
       ["2051-05-05"],
     );
-    assert.equal(mergeProviderYear([narrow], "throw", 2050).map.size, 0);
-    assert.equal(mergeProviderYear([narrow], "throw", 2000).map.size, 0);
+    assert.equal(mergeProviderYear([narrow], "throw", 2050, memoFor([narrow])).map.size, 0);
+    assert.equal(mergeProviderYear([narrow], "throw", 2000, memoFor([narrow])).map.size, 0);
   });
   test("invalid-provider-data for invalid data", () => {
     assert.throws(
-      () => mergeProviderYear([provider("A", [], { holidaysInYear: () => null })], "ignore", 2026),
+      () => {
+        const list = [provider("A", [], { holidaysInYear: () => null })];
+        return mergeProviderYear(list, "ignore", 2026, memoFor(list));
+      },
       {
         code: "invalid-provider-data",
       },
@@ -878,7 +1094,14 @@ describe("createHolidayLookup", () => {
       { outOfRangePolicy: "ignore", unconfirmedHolidayPolicy: "throw" },
       providers,
     );
-    assert.equal(lookup.providers, providers);
+    // The provider objects of the records (frozen; a combined lookup gives them as `shown`)
+    assert.deepEqual(
+      lookup.providers,
+      providers.map((r) => r.provider),
+    );
+    assert.ok(Object.isFrozen(lookup.providers));
+    const shown = Object.freeze([providers[0]!]);
+    assert.equal(lookupFor({ providers: [], shown }).providers, shown);
     assert.deepEqual(
       [
         lookup.timeZone,

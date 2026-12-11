@@ -225,22 +225,24 @@ export function smoke({ root, jp, uk, sg, fr, diagnose, provider }) {
       );
     }
   });
-  // An object shaped like a calendar, not made by this library: combineCalendars validates its time zone and
-  // returns the name Intl returns (from 0.33.0. decisions.md #16)
-  check("タイムゾーン: 形だけのオブジェクトの合成（綴りをそろえる・使えない綴り）", () => {
-    const like = (timeZone) => ({ ...root.createCalendar({ closedWeekdays: [0, 6] }), timeZone });
+  // Calendars made with another spelling of a time zone combine under the name Intl returns; a copy of a
+  // calendar is not accepted (from 0.34.0. decisions.md #18)
+  check("タイムゾーン: 綴りの違うカレンダーの合成と、写しを受けないこと", () => {
+    const made = root.createCalendar({ timeZone: "asia/tokyo", closedWeekdays: [0, 6] });
     equal(
-      root.combineCalendars([like("asia/tokyo"), like("asia/tokyo")], { open: "all" }).timeZone,
+      root.combineCalendars([made, root.createCalendar({ timeZone: "Asia/Tokyo" })], {
+        open: "all",
+      }).timeZone,
       "Asia/Tokyo",
       "asia/tokyo",
     );
     let code;
     try {
-      root.combineCalendars([like("Nowhere/X"), like("Nowhere/X")], { open: "all" });
+      root.combineCalendars([{ ...made }, made], { open: "all" });
     } catch (e) {
       code = root.isBizdaysError(e) ? e.code : String(e);
     }
-    equal(code, "invalid-time-zone", "Nowhere/X");
+    equal(code, "invalid-argument", "copy");
   });
   // Two aliases are the same time zone by Temporal's comparison in a runtime with Temporal (from 0.32.0; it
   // works even where Intl does not canonicalize aliases). Without Temporal the name returned by Intl decides, so

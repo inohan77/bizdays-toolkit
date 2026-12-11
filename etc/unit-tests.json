@@ -89,6 +89,24 @@
         "code": "throw internalError(\"redundant: the sequential removal did not converge\");",
         "reason": "A pass continues only when the pass before removed a rule, and each rule is removed at most once, so the number of passes is at most the number of rules plus one; the throw guards against a defect"
       }
+    ],
+    "src/core/date.ts#isValidDate": [
+      {
+        "code": "if (!isBizdaysError(error)) throw error;",
+        "reason": "parseDate throws only errors of this library (with a code), so only an error of the runtime (a stack overflow when the caller's stack is already deep) takes the throw, which passes it on unchanged (decisions.md #3). Checked by the unit test of isValidDate with the seeded set of 5,300 values of test/support/odd-values.ts (20 values that are not date strings, 280 date strings with wrong and edge years, months and days, 5,000 random strings): it returns a boolean for every one"
+      }
+    ],
+    "src/core/schedule.ts#validateProvider": [
+      {
+        "code": "if (!isBizdaysError(error)) throw error;",
+        "reason": "validateTimeZone throws only errors of this library (it turns the errors of Intl and Temporal into invalid-time-zone), so only an error of the runtime (a stack overflow when the caller's stack is already deep) takes the throw, which passes it on unchanged (decisions.md #3). Checked by the unit test of validateTimeZone with the seeded set of 5,300 values of test/support/odd-values.ts: it throws an error of this library for 5,297 and returns for 3"
+      }
+    ],
+    "src/core/schedule.ts#compileHolidaySource": [
+      {
+        "code": "if (!isBizdaysError(error)) throw error;",
+        "reason": "validateTimeZone throws only errors of this library (it turns the errors of Intl and Temporal into invalid-time-zone), so only an error of the runtime (a stack overflow when the caller's stack is already deep) takes the throw, which passes it on unchanged (decisions.md #3). Checked by the unit test of validateTimeZone with the seeded set of 5,300 values of test/support/odd-values.ts: it throws an error of this library for 5,297 and returns for 3"
+      }
     ]
   }
 }

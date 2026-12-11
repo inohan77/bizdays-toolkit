@@ -21,6 +21,7 @@ import {
   setCovers,
 } from "../../../src/core/diagnose.ts";
 import { createHolidayLookup, type RecurringRuleCompiled } from "../../../src/core/schedule.ts";
+import { rangeError } from "../../../src/core/errors.ts";
 import {
   calendarOf,
   compiledOf,
@@ -306,6 +307,15 @@ describe("holidayOfSafe", () => {
     assert.throws(() => lookup.holidayOfDate("2051-01-01"), { code: "out-of-range" });
     assert.equal(holidayOfSafe(lookup, "2051-01-01"), undefined);
   });
+  test("an error that is neither of this library nor thrown by provider code is passed on (decisions.md #30)", () => {
+    const broken = {
+      ...lookup,
+      holidayOfDate: () => {
+        throw new TypeError("raised for the test");
+      },
+    };
+    assert.throws(() => holidayOfSafe(broken, "2026-11-23"), { name: "TypeError" });
+  });
 });
 
 describe("holidayRuleMatches", () => {
@@ -427,17 +437,26 @@ describe("businessDayRuleMatches", () => {
       true,
     );
   });
-  test("a day whose evaluation throws does not match", () => {
+  test("a day whose evaluation throws an error of this library does not match; an error without a code is passed on", () => {
     const compiled = compiledOf({
       recurringRules: [{ businessDayOfMonth: 1, calendar, value: "R" }],
     });
-    const throwing = {
+    const throwing = (thrown: unknown) => ({
       ...compiled.recurring[0]!,
       basis: () => {
-        throw new RangeError("boom");
+        throw thrown;
       },
-    };
-    assert.equal(businessDayRuleMatches(contextOf(compiled), throwing), false);
+    });
+    assert.equal(
+      businessDayRuleMatches(contextOf(compiled), throwing(rangeError("out-of-range", "boom"))),
+      false,
+    );
+    // An error without a code (a stack overflow) is passed on (0.34.0)
+    const plain = new RangeError("plain");
+    assert.throws(
+      () => businessDayRuleMatches(contextOf(compiled), throwing(plain)),
+      (e: unknown) => e === plain,
+    );
   });
 });
 

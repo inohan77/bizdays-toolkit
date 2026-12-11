@@ -294,18 +294,13 @@ test("綴りを変えても結果は同じ（大文字・小文字、別名、�
   );
 });
 
-// An object shaped like a calendar that was not created by createCalendar (from 0.33.0 a combination validates
-// its timeZone and returns the name Intl returns. decisions.md #18).
-// The judgement is the copied calendar's, and the combination converts instants to dates (with the name Intl
-// returns for the timeZone passed)
-const calendarLike = (timeZone: string) => ({
-  ...createCalendar({ closedWeekdays: [0, 6] }),
-  timeZone,
-});
+// Calendars of a combination, made with a time zone written in some spelling: createCalendar returns the name Intl
+// returns, and the combination converts instants to dates with it (decisions.md #18)
+const calendarLike = (timeZone: string) => createCalendar({ closedWeekdays: [0, 6], timeZone });
 const combinedOf = (timeZone: string) =>
   combineCalendars([calendarLike(timeZone), calendarLike(timeZone)], { open: "all" });
 
-test("合成の経路でも書式が増えない（綴りは作成時の検証で名前に直す）", () => {
+test("合成の経路でも書式が増えない（綴りは構成カレンダーの作成時の検証で名前に直る）", () => {
   const name = "America/Argentina/Buenos_Aires";
   const { made } = countFormatters(() => {
     for (let n = 0; n < 2000; n++) {
@@ -325,8 +320,8 @@ test("合成の経路でも書式が増えない（綴りは作成時の検証�
   for (const o of wall) assert.equal(o.timeZone, "UTC");
 });
 
-test("合成は構成カレンダーの timeZone を作成時に検証し、Intl の名前にそろえる（0.33.0。使えない綴りは invalid-time-zone）", () => {
-  // A spelling that is not canonical is returned in the form Intl returns
+test("合成の timeZone は構成カレンダーの、Intl の名前にそろった timeZone。構成カレンダーの写しは止める（0.34.0。0.33.0〜0.33.5 は写しの timeZone を検証した）", () => {
+  // A spelling that is not canonical is returned in the form Intl returns (the member calendars normalized it)
   for (const [written, zone] of [
     ["asia/tokyo", "Asia/Tokyo"],
     ["+0900", "+09:00"],
@@ -348,27 +343,21 @@ test("合成は構成カレンダーの timeZone を作成時に検証し、Intl
       return `${String((e as { code?: unknown }).code)}: ${(e as Error).message}`;
     }
   };
-  // With a calendar made for "Asia/Tokyo": the same zone in another spelling now combines (before 0.33.0, runtimes
-  // without Temporal threw time-zone-conflict); "+09:00" is another zone
+  // The same zone in another spelling combines; "+09:00" is another zone
   assert.equal(outcome([tokyo, calendarLike("asia/tokyo")]), "ok Asia/Tokyo");
   assert.equal(outcome([calendarLike("asia/tokyo"), tokyo]), "ok Asia/Tokyo");
   assert.equal(
     outcome([tokyo, calendarLike("+0900")]),
     "time-zone-conflict: Calendars use different time zones (Asia/Tokyo, +09:00); combine calendars with the same time zone",
   );
-  // An unusable spelling is invalid-time-zone when the combination is created, before time-zone-conflict, for
-  // the first such calendar in the list
+  // A copy with another timeZone (accepted and validated from 0.33.0 to 0.33.5) is not a calendar of this library
   assert.equal(
-    outcome([calendarLike("Nowhere/X"), calendarLike("Nowhere/X")]),
-    'invalid-time-zone: calendars[0].timeZone: Invalid time zone: "Nowhere/X"',
+    outcome([tokyo, { ...tokyo, timeZone: "Nowhere/X" }]),
+    "invalid-argument: calendars[1] is not a calendar made by createCalendar, combineCalendars or createCalendarFromSchedule of this copy of bizdays-toolkit",
   );
   assert.equal(
-    outcome([tokyo, calendarLike("")]),
-    'invalid-time-zone: calendars[1].timeZone: Invalid time zone: ""',
-  );
-  assert.equal(
-    outcome([tokyo, calendarLike("Nowhere/X"), calendarLike("")]),
-    'invalid-time-zone: calendars[1].timeZone: Invalid time zone: "Nowhere/X"',
+    outcome([{ ...tokyo, timeZone: "asia/tokyo" }, tokyo]),
+    "invalid-argument: calendars[0] is not a calendar made by createCalendar, combineCalendars or createCalendarFromSchedule of this copy of bizdays-toolkit",
   );
   // An instant outside the years 1000-9999 is out-of-range before the time zone is read (the lower side from
   // 0.32.2; the upper side from 0.32.3)
@@ -382,19 +371,13 @@ test("合成は構成カレンダーの timeZone を作成時に検証し、Intl
   }
 });
 
-test("スケジュールの規則の calendar も timeZone を 1 回だけ読み、合成と同じに検証してそろえる（decisions.md の 18 番）", () => {
-  const outcome = (timeZone: unknown): string => {
+test("スケジュールの規則の calendar は、このライブラリが作ったカレンダーだけ。timeZone はそのカレンダーの、Intl の名前にそろったもの。写しは読まずに止める（0.34.0。decisions.md の 18 番）", () => {
+  const outcome = (calendar: unknown): string => {
     try {
       createSchedule({
         weekdayValues: [0, 1, 1, 1, 1, 1, 0],
         timeZone: "Asia/Tokyo",
-        recurringRules: [
-          {
-            businessDayOfMonth: 1,
-            calendar: { ...createCalendar({}), timeZone } as never,
-            value: 2,
-          },
-        ],
+        recurringRules: [{ businessDayOfMonth: 1, calendar: calendar as never, value: 2 }],
       });
       return "ok";
     } catch (e) {
@@ -403,39 +386,23 @@ test("スケジュールの規則の calendar も timeZone を 1 回だけ読み
   };
   // The same zone in another spelling or an alias is the same, as in combineCalendars
   for (const written of ["Asia/Tokyo", "asia/tokyo", "Japan"])
-    assert.equal(outcome(written), "ok", written);
-  assert.match(outcome("+09:00"), /^time-zone-conflict: /);
-  assert.equal(
-    outcome("Nowhere/X"),
-    'invalid-time-zone: recurringRules[0].calendar.timeZone: Invalid time zone: "Nowhere/X"',
-  );
-  assert.match(outcome(42), /^invalid-option: recurringRules\[0\]\.calendar: /);
-  // A getter that answers differently when read again is read once: the first answer decides (before 0.33.5 the
-  // second did)
-  const withGetter = (first: string, second: string): { outcome: string; reads: number } => {
-    let reads = 0;
-    const flipping = {
-      isBusinessDay: () => true,
-      get timeZone() {
-        return reads++ === 0 ? first : second;
-      },
-    };
-    try {
-      createSchedule({
-        weekdayValues: [0, 1, 1, 1, 1, 1, 0],
-        timeZone: "Asia/Tokyo",
-        recurringRules: [{ businessDayOfMonth: 1, calendar: flipping as never, value: 2 }],
-      });
-      return { outcome: "ok", reads };
-    } catch (e) {
-      return { outcome: String((e as { code?: unknown }).code), reads };
-    }
+    assert.equal(outcome(createCalendar({ timeZone: written })), "ok", written);
+  assert.match(outcome(createCalendar({ timeZone: "+09:00" })), /^time-zone-conflict: /);
+  // A copy or an object of the same shape is stopped without reading its timeZone (0.33.5 read it once)
+  let reads = 0;
+  const flipping = {
+    isBusinessDay: () => true,
+    get timeZone() {
+      reads++;
+      return "Asia/Tokyo";
+    },
   };
-  assert.deepEqual(withGetter("Asia/Tokyo", "Europe/London"), { outcome: "ok", reads: 1 });
-  assert.deepEqual(withGetter("Europe/London", "Asia/Tokyo"), {
-    outcome: "time-zone-conflict",
-    reads: 1,
-  });
+  for (const other of [{ ...createCalendar({}), timeZone: "Nowhere/X" }, flipping, 42])
+    assert.match(
+      outcome(other),
+      /^invalid-option: recurringRules\[0\]\.calendar: must be a calendar made by createCalendar, combineCalendars or createCalendarFromSchedule of this copy of bizdays-toolkit/,
+    );
+  assert.equal(reads, 0);
 });
 
 test("作ったカレンダーどうしの合成は 0.32.11 と同じ（綴り 10 通りの組。成否・返す timeZone・Date の判定）", () => {

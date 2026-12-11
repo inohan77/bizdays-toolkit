@@ -14,14 +14,17 @@ import {
   createCalendarFromSchedule,
   dayInfoFromScheduleDay,
   lastOf,
-  isCalendarLike,
   mergeHolidayLists,
   optionsObject,
   type DayInfo,
 } from "../../../src/core/calendar.ts";
 import { weekdayOf } from "../../../src/core/date.ts";
 import { InternalError, IssueCollector } from "../../../src/core/errors.ts";
-import { createHolidayLookup, createSchedule } from "../../../src/core/schedule.ts";
+import {
+  createHolidayLookup,
+  createSchedule,
+  validateProvider,
+} from "../../../src/core/schedule.ts";
 import type { Holiday, HolidayProvider } from "../../../src/core/types.ts";
 
 /** A provider of 2025-2027 whose only holidays are January 1 and, in 2026, November 3 */
@@ -311,7 +314,9 @@ describe("dayInfoFromScheduleDay", () => {
 
 describe("buildCalendar", () => {
   const lookup = createHolidayLookup({
-    providers: Object.freeze([provider]),
+    providers: Object.freeze([
+      validateProvider(new IssueCollector(), "holidayProvider", provider)!,
+    ]),
     providerIndexes: Object.freeze([0]),
     timeZone: "UTC",
     outOfRangePolicy: "throw",
@@ -332,6 +337,8 @@ describe("buildCalendar", () => {
     assert.ok(Object.isFrozen(calendar));
     assert.equal(calendar.timeZone, "UTC");
     assert.equal(calendar.providers, lookup.providers);
+    // The provider objects as given, not the records read from them (decisions.md #24)
+    assert.deepEqual(calendar.providers, [provider]);
     assert.equal(calendar.outOfRangePolicy, "throw");
     assert.equal(calendar.unconfirmedHolidayPolicy, "accept");
     assert.equal(calendar.outOfRange, "throw");
@@ -524,22 +531,6 @@ describe("adjustOptions", () => {
   });
 });
 
-describe("isCalendarLike", () => {
-  const shape = { dayInfoOn: () => 0, isBusinessDay: () => true, timeZone: "UTC", providers: [] };
-  test("true for a calendar and for any object of that shape", () => {
-    assert.equal(isCalendarLike(createCalendar()), true);
-    assert.equal(isCalendarLike(shape), true);
-  });
-  test("false when a member is missing or of another type, and for values that are not objects", () => {
-    assert.equal(isCalendarLike({ ...shape, dayInfoOn: undefined }), false);
-    assert.equal(isCalendarLike({ ...shape, isBusinessDay: true }), false);
-    assert.equal(isCalendarLike({ ...shape, timeZone: 9 }), false);
-    assert.equal(isCalendarLike({ ...shape, providers: {} }), false);
-    for (const value of [null, undefined, "calendar", 1, () => 0])
-      assert.equal(isCalendarLike(value), false);
-  });
-});
-
 describe("checkCombineArguments", () => {
   const a = createCalendar(weekend);
   const b = createCalendar({ closedWeekdays: [3] });
@@ -567,7 +558,7 @@ describe("checkCombineArguments", () => {
     } as never);
     assert.deepEqual([checked.mode, checked.searchDayLimit], ["any", 7]);
   });
-  test("invalid-argument when calendars is not an array of two or more calendars", () => {
+  test("invalid-argument when calendars is not an array of two or more calendars made by this copy of the library", () => {
     for (const calendars of [undefined, null, a, [], [a], [a, {}], [a, null]])
       assert.throws(() => checkCombineArguments(calendars as never, { open: "all" }), {
         name: "RangeError",
@@ -576,8 +567,22 @@ describe("checkCombineArguments", () => {
     // eslint-disable-next-line no-sparse-arrays
     assert.throws(() => checkCombineArguments([a, , b] as never, { open: "all" }), {
       code: "invalid-argument",
-      message: "calendars[1] is not a calendar",
+      message:
+        "calendars[1] is not a calendar made by createCalendar, combineCalendars or createCalendarFromSchedule of this copy of bizdays-toolkit",
     });
+    // A copy, an object of the same shape and a schedule are not calendars made by this copy (decisions.md #18)
+    for (const other of [
+      { ...b },
+      Object.create(b),
+      new Proxy(b, {}),
+      { isBusinessDay: () => true, timeZone: "UTC" },
+      createSchedule({ weekdayValues: [1, 1, 1, 1, 1, 1, 1] }),
+    ])
+      assert.throws(() => checkCombineArguments([a, other] as never, { open: "all" }), {
+        code: "invalid-argument",
+        message:
+          "calendars[1] is not a calendar made by createCalendar, combineCalendars or createCalendarFromSchedule of this copy of bizdays-toolkit",
+      });
   });
   test("invalid-argument when the same calendar is given twice", () => {
     assert.throws(() => checkCombineArguments([a, b, a], { open: "all" }), {
@@ -615,24 +620,14 @@ describe("checkCombineArguments", () => {
       code: "time-zone-conflict",
     });
   });
-  test("the time zone of each calendar is validated and compared in the form Intl returns", () => {
-    const tokyo = createCalendar({ timeZone: "Asia/Tokyo" });
-    const like = (timeZone: unknown) => ({ ...tokyo, timeZone }) as never;
+  test("the time zone is the common time zone of the calendars, which is already the name Intl returns (no calendar is validated again)", () => {
+    const tokyo = createCalendar({ timeZone: "asia/tokyo" });
+    assert.equal(tokyo.timeZone, "Asia/Tokyo");
     assert.equal(
-      checkCombineArguments([like("asia/tokyo"), tokyo], { open: "all" }).zone,
+      checkCombineArguments([tokyo, createCalendar({ timeZone: "Asia/Tokyo" })], { open: "all" })
+        .zone,
       "Asia/Tokyo",
     );
-    assert.throws(() => checkCombineArguments([tokyo, like("Nowhere/X")], { open: "all" }), {
-      name: "RangeError",
-      code: "invalid-time-zone",
-      message: 'calendars[1].timeZone: Invalid time zone: "Nowhere/X"',
-    });
-    // An unusable spelling is reported before the conflict of the other calendars
-    const london = createCalendar({ timeZone: "Europe/London" });
-    assert.throws(() => checkCombineArguments([london, tokyo, like("")], { open: "all" }), {
-      code: "invalid-time-zone",
-      message: 'calendars[2].timeZone: Invalid time zone: ""',
-    });
   });
 });
 

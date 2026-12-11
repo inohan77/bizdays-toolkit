@@ -23,12 +23,12 @@
     },
     {
       "file": "src/core/diagnose.ts",
-      "text": "`the rule diagnostics threw without a holiday provider or a counting calendar: ${error instanceof Error ? error.message : String(error)}`,",
-      "reason": "Without a holiday provider and a counting calendar, no code of the user runs in the rule diagnostics but the comparison of values, which catches its own errors (sameValue): only a defect of the diagnostics, or a stack used up because the caller's stack was already deep, reaches it. An internal error (checked with a stand-in for the compiled options in test/unit/core/diagnose-removal.test.ts)."
+      "text": "`the rule diagnostics threw without a holiday provider: ${libraryCode(error) ?? \"no code\"}: ${thrownText(error)}`,",
+      "reason": "Without a holiday provider no code of the user runs in the rule diagnostics but the comparison of values (sameValue) and the counting calendars (guardBases), which catch their own errors, and no data of a provider is read: only a defect of the diagnostics reaches it with an error of this library. An internal error (checked with a stand-in for the compiled options in test/unit/core/diagnose-removal.test.ts)."
     },
     {
       "file": "src/core/errors.ts",
-      "text": "`bizdays-toolkit internal error: ${message}`,",
+      "text": "`bizdays-toolkit internal error: ${message}`);",
       "reason": "The prefix of the internal errors above; none of them is reached by an input."
     },
     {

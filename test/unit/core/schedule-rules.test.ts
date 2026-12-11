@@ -19,7 +19,8 @@ import {
   emptyRuleDraft,
   isBusinessDayOfMonth,
   isBusinessDayOfWeek,
-  isCalendarLike,
+  createSchedule,
+  isOwned,
   isDayOfMonth,
   isMonth,
   overlapPolicyOf,
@@ -107,15 +108,29 @@ describe("basisFromPredicate", () => {
   });
 });
 
-describe("isCalendarLike", () => {
-  test("true for an object with a function isBusinessDay (timeZone is read and checked by the caller)", () => {
-    assert.equal(isCalendarLike(calendar), true);
-    assert.equal(isCalendarLike({ isBusinessDay: () => true, timeZone: "UTC" }), true);
-    assert.equal(isCalendarLike({ isBusinessDay: () => true }), true);
+describe("isOwned", () => {
+  const schedule = createSchedule({ weekdayValues: [1, 1, 1, 1, 1, 1, 1] });
+  test("true for a calendar or a schedule made by this copy of the library, as the kind asked for", () => {
+    assert.equal(isOwned(calendar, "calendar"), true);
+    assert.equal(isOwned(schedule, "schedule"), true);
   });
-  test("false otherwise", () => {
-    for (const v of [null, undefined, "x", [], {}, { isBusinessDay: true, timeZone: "UTC" }])
-      assert.equal(isCalendarLike(v), false);
+  test("false for the other kind: a schedule is not a calendar, nor a calendar a schedule", () => {
+    assert.equal(isOwned(schedule, "calendar"), false);
+    assert.equal(isOwned(calendar, "schedule"), false);
+  });
+  test("false for copies, objects of the same shape and values that are not objects", () => {
+    for (const v of [
+      { ...calendar },
+      Object.assign({}, calendar),
+      Object.create(calendar),
+      new Proxy(calendar, {}),
+      { isBusinessDay: () => true, timeZone: "UTC" },
+      null,
+      undefined,
+      "calendar",
+      1,
+    ])
+      for (const kind of ["calendar", "schedule"] as const) assert.equal(isOwned(v, kind), false);
   });
 });
 
@@ -442,34 +457,27 @@ describe("checkBusinessDayRule", () => {
     // November 2026: the 1st is a Sunday
     assert.deepEqual(draft.basis!(2026, 11).slice(0, 6), [2, 3, 4, 5, 6, 9]);
   });
-  test("in a schedule: the calendar's timeZone is read once, validated and normalized (decisions.md #18)", () => {
-    let reads = 0;
-    const flipping = {
-      isBusinessDay: () => true,
-      get timeZone() {
-        return reads++ === 0 ? "japan" : 42;
-      },
-    };
+  test("in a schedule: only a calendar made by this copy of the library; its time zone is taken as it is (decisions.md #18)", () => {
+    const tokyo = createCalendar({ timeZone: "japan" });
     const { draft, issues: found } = check(
-      { businessDayOfMonth: 1, calendar: flipping },
+      { businessDayOfMonth: 1, calendar: tokyo },
       false,
       "schedule",
     );
     assert.deepEqual(found, []);
-    assert.deepEqual([reads, draft.calendarTimeZone], [1, "Asia/Tokyo"]);
-    const missing = check(
-      { businessDayOfMonth: 1, calendar: { isBusinessDay: () => true } },
-      false,
-      "schedule",
-    );
-    assert.deepEqual(missing.issues, ["invalid-option r.calendar"]);
-    const unknown = check(
-      { businessDayOfMonth: 1, calendar: { isBusinessDay: () => true, timeZone: "Nowhere/Zone" } },
-      false,
-      "schedule",
-    );
-    assert.deepEqual(unknown.issues, ["invalid-time-zone r.calendar.timeZone"]);
-    assert.equal(unknown.draft.ok, false);
+    assert.equal(draft.calendarTimeZone, tokyo.timeZone);
+    for (const other of [
+      { ...tokyo },
+      Object.create(tokyo),
+      new Proxy(tokyo, {}),
+      { isBusinessDay: () => true, timeZone: "Asia/Tokyo" },
+      createSchedule({ weekdayValues: [1, 1, 1, 1, 1, 1, 1] }),
+      null,
+    ]) {
+      const stopped = check({ businessDayOfMonth: 1, calendar: other }, false, "schedule");
+      assert.deepEqual(stopped.issues, ["invalid-option r.calendar"]);
+      assert.equal(stopped.draft.ok, false);
+    }
   });
 });
 

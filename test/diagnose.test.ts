@@ -6,6 +6,7 @@ import {
   createCalendar,
   createCalendarFromSchedule,
   createSchedule,
+  isBizdaysError,
   type CalendarOptions,
   type HolidayProvider,
   type HolidayOverlapPolicy,
@@ -1424,7 +1425,7 @@ const valueAt = (o: ScheduleOptions<number>, day: string): string => {
   }
 };
 
-test("基準のカレンダーの中: 中の有効期間・個別の日付・周期・提供元・合成・スケジュールから作ったもの・入れ子・作成関数で作っていないものの形で、取り除くと結果が変わる毎年の月日を redundant と出さない（0.32.5 までは出た）", () => {
+test("基準のカレンダーの中: 中の有効期間・個別の日付・周期・提供元・合成・スケジュールから作ったもの・入れ子で、取り除くと結果が変わる毎年の月日を redundant と出さない（0.32.5 までは出た）", () => {
   const fromSchedule = (annual: Record<string, unknown>, basis?: object) =>
     createCalendarFromSchedule(
       createSchedule({
@@ -1534,7 +1535,6 @@ test("基準のカレンダーの中: 中の有効期間・個別の日付・周
       onBasis(fromSchedule({ date: "12-31", value: 1 }, basisC()), "01-01"),
       "2031-01-01",
     ],
-    ["作成関数で作っていないもの", onBasis({ ...basisC() }, "01-04"), "2031-01-04"],
   ];
   for (const [name, options, day] of cases) {
     assert.deepEqual(diagnoseSchedule(options), [], name);
@@ -1569,14 +1569,31 @@ test('基準のカレンダーの中: "throw" の提供元の対応年の外で�
   }
 });
 
-test("基準のカレンダーの中: 作成関数で作っていないカレンダーの形のオブジェクトの項目が欠けていても、診断は error を出さない（作成は成功する）", () => {
+test("基準のカレンダーの中: 作成関数で作っていないカレンダーの形のオブジェクト（写し、項目が欠けたもの、スケジュール）は、作成と診断で invalid-option になる（0.34.0。0.33.5 までは作成でき、診断は error を出さなかった）", () => {
   const plain = createCalendar(UTC_OPEN as CalendarOptions);
-  for (const extra of [{ providers: undefined }, { providers: null }, { providers: [{}] }]) {
-    const like: Record<string, unknown> = { ...plain, outOfRangePolicy: "ignore", ...extra };
-    if (extra.providers === undefined) delete like["providers"];
+  const lacking: Record<string, unknown> = { ...plain };
+  delete lacking["providers"];
+  for (const like of [
+    lacking,
+    { ...plain, providers: null },
+    { ...plain, providers: [{}] },
+    { ...plain, outOfRangePolicy: "ignore" },
+    createSchedule({ timeZone: "UTC", weekdayValues: [1, 1, 1, 1, 1, 1, 1] }),
+  ]) {
     const options = onBasis(like, "01-04");
-    assert.doesNotThrow(() => createSchedule(options));
-    assert.deepEqual(diagnoseSchedule(options), [], JSON.stringify(extra));
+    assert.throws(
+      () => createSchedule(options),
+      (e: unknown) =>
+        isBizdaysError(e) &&
+        e.code === "invalid-option" &&
+        /recurringRules\[0\]\.calendar/.test(e.message),
+    );
+    assert.deepEqual(
+      diagnoseSchedule(options)
+        .filter((d) => d.severity === "error")
+        .map((d) => [d.code, d.path]),
+      [["invalid-option", "recurringRules[0].calendar"]],
+    );
   }
 });
 

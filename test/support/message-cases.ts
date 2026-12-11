@@ -257,13 +257,13 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
     () => thrown(() => combineCalendars([NEW_YORK, TOKYO], { open: "any" })),
   ],
   [
-    "combineCalendars: invalid time zone (calendars[0])",
+    "combineCalendars: a copy (calendars[0])",
     () =>
       thrown(() => combineCalendars([{ ...TOKYO, timeZone: "Nowhere/X" }, TOKYO], { open: "all" })),
   ],
   [
-    "combineCalendars: invalid time zone (calendars[1])",
-    () => thrown(() => combineCalendars([TOKYO, { ...TOKYO, timeZone: "" }], { open: "all" })),
+    "combineCalendars: a schedule (calendars[1])",
+    () => thrown(() => combineCalendars([TOKYO, schedule as never], { open: "all" })),
   ],
   [
     "createCalendarFromSchedule: schedule",
@@ -1222,6 +1222,14 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
       ),
   ],
   [
+    "interval: 469598",
+    () =>
+      cal(
+        { closedRecurringRules: [{ weekday: 1, interval: 469598, anchor: "2026-01-05" }] },
+        "closedRecurringRules[0].interval",
+      ),
+  ],
+  [
     "anchor: other weekday",
     () =>
       cal(
@@ -1242,6 +1250,14 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
     () =>
       cal(
         { closedRecurringRules: [{ cycle: 1, anchor: "2026-01-01", positions: [1] }] },
+        "closedRecurringRules[0].cycle",
+      ),
+  ],
+  [
+    "cycle: 3287183",
+    () =>
+      cal(
+        { closedRecurringRules: [{ cycle: 3287183, anchor: "2026-01-01", positions: [1] }] },
         "closedRecurringRules[0].cycle",
       ),
   ],

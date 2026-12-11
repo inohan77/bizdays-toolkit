@@ -126,8 +126,7 @@ test("取り除いて比べる（基準のカレンダー）: 乱数で作った
     | "スケジュールから"
     | "入れ子"
     | "throw の提供元"
-    | "ignore の提供元"
-    | "印なし";
+    | "ignore の提供元";
   const genBasis = (depth: number, kinds: Set<Kind>): Calendar => {
     const k = next();
     if (depth < 2 && k < 0.12) {
@@ -203,11 +202,9 @@ test("取り除いて比べる（基準のカレンダー）: 乱数で作った
             }));
     }
     const calendar = createCalendar(o as CalendarOptions);
-    // 10% become an object shaped like a calendar that was not made by a creating function (copied with spread)
-    if (depth === 0 && next() < 0.1) {
-      kinds.add("印なし");
-      return { ...calendar };
-    }
+    // Up to 0.33.5, 10% became a copy made with spread here; since 0.34.0 a basis is a calendar made by this library
+    // (decisions.md #18). The draw is kept, so that the other options of the trials stay the same
+    if (depth === 0) next();
     return calendar;
   };
   const seen = new Map<Kind | "取り除ける項目が出た", number>();
@@ -280,7 +277,6 @@ test("取り除いて比べる（基準のカレンダー）: 乱数で作った
     "入れ子",
     "throw の提供元",
     "ignore の提供元",
-    "印なし",
   ];
   console.log(
     `# 取り除いて比べる（基準のカレンダー）: ${TRIALS} 件のうち ${removalSampleText}（取り除ける項目が出た ${seen.get("取り除ける項目が出た") ?? 0}、比べた ${compared}。基準の中に次の形があり、取り除くと 2001〜2028 年の外だけが変わる毎年の月日を診断が出さなかった設定（${COUNTED} 件まで数える）: ${kindsAll.map((k) => `${k} ${seen.get(k) ?? 0}`).join("、")}）`,

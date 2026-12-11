@@ -5,7 +5,7 @@
  * (the day number). The local time of Date objects is never used.
  */
 
-import { describeValue, rangeError } from "./errors.ts";
+import { describeValue, isBizdaysError, rangeError } from "./errors.ts";
 
 /**
  * A calendar date as a "YYYY-MM-DD" string.
@@ -59,14 +59,19 @@ export function parseDate(value: string): {
   if (year < 1000 || month < 1 || month > 12 || day < 1 || day > lengthOfMonth(year, month)) {
     throw rangeError("invalid-date", `Invalid date: ${describeValue(value)}`);
   }
+  // The pair is made first and then written by two assignments, which cannot fail in between (a call between them
+  // could fail with a stack overflow and leave the string of one date with the parts of another; decisions.md #16)
+  const parts = Object.freeze({ year, month, day });
   lastValue = value;
-  return (lastParts = Object.freeze({ year, month, day }));
+  lastParts = parts;
+  return parts;
 }
 
 /**
  * Whether the input is a valid calendar date string "YYYY-MM-DD" (year 1000-9999, an existing day).
  * @param input - Any value.
- * @returns true only for such a string; never throws.
+ * @returns true only for such a string; throws nothing of its own for any input (an error of the runtime, such as a
+ *   stack overflow when the caller's stack is already deep, is passed on; decisions.md #3, #6).
  * @public
  */
 export function isValidDate(input: unknown): input is DateString {
@@ -74,7 +79,8 @@ export function isValidDate(input: unknown): input is DateString {
   try {
     parseDate(input);
     return true;
-  } catch {
+  } catch (error) {
+    if (!isBizdaysError(error)) throw error;
     return false;
   }
 }
@@ -97,7 +103,12 @@ export function formatDate(year: number, month: number, day: number, exists?: bo
   }
   const s = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   if (!exists) parseDate(s);
-  else [lastValue, lastParts] = [s, Object.freeze({ year, month, day })];
+  else {
+    // Written as in parseDate (a destructuring assignment calls the iterator between the two writes)
+    const parts = Object.freeze({ year, month, day });
+    lastValue = s;
+    lastParts = parts;
+  }
   return s;
 }
 

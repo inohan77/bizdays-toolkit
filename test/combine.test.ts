@@ -4,6 +4,8 @@ import {
   addDays,
   combineCalendars,
   createCalendar,
+  createCalendarFromSchedule,
+  createSchedule,
   isBizdaysError,
   type Calendar,
 } from "../src/index.ts";
@@ -406,40 +408,61 @@ test("合成は渡した配列を写す: 合成の後に配列を書き換えて
 });
 
 test("合成: 同じメンバーを共有する入れ子（ひし形）でも、共有のメンバーは引数ごとに、直接持つ合成の数だけ呼ばれる（2 の段数乗にならない）", () => {
-  // A calendar-shaped member that counts the calls of each method
-  const base = createCalendar({ holidayProvider: jp, closedWeekdays: [0, 6] });
-  const calls: Record<string, number> = {};
-  const counted =
-    (name: string, f: (...a: never[]) => unknown) =>
-    (...a: never[]) => {
-      calls[name] = (calls[name] ?? 0) + 1;
-      return f(...a);
-    };
-  const member = {
-    ...base,
-    isBusinessDay: counted("isBusinessDay", base.isBusinessDay),
-    dayInfoOn: counted("dayInfoOn", base.dayInfoOn),
-    holidayOn: counted("holidayOn", base.holidayOn),
-    holidaysInYear: counted("holidaysInYear", base.holidaysInYear),
-    holidaysBetween: counted("holidaysBetween", base.holidaysBetween),
-  } as Calendar;
+  // A member made from a schedule calls isOpen at each judgement (isBusinessDay and dayInfoOn), so its calls can
+  // be counted with a member made by this library (only those are accepted since 0.34.0). The holiday methods of
+  // a combination keep the last result the same way (lastOf); their results are compared in the next test
+  const schedule = createSchedule({
+    holidayProvider: jp,
+    weekdayValues: [0, 1, 1, 1, 1, 1, 0],
+    holidayPolicy: { value: 0 },
+  });
+  let opens = 0;
+  const member = createCalendarFromSchedule(schedule, (v) => (opens++, v === 1));
+  opens = 0;
   let p: Calendar = member;
   let q: Calendar = createCalendar({ holidayProvider: jp, closedWeekdays: [0] });
   for (let i = 0; i < 10; i++)
     [p, q] = [combineCalendars([p, q], { open: "all" }), combineCalendars([q, p], { open: "all" })];
   p.isBusinessDay("2026-12-07");
-  p.dayInfoOn("2026-12-07");
-  p.holidayOn("2026-11-23");
-  p.holidaysInYear(2026);
-  p.holidaysBetween("2026-11-01", "2026-11-30");
   // The member is held directly by the two calendars of the first level; 0.33.2 asked it 2^9 = 512 times
-  assert.deepEqual(calls, {
-    isBusinessDay: 2,
-    dayInfoOn: 2,
-    holidayOn: 2,
-    holidaysInYear: 2,
-    holidaysBetween: 2,
-  });
+  assert.equal(opens, 2);
+  opens = 0;
+  p.dayInfoOn("2026-12-08");
+  assert.equal(opens, 2);
+});
+
+test("合成: ひし形の入れ子でも、祝日のメソッドは共有のメンバーを段の数に比べた回数しか呼ばず、すぐ終わる（2 の段数乗に呼ぶと数秒かかる）", () => {
+  // The holiday methods of a member made by this library cannot be counted (only such members are accepted since
+  // 0.34.0, and their methods are frozen), so the number of calls is bounded by the time. Without the last result
+  // kept by each combination (lastOf), each level doubles the calls. On the implementer's machine, without it,
+  // holidaysInYear and holidaysBetween took 10 to 12 seconds at 22 levels and holidayOn 22 seconds at 28 levels; with
+  // it, the whole test took 6 to 20 ms. isHoliday goes through the same last result as holidayOn, so its time without
+  // that last result was not measured apart from holidayOn
+  const levels = (count: number): Calendar => {
+    let p: Calendar = createCalendar({ holidayProvider: jp, closedWeekdays: [0, 6] });
+    let q: Calendar = createCalendar({ holidayProvider: jp, closedWeekdays: [0] });
+    for (let i = 0; i < count; i++)
+      [p, q] = [
+        combineCalendars([p, q], { open: "all" }),
+        combineCalendars([q, p], { open: "all" }),
+      ];
+    return p;
+  };
+  const twentyTwo = levels(22);
+  const twentyEight = levels(28);
+  const calls: [string, () => unknown][] = [
+    ["holidaysInYear (22 levels)", () => twentyTwo.holidaysInYear(2026)],
+    ["holidaysBetween (22 levels)", () => twentyTwo.holidaysBetween("2026-11-01", "2026-11-30")],
+    ["holidayOn (28 levels)", () => twentyEight.holidayOn("2026-11-23")],
+    ["isHoliday (28 levels)", () => twentyEight.isHoliday("2026-11-24")],
+  ];
+  for (const [name, call] of calls) {
+    const start = performance.now();
+    call();
+    const ms = performance.now() - start;
+    assert.ok(ms < 1000, `${name}: ${ms.toFixed(1)} ms`);
+  }
+  assert.equal(twentyEight.holidayOn("2026-11-23")?.name, "勤労感謝の日");
 });
 
 test("合成: ひし形の入れ子の結果は、共有なしで同じ形に作った合成と同じ。入力の誤りの例外も同じ", () => {

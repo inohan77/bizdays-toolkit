@@ -8,6 +8,7 @@ import { test } from "node:test";
 import {
   combineCalendars,
   createCalendar,
+  createCalendarFromSchedule,
   createSchedule,
   type CalendarOptions,
   type HolidayProvider,
@@ -452,7 +453,7 @@ test("判定できない日（日の単位）: 1970-01-05 始まりの週の規�
   assert.deepEqual(run({ ...week, effectiveFrom: "1970-01-05", effectiveTo: "2099-12-31" }), []);
 });
 
-test("基準のカレンダーの中が分からない（作成関数で作っていない）とき・中の周期が診断の範囲より長いときは、診断の範囲の全部の日を調べる。どの基準でも、同じ項目が出る", () => {
+test("基準のカレンダーの中の周期が診断の範囲より長いときは、診断の範囲の全部の日を調べる。どの基準でも、同じ項目が出る（0.34.0 から、基準は作成済みのカレンダーだけ）", () => {
   const open = { timeZone: "UTC", closedWeekdays: [] } as CalendarOptions;
   const periodic = createCalendar({
     ...open,
@@ -469,7 +470,6 @@ test("基準のカレンダーの中が分からない（作成関数で作っ�
       } as CalendarOptions),
       false,
     ],
-    ["作成関数で作っていない", { ...periodic }, true],
     [
       "個別の日付が遠く離れて 12 個（どれも診断の範囲の外）",
       createCalendar({
@@ -692,7 +692,7 @@ test("提供元のデータの検査（invalid-provider-data）は、対応年�
   );
 });
 
-test("基準に渡したカレンダーの形のオブジェクトが例外を投げる月は、例外の種類によらず判定できない月として扱い、error を出さない（0.32.8 までは holidayProvider の invalid-provider-data を出した）", () => {
+test("基準のカレンダー（中の isOpen）が例外を投げる月は、例外の種類によらず判定できない月として扱い、error を出さない（0.32.8 までは holidayProvider の invalid-provider-data を出した。0.34.0 から基準は作成済みのカレンダーだけ）", () => {
   const holidays: HolidayProvider<string> = {
     id: "H",
     timeZone: "UTC",
@@ -710,18 +710,22 @@ test("基準に渡したカレンダーの形のオブジェクトが例外を�
     skipWeekdays: [0],
   };
   for (const thrown of [new TypeError("boom"), new RangeError("boom"), "text", null]) {
-    const broken = {
-      timeZone: "UTC",
-      isBusinessDay: (): boolean => {
-        throw thrown;
+    // A calendar made from a schedule whose isOpen throws once the calendar is made (it answers at creation)
+    let armed = false;
+    const broken = createCalendarFromSchedule(
+      createSchedule({ timeZone: "UTC", weekdayValues: [1, 1, 1, 1, 1, 1, 1] }),
+      (): boolean => {
+        if (armed) throw thrown;
+        return true;
       },
-    };
+    );
+    armed = true;
     const options = {
       holidayProvider: holidays,
       weekdayValues: week,
       recurringRules: [afterHoliday, { businessDayOfMonth: 1, calendar: broken, value: "y" }],
     };
-    // The schedule can be created; a judgement throws what the object throws
+    // The schedule can be created; a judgement throws what isOpen throws
     createSchedule(options as never);
     // Every month of the rule is unjudgeable: nothing is claimed about it (no never-matches, no redundant), and
     // no error is reported for the options
@@ -733,13 +737,17 @@ test("基準に渡したカレンダーの形のオブジェクトが例外を�
     );
   }
   // A basis that throws in some months only: the rule is not reported, a rule without a basis still is
-  const partly = {
-    timeZone: "UTC",
-    isBusinessDay: (date: string): boolean => {
-      if (date.startsWith("2026-11")) throw new TypeError("boom");
+  const partly = createCalendarFromSchedule(
+    createSchedule({
+      timeZone: "UTC",
+      weekdayValues: ["o", "o", "o", "o", "o", "o", "o"],
+      dates: [{ from: "2026-11-01", to: "2026-11-30", value: "boom" }],
+    }),
+    (value: string): boolean => {
+      if (value === "boom") throw new TypeError("boom");
       return true;
     },
-  };
+  );
   assert.deepEqual(
     brief({
       weekdayValues: week,

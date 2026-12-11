@@ -23,6 +23,8 @@ import {
   wallTime,
   zoneNameOf,
 } from "../../../src/core/input.ts";
+import { isBizdaysError } from "../../../src/core/errors.ts";
+import { ODD_VALUE_COUNT, oddValues } from "../../support/odd-values.ts";
 
 const TOKYO = "Asia/Tokyo";
 const LONDON = "Europe/London";
@@ -110,6 +112,20 @@ describe("validateTimeZone", () => {
       code: "invalid-time-zone",
     });
     assert.throws(() => validateTimeZone("JST+9"), { code: "invalid-time-zone" });
+  });
+  test("for a seeded set of values of every kind, returns or throws an error of this library, so a rethrow of an error without a code is reached only by an error of the runtime", () => {
+    const values = oddValues();
+    assert.equal(values.length, ODD_VALUE_COUNT);
+    let returned = 0;
+    for (const value of values) {
+      try {
+        validateTimeZone(value as never);
+        returned++;
+      } catch (error) {
+        assert.ok(isBizdaysError(error), String(value));
+      }
+    }
+    assert.equal(returned, 3);
   });
 });
 

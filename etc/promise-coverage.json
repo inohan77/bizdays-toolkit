@@ -1,6 +1,27 @@
 {
   "blocks": [
     {
+      "function": "libraryCode",
+      "first": "!isProviderThrown(error) && isBizdaysError(error) ? error.code : undefined;",
+      "lines": 1,
+      "kind": "option-error",
+      "reason": "Gives no code for an error thrown by holiday provider code (and for anything that is not an error of this library); the promise checks use providers that do not throw (test/faulty-provider.test.ts and test/unit/core/diagnose-removal.test.ts cover such errors)"
+    },
+    {
+      "function": "thrownText",
+      "first": "export function thrownText(value: unknown, prefix = \"\"): string {",
+      "lines": 8,
+      "kind": "option-error",
+      "reason": "Shows a value thrown by holiday provider code in a diagnostic (the message of an Error, String of other values, the type of a value without a string form). Only a provider that throws reaches it; the promise checks use providers that do not throw (test/unit/core/diagnose-removal.test.ts covers it)"
+    },
+    {
+      "function": "expectedOnly",
+      "first": "if (!isProviderThrown(error) && !isBizdaysError(error)) throw error;",
+      "lines": 1,
+      "kind": "unreachable",
+      "reason": "Passes on an error that is neither of this library nor thrown by provider code: only a stack overflow of a deep caller or a defect of the library reaches it, which no option of the promise checks makes (decisions.md #30; test/unit/core/diagnose-removal.test.ts covers it with such an error)"
+    },
+    {
       "function": "editDistance",
       "first": "export function editDistance(a: string, b: string): number {",
       "lines": 16,
@@ -38,7 +59,7 @@
     {
       "function": "checkProviderData",
       "first": "} catch (error) {",
-      "lines": 8,
+      "lines": 5,
       "kind": "option-error",
       "reason": "Reports invalid-provider-data when a holiday provider returns wrong data in a supported year of the diagnostic range; the promise checks use providers whose data are valid (test/faulty-provider.test.ts covers such providers)"
     },
@@ -85,13 +106,6 @@
       "reason": "Passes on an error of a judgement that is neither out-of-range at an end of the window nor holiday-run-too-long. With the options made by this library no other error is left (the lookup accepts unconfirmed holidays, and a calendar has no basis calendar), so it is reached only with a mistake in the options: a holiday provider that throws after its data were checked (for example from a later call on); run then reports invalid-provider-data"
     },
     {
-      "function": "reportClosedToEdges",
-      "first": "if (error instanceof InternalError) throw error;",
-      "lines": 1,
-      "kind": "unreachable",
-      "reason": "Rethrows an internal error from a judgement between the closed dates to the edges; an internal error is thrown only on a defect of the library (the guards of dropUnsure and reportRedundant), so no input reaches it. Any other error counts as a possible business day (the line after is run)"
-    },
-    {
       "function": "reportRedundant",
       "first": "return decided?.get(rule) ?? new Set();",
       "lines": 1,
@@ -127,13 +141,6 @@
       "reason": "Stops the rule diagnostics after invalid-provider-data was reported (the line above); the promise checks use providers whose data are valid"
     },
     {
-      "function": "reportNoMoreMatches",
-      "first": "if (error instanceof InternalError) throw error;",
-      "lines": 1,
-      "kind": "unreachable",
-      "reason": "Rethrows an internal error from a judgement while a rule is matched from asOf to its end; an internal error is thrown only on a defect of the library (the guards of dropUnsure and reportRedundant), so no input reaches it. Any other error counts as a match (the line after is run)"
-    },
-    {
       "function": "moveBlockStart",
       "first": "} catch (error) {",
       "lines": 4,
@@ -155,25 +162,11 @@
       "reason": "Throws invalid-date when asOf is not a date string; the promise checks pass valid dates"
     },
     {
-      "function": "patternCycle",
-      "first": "days = Number.isSafeInteger(period) ? Math.min(lcm(days, period), RANGE_DAYS) : RANGE_DAYS;",
-      "lines": 1,
-      "kind": "option-error",
-      "reason": "Takes a cycle or 7 × interval that is not a safe integer (2^53 days or more, far beyond the years 1000-9999 a calendar can judge, which no real option writes) as the whole range without lcm; the promise checks build cycles and intervals of a few days to a few years. test/cycle-and-around-holiday.test.ts and test/unit/core/diagnose-range.test.ts cover such values"
-    },
-    {
-      "function": "cycleCovers",
-      "first": "if (later.cycle! > 2 ** 52) return false;",
-      "lines": 1,
-      "kind": "option-error",
-      "reason": "Does not compute the covering of day cycles when the later cycle is over 2^52 days (the sums would be rounded); false reports no shadowed, on the safe side of the promise. The promise checks build cycles of a few days to a few years; test/cycle-and-around-holiday.test.ts and test/unit/core/diagnose-compare.test.ts cover such cycles"
-    },
-    {
       "function": "run",
       "first": "} catch (error) {",
-      "lines": 15,
+      "lines": 13,
       "kind": "option-error",
-      "reason": "Reports a holiday provider that throws during the rule diagnostics as invalid-provider-data and discards their results; the promise checks use providers that do not throw (test/faulty-provider.test.ts covers such providers). Without a holiday provider and a counting calendar the error is thrown as an internal error instead: no code of the user runs there but the comparison of values, which catches its own errors, so only a defect of the diagnostics or a stack used up by a deep caller reaches it (test/unit/core/diagnose-removal.test.ts covers it with a stand-in for the compiled options)"
+      "reason": "Reports an error thrown by holiday provider code during the rule diagnostics (whatever its code) as invalid-provider-data, and a library out-of-range as out-of-range, and discards their results; any other error (a stack overflow outside a provider, a defect) is passed on, and an error of this library in options without a holiday provider (a defect) is thrown as the internal error. The promise checks use providers that do not throw (test/faulty-provider.test.ts and test/unit/core/diagnose-removal.test.ts cover such errors)"
     },
     {
       "function": "run",

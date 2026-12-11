@@ -82,17 +82,23 @@ test("診断の catch 節: 途中から例外を投げる提供元でも、診�
   );
 });
 
-test("診断の catch 節: 途中から投げた例外の code が out-of-range なら、out-of-range として報告する", () => {
+test("診断の catch 節: 提供元が途中から投げた例外は、code が out-of-range でも提供元の誤り（invalid-provider-data）として報告する（0.34.0。0.33.5 までは out-of-range）", () => {
+  // Whatever a provider's code throws is the provider's error, whatever its code (a provider that calls another
+  // provider passes on that provider's out-of-range; decisions.md #30)
   const list = diagnoseCalendar({
     holidayProvider: throwingAfter(1, { code: "out-of-range" }),
     closedRecurringRules: [{ holiday: true }],
   });
   assert.ok(
     list.some(
-      (d) => d.severity === "error" && d.code === "out-of-range" && d.path === "holidayProvider",
+      (d) =>
+        d.severity === "error" &&
+        d.code === "invalid-provider-data" &&
+        d.path === "holidayProvider",
     ),
     JSON.stringify(list),
   );
+  assert.ok(!list.some((d) => d.code === "out-of-range"), JSON.stringify(list));
 });
 
 test('診断の catch 節: asOf つきの expired で、"after-holiday" の規則の祝日の続きを引く提供元が投げても、診断は例外を投げない', () => {

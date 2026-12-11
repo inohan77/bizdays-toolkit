@@ -126,22 +126,27 @@ export function rangeError(code: KnownErrorCode, message: string): RangeError {
  * wrong options or input
  */
 export class InternalError extends Error {
-  override readonly name = "InternalError";
+  override readonly name: InternalErrorName = "BizdaysInternalError";
 }
+
+/**
+ * The `name` of the error this library throws for a defect of its own (an `Error` without a `code`, so
+ * {@link isBizdaysError} is false). Thrown by the diagnostics (`bizdays-toolkit/diagnose`) too. To tell a defect of
+ * the library (to be reported) from an error of the runtime, such as a stack overflow, which passes through
+ * unchanged, compare the name as a string: `error.name === "BizdaysInternalError"` (decisions.md #3).
+ * @public
+ */
+export type InternalErrorName = "BizdaysInternalError";
 
 /**
  * Creates the error for a defect of the library itself (an unreachable branch or a broken guarantee).
  * @param message - Description; prefixed with "bizdays-toolkit internal error: ".
- * @param cause - The error that revealed the defect, kept as `cause` (omitted when undefined).
  * @returns An InternalError: it has no `code`, so {@link isBizdaysError} is false. Never used for invalid options or
  *   input.
  * @internal
  */
-export function internalError(message: string, cause?: unknown): InternalError {
-  return new InternalError(
-    `bizdays-toolkit internal error: ${message}`,
-    cause === undefined ? undefined : { cause },
-  );
+export function internalError(message: string): InternalError {
+  return new InternalError(`bizdays-toolkit internal error: ${message}`);
 }
 
 /**

@@ -33,7 +33,7 @@
       "content": "The table of lines the promise checks do not reach was made with Node.js 22.23.5 on Linux; whether the block coverage of V8 gives the same blocks with Node.js 24 was not checked (with Node.js 26.13.1 on Windows it gave the same blocks: in the import of 0.32.9, the check of the table found no line NOT IN TABLE and no row that matches no block)",
       "foundIn": "0.32.9 (rewritten in 0.32.10 from the result of the import of 0.32.9 on Windows)",
       "state": "documented",
-      "evidence": "The promise-coverage job of CI runs with Node.js 22.23.5 (`RELEASING.md`, \"Checks that keep the promises of the diagnostics\"); a run with another version that finds other blocks fails and shows them"
+      "evidence": "The promise-coverage job of CI runs with the Node.js 22 of the check matrix (22.24.0 since 0.34.0, which gave the same blocks as 22.23.5 on Linux; `RELEASING.md`, \"Checks that keep the promises of the diagnostics\"); a run with another version that finds other blocks fails and shows them"
     }
   ]
 }

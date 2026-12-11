@@ -153,6 +153,7 @@ package.json の `exports` の各エントリーが公開する、次の名前�
 | `info`         |               | 名詞（不可算） |                                                                                               | 情報                                                                      |
 | `input`        | `inputs`      | 名詞           |                                                                                               | 日付・日時として受け付ける値                                              |
 | `instant`      | `instants`    | 名詞           |                                                                                               | 瞬間（エポックからの時刻）                                                |
+| `internal`     |               | 形容詞         |                                                                                               | ライブラリの中の（`InternalErrorName`: ライブラリ自身の作りの誤り）       |
 | `interval`     | `intervals`   | 名詞           |                                                                                               | 何週ごとか                                                                |
 | `invalid`      |               | 形容詞         |                                                                                               | 不正な                                                                    |
 | `ireland`      |               | 固有名詞       |                                                                                               | Ireland（Northern Ireland）                                               |

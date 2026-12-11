@@ -43,7 +43,6 @@ import type { HolidayProvider } from "../../../src/core/types.ts";
 
 const day = dayNumberOf;
 const FROM = day(`${DIAGNOSTIC_YEARS.from}-01-01`);
-const TO = day(`${DIAGNOSTIC_YEARS.to}-12-31`);
 const P2001 = day("2001-01-01");
 const DAYS_28 = day("2028-12-31") - P2001 + 1;
 type Week = [string, string, string, string, string, string, string];
@@ -155,12 +154,6 @@ describe("closestKey", () => {
 });
 
 describe("collectBasis", () => {
-  test("false for a calendar not created by this library", () => {
-    const out = inside();
-    assert.equal(collectBasis({ isBusinessDay: () => true, timeZone: "UTC" }, out), false);
-    assert.equal(collectBasis({ ...createCalendar({}) }, out), false);
-    assert.deepEqual(out, inside());
-  });
   test("edges: both ends of effective periods, of specific dates and of the providers' supported years; spans: the supported years; rules: the recurring rules", () => {
     const calendar = createCalendar({
       holidayProvider: provider("X", 2000, 2050),
@@ -169,7 +162,7 @@ describe("collectBasis", () => {
       closedRecurringRules: [{ weekday: 3, effectiveTo: "2030-12-31" }, { weekday: 4 }],
     });
     const out = inside();
-    assert.equal(collectBasis(calendar, out), true);
+    collectBasis(calendar, out);
     assert.deepEqual(out.spans, [{ from: day("2000-01-01"), to: day("2050-12-31") }]);
     assert.deepEqual(out.edges, [
       day("2000-01-01"),
@@ -188,23 +181,18 @@ describe("collectBasis", () => {
   });
   test("the output is appended to", () => {
     const out: BasisInside = { edges: [1], spans: [{ from: 1, to: 2 }], rules: [] };
-    assert.equal(collectBasis(createCalendar({ closedDates: ["2026-11-23"] }), out), true);
+    collectBasis(createCalendar({ closedDates: ["2026-11-23"] }), out);
     assert.deepEqual(out.edges, [1, day("2026-11-23"), day("2026-11-24")]);
     assert.equal(out.spans.length, 1);
   });
-  test("the parts of a combined calendar are followed; false when one of them is unknown", () => {
+  test("the parts of a combined calendar are followed", () => {
     const a = createCalendar({ closedDates: ["2026-11-23"] });
     const b = createCalendar({ closedRecurringRules: [{ weekday: 3 }] });
     const out = inside();
-    assert.equal(collectBasis(combineCalendars([a, b], { open: "all" }), out), true);
+    collectBasis(combineCalendars([a, b], { open: "all" }), out);
     assert.deepEqual([out.edges.length, out.rules.length], [2, 1]);
-    const unknown = { ...a };
-    assert.equal(
-      collectBasis(combineCalendars([unknown as typeof a, b], { open: "all" }), inside()),
-      false,
-    );
   });
-  test("the basis of a rule inside a basis is followed; false when it is unknown", () => {
+  test("the basis of a rule inside a basis is followed", () => {
     const innermost = createCalendar({ closedDates: ["2026-11-23"] });
     const schedule = createSchedule({
       weekdayValues: WEEK,
@@ -213,26 +201,12 @@ describe("collectBasis", () => {
       ],
     });
     const out = inside();
-    assert.equal(
-      collectBasis(
-        createCalendarFromSchedule(schedule, (value) => value !== "first"),
-        out,
-      ),
-      true,
+    collectBasis(
+      createCalendarFromSchedule(schedule, (value) => value !== "first"),
+      out,
     );
     assert.deepEqual(out.edges, [day("2020-01-01"), day("2026-11-23"), day("2026-11-24")]);
     assert.equal(out.rules.length, 1);
-    const foreign = createSchedule({
-      weekdayValues: WEEK,
-      recurringRules: [{ businessDayOfMonth: 1, calendar: { ...innermost }, value: "first" }],
-    });
-    assert.equal(
-      collectBasis(
-        createCalendarFromSchedule(foreign, () => true),
-        inside(),
-      ),
-      false,
-    );
   });
 });
 
@@ -264,20 +238,7 @@ describe("rulesScanWindow", () => {
     )!;
     assert.deepEqual(plain.ranges, [{ from: P2001, to: P2001 + DAYS_28 - 1 }]);
   });
-  test("the whole judgeable span when a basis calendar has unknown contents", () => {
-    const foreign = { ...createCalendar({}) };
-    const compiled = compiledOf({
-      recurringRules: [{ businessDayOfMonth: 1, calendar: foreign, value: "R" }],
-    });
-    assert.deepEqual(rulesScanWindow(compiled)!.ranges, [{ from: FROM, to: TO }]);
-    const limited = compiledOf({
-      holidayProvider: provider("X", 2000, 2050),
-      recurringRules: [{ businessDayOfMonth: 1, calendar: foreign, value: "R" }],
-    });
-    assert.deepEqual(rulesScanWindow(limited)!.ranges, [
-      { from: day("2000-01-01"), to: day("2050-12-31") },
-    ]);
-  });
+
   test("undefined when no day can be judged", () => {
     const compiled = compiledOf({
       holidayProvider: [provider("A", 2000, 2010), provider("B", 2020, 2030)],
@@ -470,15 +431,14 @@ describe("cycleCovers", () => {
     assert.equal(cycleCovers(earlier, cycle(4, "2026-11-24", [1])), false);
     assert.equal(cycleCovers(earlier, cycle(8, "2026-11-23", [1, 2])), false);
   });
+  test("the longest cycle that can be written is compared without rounding (decisions.md #14, #31)", () => {
+    const at = (length: number, positions: number[]) => cycle(length, "2026-11-23", positions);
+    assert.equal(cycleCovers(at(3287182, [1, 2]), at(3287182, [1])), true);
+    assert.equal(cycleCovers(at(3287182, [1]), at(3287182, [2])), false);
+  });
   test("false when the later cycle is not a multiple of the earlier", () => {
     assert.equal(cycleCovers(cycle(4, "2026-11-23", [1, 3]), cycle(6, "2026-11-23", [1])), false);
     assert.equal(cycleCovers(cycle(4, "2026-11-23", [1, 3]), cycle(2, "2026-11-23", [1])), false);
-  });
-  test("false when the later cycle is over 2^52 (the sums would be rounded; decisions.md #31)", () => {
-    const at = (length: number, positions: number[]) => cycle(length, "2026-11-23", positions);
-    assert.equal(cycleCovers(at(2 ** 52, [1, 2]), at(2 ** 52, [1])), true);
-    assert.equal(cycleCovers(at(2 ** 52 + 2, [1, 2]), at(2 ** 52 + 2, [1])), false);
-    assert.equal(cycleCovers(at(2, [1]), at(2 ** 53, [1])), false);
   });
 });
 

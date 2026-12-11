@@ -3,7 +3,7 @@
 // each test is one statement of the function's specification (its TSDoc)
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { createCalendar } from "../../../src/core/calendar.ts";
+import { createCalendar, createCalendarFromSchedule } from "../../../src/core/calendar.ts";
 import {
   analyzeRules,
   checkExpired,
@@ -25,17 +25,15 @@ import {
   reportRedundant,
   resolverIn,
   ruleRemoval,
+  expectedOnly,
+  libraryCode,
+  thrownText,
   run,
   skippingDateFinder,
   throwsUnconfirmed,
 } from "../../../src/core/diagnose.ts";
-import { createDateRuleFinder, type DateRule } from "../../../src/core/schedule.ts";
-import {
-  InternalError,
-  internalError,
-  IssueCollector,
-  rangeError,
-} from "../../../src/core/errors.ts";
+import { createDateRuleFinder, createSchedule, type DateRule } from "../../../src/core/schedule.ts";
+import { internalError, IssueCollector, rangeError } from "../../../src/core/errors.ts";
 import {
   compileScheduleOptions,
   createResolver,
@@ -69,6 +67,14 @@ const plain = (ctx: ReturnType<typeof contextOf>, compiled: CompiledSchedule<unk
   createResolver(compiled, ctx.lookup, throwLostShift);
 const days = (from: string, to: string): number[] =>
   Array.from({ length: day(to) - day(from) + 1 }, (_, i) => day(from) + i);
+
+/** A lookup whose holidayOfDate throws an error that is neither of this library nor thrown by provider code */
+const throwingLookup = <T extends object>(lookup: T): T => ({
+  ...lookup,
+  holidayOfDate: () => {
+    throw new TypeError("raised for the test");
+  },
+});
 
 describe("reportCountingBasis", () => {
   const report = (
@@ -322,12 +328,58 @@ describe("countingUnitsOf", () => {
   });
 });
 
+describe("expectedOnly", () => {
+  test("returns for an error of this library and for a value a provider's code threw; passes on anything else", () => {
+    expectedOnly(rangeError("out-of-range", "x"));
+    expectedOnly("a string a provider threw");
+    expectedOnly(null);
+    const own = new RangeError("Maximum call stack size exceeded");
+    assert.throws(
+      () => expectedOnly(own),
+      (e: unknown) => e === own,
+    );
+    const internal = internalError("defect");
+    assert.throws(
+      () => expectedOnly(internal),
+      (e: unknown) => e === internal,
+    );
+    // An object with a code that is not marked by this library is not one of its errors
+    const lookalike = Object.assign(new RangeError("x"), { code: "out-of-range" });
+    assert.throws(
+      () => expectedOnly(lookalike),
+      (e: unknown) => e === lookalike,
+    );
+  });
+});
+
+describe("libraryCode", () => {
+  test("the code of an error this library threw itself; undefined for an error a provider's code threw, a look-alike or anything else", () => {
+    assert.equal(libraryCode(rangeError("out-of-range", "x")), "out-of-range");
+    const fromProvider = rangeError("out-of-range", "passed on by a provider");
+    const p = provider("P", 2000, 2050, [], {
+      holidaysInYear: () => {
+        throw fromProvider;
+      },
+    });
+    assert.throws(() => createCalendar({ holidayProvider: p }).isBusinessDay("2030-01-01"));
+    assert.equal(libraryCode(fromProvider), undefined);
+    for (const v of [
+      Object.assign(new RangeError("x"), { code: "out-of-range" }),
+      new RangeError("x"),
+      "x",
+      null,
+    ])
+      assert.equal(libraryCode(v), undefined);
+  });
+});
+
 describe("originalOf", () => {
-  test("the value of a day, or FAILED when the judgement throws; each day is judged once", () => {
+  test("the value of a day, or FAILED when the judgement throws an error of this library or of a provider; each day is judged once", () => {
     const calls: string[] = [];
     const original = originalOf(((date: string) => {
       calls.push(date);
-      if (date === "2026-11-24") throw new RangeError("boom");
+      if (date === "2026-11-24") throw rangeError("out-of-range", "boom");
+      if (date === "2026-11-26") throw new RangeError("not of this library");
       return { day: { value: date === "2026-11-25" ? undefined : `v${date}` }, rule: null };
     }) as never);
     assert.equal(original(day("2026-11-23")), "v2026-11-23");
@@ -337,6 +389,8 @@ describe("originalOf", () => {
     assert.equal(original(day("2026-11-24")), FAILED);
     assert.equal(original(day("2026-11-25")), undefined);
     assert.deepEqual(calls, ["2026-11-23", "2026-11-24", "2026-11-25"]);
+    // An error without a code (a stack overflow) is passed on (0.34.0)
+    assert.throws(() => original(day("2026-11-26")), { message: "not of this library" });
   });
 });
 
@@ -476,6 +530,29 @@ describe("removalKeeps", () => {
     assert.equal(removalKeeps(ctx, rule, base, on, originalOf(plain(ctx, base))), true);
     assert.equal(removalKeeps(ctx, rule, base, on, originalOf(resolverIn(ctx, base)), true), false);
   });
+  test("an error that is neither of this library nor thrown by provider code is passed on (decisions.md #30)", () => {
+    const compiled = compiledOf({
+      holidayProvider: provider("X", 2000, 2050, [holiday("2026-11-23")]),
+      recurringRules: [
+        { holiday: true, value: "H" },
+        { weekday: 1, value: "M" },
+      ],
+    });
+    const ctx = contextOf(compiled);
+    const broken = { ...ctx, lookup: throwingLookup(ctx.lookup) };
+    assert.throws(
+      () =>
+        removalKeeps(
+          broken,
+          compiled.recurring[1]!,
+          compiled,
+          days("2026-11-01", "2026-11-30"),
+          () => "M",
+          false,
+        ),
+      { name: "TypeError" },
+    );
+  });
 });
 
 describe("decidesOn", () => {
@@ -516,6 +593,15 @@ describe("throwsUnconfirmed", () => {
   test("false when it throws another error or does not throw", () => {
     assert.equal(throwsUnconfirmed(resolve, day("2051-01-02")), false);
     assert.equal(throwsUnconfirmed(resolve, day("2030-03-21")), false);
+  });
+  test("an error that is neither of this library nor thrown by provider code is passed on (decisions.md #30)", () => {
+    assert.throws(
+      () =>
+        throwsUnconfirmed(() => {
+          throw new TypeError("raised for the test");
+        }, day("2030-03-20")),
+      { name: "TypeError" },
+    );
   });
 });
 
@@ -709,6 +795,19 @@ describe("dateRemoval", () => {
       of: (on) => new Set(on),
     });
     assert.deepEqual(dates(notCounting!.decided), ["2026-11-02"]);
+  });
+  test("an error that is neither of this library nor thrown by provider code is passed on (decisions.md #30)", () => {
+    const compiled = compiledOf({
+      holidayProvider: provider("X", 2000, 2050, [holiday("2026-11-23")]),
+      dates: [{ from: "2026-11-20", to: "2026-11-25", value: "D" }],
+      recurringRules: [{ holiday: true, value: "H" }],
+    });
+    const ctx = contextOf(compiled);
+    const broken = { ...ctx, lookup: throwingLookup(ctx.lookup) };
+    assert.throws(
+      () => dateRemoval(broken, compiled.dates[0]!, compiled, ownCountingUnits(compiled.recurring)),
+      { name: "TypeError" },
+    );
   });
 });
 
@@ -1040,6 +1139,18 @@ describe("reportRedundant", () => {
       ),
     );
     assert.deepEqual(issuesOf(dated), ["info redundant dates[0]"]);
+  });
+  test("an error that is neither of this library nor thrown by provider code is passed on (decisions.md #30)", () => {
+    const compiled = compiledOf({
+      holidayProvider: provider("X", 2000, 2050, [holiday("2026-11-23")]),
+      recurringRules: [
+        { holiday: true, value: "H" },
+        { weekday: 1, value: "M" },
+      ],
+    });
+    const ctx = contextOf(compiled);
+    const broken = { ...ctx, lookup: throwingLookup(ctx.lookup) };
+    assert.throws(() => reportRedundant(broken), { name: "TypeError" });
   });
 });
 
@@ -1573,10 +1684,11 @@ describe("run", () => {
       unconfirmedHolidayPolicy: "throw",
       recurringRules: [{ weekday: 1, value: "R", holidayOverlapPolicy: "after-holiday" }],
     });
+    // An out-of-range thrown by the provider's code is the provider's error (0.34.0)
     const outOfRange = diagnose(options(rangeError("out-of-range", "late out of range")));
     assert.deepEqual(
       outOfRange.map((i) => `${i.severity} ${i.code} ${i.path}: ${i.message}`),
-      ["error out-of-range holidayProvider: late out of range"],
+      ["error invalid-provider-data holidayProvider: late out of range"],
     );
     const other = diagnose(options(new TypeError("late failure")));
     assert.deepEqual(
@@ -1586,7 +1698,7 @@ describe("run", () => {
     for (const thrown of ["text", null])
       assert.deepEqual(
         diagnose(options(thrown)).map((i) => `${i.code} ${i.path}: ${i.message}`),
-        [`invalid-provider-data holidayProvider: ${String(thrown)}`],
+        [`invalid-provider-data holidayProvider: Holiday provider threw ${String(thrown)}`],
       );
   });
   test("the issues recorded before the rule diagnostics are kept when a provider throws", () => {
@@ -1614,6 +1726,77 @@ describe("run", () => {
       "error invalid-provider-data holidayProvider",
     ]);
   });
+  test("an out-of-range of the library raised inside the rule diagnostics is reported as out-of-range at holidayProvider", () => {
+    // A stand-in for compiled options whose rules throw a library out-of-range on the second read (the error is
+    // not marked as thrown by a provider, so libraryCode reads its code)
+    const c = new IssueCollector();
+    const base = compileScheduleOptions<unknown, string>(c, {
+      weekdayValues: WEEK,
+      holidayProvider: provider("X", 1955, 2099, []),
+    })!;
+    let first = true;
+    const broken = Object.defineProperty({ ...base }, "recurring", {
+      get: () => {
+        if (first) return ((first = false), base.recurring);
+        throw rangeError("out-of-range", "raised for the test");
+      },
+    });
+    assert.deepEqual(
+      run(c, broken, false, null).map((i) => `${i.severity} ${i.code} ${i.path}: ${i.message}`),
+      ["error out-of-range holidayProvider: raised for the test"],
+    );
+  });
+  test("without a holiday provider, an error of this library raised inside the rule diagnostics is thrown as the internal error (a defect; not shown as an error of a provider. decisions.md #30)", () => {
+    const c = new IssueCollector();
+    const base = compileScheduleOptions<unknown, string>(c, { weekdayValues: WEEK })!;
+    let first = true;
+    const broken = Object.defineProperty({ ...base }, "recurring", {
+      get: () => {
+        if (first) return ((first = false), base.recurring);
+        throw rangeError("invalid-provider-data", "raised for the test");
+      },
+    });
+    assert.throws(
+      () => run(c, broken, false, null),
+      (error: unknown) =>
+        error instanceof Error &&
+        error.name === "BizdaysInternalError" &&
+        !("code" in error) &&
+        error.message ===
+          "bizdays-toolkit internal error: the rule diagnostics threw without a holiday provider: invalid-provider-data: raised for the test",
+    );
+    // A value that is not an object (taken as thrown by a provider, decisions.md #30) has no code
+    const throwsText = Object.defineProperty({ ...base }, "recurring", {
+      get: () => {
+        // eslint-disable-next-line no-throw-literal -- a value that is not an object, as a provider may throw
+        throw "raised text";
+      },
+    });
+    assert.throws(
+      () => run(new IssueCollector(), throwsText, false, null),
+      (error: unknown) =>
+        error instanceof Error &&
+        error.message ===
+          "bizdays-toolkit internal error: the rule diagnostics threw without a holiday provider: no code: raised text",
+    );
+  });
+  test("a value thrown by a provider without a string form is shown by its type (the diagnostics do not throw)", () => {
+    const c = new IssueCollector();
+    const base = compileScheduleOptions<unknown, string>(c, {
+      weekdayValues: WEEK,
+      holidayProvider: provider("X", 1955, 2099, [], {
+        holidaysInYear: () => {
+          throw Object.create(null);
+        },
+      }),
+    })!;
+    assert.deepEqual(
+      run(c, base, false, null).map((i) => `${i.severity} ${i.code} ${i.path}: ${i.message}`),
+      [
+        `error invalid-provider-data holidayProvider: Holiday provider threw an object that cannot be shown`,
+      ],
+    );
+  });
   test("an InternalError raised inside the rule diagnostics is thrown", () => {
     // No input reaches the watches of the rule diagnostics, so the error is raised by a stand-in for compiled
     // options whose rules cannot be read
@@ -1628,81 +1811,51 @@ describe("run", () => {
       },
     });
     assert.throws(() => run(c, broken, false, null), {
-      name: "InternalError",
+      name: "BizdaysInternalError",
       message: /raised for the test/,
     });
   });
-  test("without a holiday provider and a counting basis, an error that reaches run is an InternalError with the error as cause (decisions.md #30)", () => {
-    // The stand-in throws a RangeError from the second read of its rules: the first read decides that no code of
-    // the caller runs
-    const c = new IssueCollector();
-    const base = compileScheduleOptions<unknown, string>(c, {
-      weekdayValues: WEEK,
-      recurringRules: [{ weekday: 1, value: "R" }],
-    })!;
+  test("an error that is neither of this library nor thrown by a provider's code (a stack overflow, a defect) is passed on unchanged, with or without providers (0.34.0; decisions.md #30)", () => {
+    // The stand-in throws a RangeError without a code from the second read of its rules, inside the diagnostics
     const cause = new RangeError("raised for the test");
-    let reads = 0;
-    const broken = Object.defineProperty({ ...base }, "recurring", {
-      get: () => {
-        if (++reads > 1) throw cause;
-        return base.recurring;
-      },
-    });
-    assert.throws(
-      () => run(c, broken, false, null),
-      (e: unknown) =>
-        e instanceof InternalError &&
-        e.cause === cause &&
-        e.message ===
-          "bizdays-toolkit internal error: the rule diagnostics threw without a holiday provider or a counting calendar: raised for the test",
-    );
-    // A thrown value that is not an Error is named as a string
-    const notAnError: unknown = "a string";
-    reads = 0;
-    const brokenWithString = Object.defineProperty({ ...base }, "recurring", {
-      get: () => {
-        if (++reads > 1) throw notAnError;
-        return base.recurring;
-      },
-    });
-    assert.throws(() => run(c, brokenWithString, false, null), {
-      name: "InternalError",
-      message: /threw without a holiday provider or a counting calendar: a string$/,
-    });
-    // With a holiday provider, the same error is reported at holidayProvider as before
-    const withProvider = compileScheduleOptions<unknown, string>(new IssueCollector(), {
-      weekdayValues: WEEK,
-      holidayProvider: provider("H", 1955, 2099),
-      holidayPolicy: "ignore",
-      recurringRules: [{ weekday: 1, value: "R" }],
-    })!;
-    reads = 0;
-    const brokenWithProvider = Object.defineProperty({ ...withProvider }, "recurring", {
-      get: () => {
-        if (++reads > 1) throw cause;
-        return withProvider.recurring;
-      },
-    });
-    assert.deepEqual(summary(run(new IssueCollector(), brokenWithProvider, false, null)), [
-      "error invalid-provider-data holidayProvider",
-    ]);
-  });
-  test("an object shaped like a calendar that changes how it answers during one diagnosis does not make the diagnostics throw", () => {
-    let calls = 0;
-    const unstable = {
-      timeZone: "UTC",
-      isBusinessDay: () => {
-        if (++calls > 40000) throw rangeError("out-of-range", "changed");
-        return true;
-      },
-    };
-    assert.deepEqual(
-      diagnose({
+    for (const holidayProvider of [undefined, provider("H", 1955, 2099)]) {
+      const base = compileScheduleOptions<unknown, string>(new IssueCollector(), {
         weekdayValues: WEEK,
-        recurringRules: [{ businessDayOfMonth: 1, calendar: unstable, value: "R" }],
-      }),
-      [],
-    );
+        ...(holidayProvider ? { holidayProvider, holidayPolicy: "ignore" } : {}),
+        recurringRules: [{ weekday: 1, value: "R" }],
+      })!;
+      let reads = 0;
+      const broken = Object.defineProperty({ ...base }, "recurring", {
+        get: () => {
+          if (++reads > 1) throw cause;
+          return base.recurring;
+        },
+      });
+      assert.throws(
+        () => run(new IssueCollector(), broken, false, null),
+        (e: unknown) => e === cause,
+      );
+    }
+  });
+  test("a basis whose isOpen changes how it answers or throws during one diagnosis does not make the diagnostics throw", () => {
+    for (const mode of ["after", "flip"]) {
+      let calls = 0;
+      const basis = createCalendarFromSchedule(
+        createSchedule({ weekdayValues: [0, 1, 1, 1, 1, 1, 0] }),
+        (v: number) => {
+          calls++;
+          if (mode === "after" && calls > 500) throw new TypeError("changed");
+          return mode === "flip" ? calls % 2 === 0 : v === 1;
+        },
+      );
+      assert.ok(
+        !diagnose({
+          weekdayValues: WEEK,
+          recurringRules: [{ businessDayOfMonth: 1, calendar: basis, value: "R" }],
+        }).some((i) => i.severity === "error"),
+        mode,
+      );
+    }
   });
 });
 
@@ -1925,5 +2078,37 @@ describe("skippingDateFinder", () => {
     assert.equal(find((r) => r.value === "1")(2), undefined);
     assert.equal(find(() => false)(5), undefined);
     assert.equal(find(() => false)(0), undefined);
+  });
+});
+
+describe("thrownText", () => {
+  test("the message of an Error, String() of other values, and the prefix for values that are not an Error", () => {
+    assert.equal(thrownText(new TypeError("boom")), "boom");
+    assert.equal(thrownText("boom", "threw "), "threw boom");
+    assert.equal(thrownText(null), "null");
+  });
+  test("the message of an Error that is not a string is converted to a string (0.33.5 put it in the issue as it was)", () => {
+    const withMessage = (message: unknown) => Object.assign(new Error("x"), { message });
+    assert.equal(thrownText(withMessage(Symbol("m"))), "Symbol(m)");
+    assert.equal(thrownText(withMessage(42)), "42");
+    assert.equal(thrownText(withMessage(undefined)), "undefined");
+    assert.equal(thrownText(withMessage({ a: 1 })), "[object Object]");
+    assert.equal(thrownText(withMessage(Object.create(null))), "an object that cannot be shown");
+  });
+  test("a value without a string form, or whose message or conversion throws, is shown by its type", () => {
+    assert.equal(thrownText(Object.create(null), "threw "), "threw an object that cannot be shown");
+    const bad = Object.defineProperty(new Error("x"), "message", {
+      get: () => {
+        throw new Error("no");
+      },
+    });
+    assert.equal(thrownText(bad), "an object that cannot be shown");
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    assert.equal(thrownText(proxy), "an object that cannot be shown");
+    const revocableFunction = Proxy.revocable(() => 0, {});
+    revocableFunction.revoke();
+    assert.equal(thrownText(revocableFunction.proxy), "a function that cannot be shown");
+    assert.equal(thrownText(Symbol("s")), "Symbol(s)");
   });
 });

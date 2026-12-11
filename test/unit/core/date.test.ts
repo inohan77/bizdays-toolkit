@@ -16,6 +16,7 @@ import {
   toDayNumber,
   weekdayOf,
 } from "../../../src/core/date.ts";
+import { ODD_VALUE_COUNT, oddValues } from "../../support/odd-values.ts";
 
 describe("parseDate", () => {
   test("splits YYYY-MM-DD into year, month and day", () => {
@@ -86,6 +87,16 @@ describe("isValidDate", () => {
       Symbol("x"),
     ])
       assert.equal(isValidDate(value), false);
+  });
+  test("a boolean for every value of a seeded set of values of every kind, so its rethrow is reached only by an error of the runtime", () => {
+    const values = oddValues();
+    assert.equal(values.length, ODD_VALUE_COUNT);
+    const valid = values.filter((value) => {
+      const result = isValidDate(value);
+      assert.equal(typeof result, "boolean", String(value));
+      return result;
+    });
+    assert.equal(valid.length, 49);
   });
 });
 

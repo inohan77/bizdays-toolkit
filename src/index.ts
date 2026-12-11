@@ -84,7 +84,12 @@ export {
   type Weekday,
 } from "./core/date.ts";
 export { closingMonth, closingPeriod, monthOf, type MonthString } from "./core/month.ts";
-export { isBizdaysError, type ErrorCode, type KnownErrorCode } from "./core/errors.ts";
+export {
+  isBizdaysError,
+  type ErrorCode,
+  type InternalErrorName,
+  type KnownErrorCode,
+} from "./core/errors.ts";
 export {
   toDateString,
   toDateTimeParts,

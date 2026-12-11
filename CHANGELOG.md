@@ -6,6 +6,79 @@ Entries from 0.31.0 are in English. Earlier entries remain in Japanese (their **
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-12
+
+This minor version makes `combineCalendars`, the `calendar` of an nth business day rule and `createCalendarFromSchedule` accept only calendars and schedules made by this copy of the library, limits `cycle` and `interval` to the range of dates, reads the members of a holiday provider once when a calendar is made, and renames the internal error to `BizdaysInternalError`. Results with calendars made by the library and correct holiday providers do not change. See Migration.
+
+### Changed
+
+- `combineCalendars`, the `calendar` of an nth business day rule and `createCalendarFromSchedule` now accept only calendars made by `createCalendar`, `combineCalendars` or `createCalendarFromSchedule`, and schedules made by `createSchedule`, of the same copy of bizdays-toolkit. A copy (`{ ...calendar }`, `Object.create`, a `Proxy`), another object of the same shape, a schedule where a calendar is expected, and a calendar of another copy of the library (two versions in the dependency tree, the entry points bundled separately, or a test runner that loads the module again) throw `invalid-argument` (`combineCalendars`, `createCalendarFromSchedule`) or `invalid-option` (the `calendar` of a rule) when created. Objects of the same shape could pass creation and then throw an error without `code`, or have their returned values read differently; with calendars made by the library this cannot happen (design decisions 4, 18). This withdraws the 0.33.5 description that any object with `isBusinessDay` and `timeZone` is accepted as the `calendar` of a rule, and the time zone validation of such objects added in 0.33.0 and 0.33.5
+- `cycle` now accepts 2 to 3287182 (days) and `interval` 2 to 469597 (weeks): the number of days from 1000-01-01 to 9999-12-31, the dates the library accepts; a longer cycle does not repeat within them. A larger value throws `invalid-option` when created. The 0.33.5 handling of cycles above 2^53 and the 2^52 condition of `shadowed` are removed (design decisions 14, 31)
+- The members of a holiday provider (`id`, `timeZone`, `supportedYears`, `confirmedThrough`, `holidaysInYear`) are read once when a calendar or schedule is made, and `holidaysInYear` is called with the provider as `this`. Changing them afterwards no longer changes the results (in 0.33.5, a later `supportedYears` took effect at the next evaluation, and a `holidaysInYear` replaced by a value that is not a function threw an error without `code`). To use new data, make the calendar again. Each holiday of the data it returns is read once too: its `names` and `key` were read three and four times and the entries of `names` twice, so a getter that returned another value on a later read put a value that had not been checked into the holiday (design decisions 4)
+- Supported years are checked before any holiday provider is called: when a year has two problems, `out-of-range` comes first, whatever the order of the providers, and no provider is called (design decisions 24)
+- A year whose data a holiday provider returned wrong (`invalid-provider-data` decided by the library from the returned data, except for `names`) is remembered per provider; the same year throws the same error again without calling the provider. An error thrown by the provider, and a stack overflow, are not remembered: the next evaluation calls that provider again (design decisions 24)
+- The internal error of the library (a defect of the library; no `code`) is now named `"BizdaysInternalError"`, exported as the type `InternalErrorName`. It was `"InternalError"` in 0.33.5, which is also the name of a stack overflow in Firefox (design decisions 3)
+- A stack overflow and other runtime errors outside the code of holiday providers now pass through the diagnostics unchanged. In 0.33.5, such an error in options without a holiday provider and without a counting calendar became the internal error, and in other options it could become `invalid-provider-data` for correct providers. An error of this library that reaches the rule diagnostics as a whole in options without a holiday provider is a defect (nothing in them reads data of a provider) and is thrown as the internal error, not reported as `invalid-provider-data`. A stack overflow while the code of a holiday provider runs (its call and the reading of the data it returned) is still reported as `invalid-provider-data`, since it cannot be told from an error of the provider. A stack overflow while the diagnostics compare values, or inside a counting calendar, is still taken as different values or as a month that cannot be judged, so with a deep stack the list can have fewer items (such as `redundant`); one while a time zone is checked is taken as a wrong or different time zone (design decisions 30)
+- `isValidDate` passes a stack overflow through (when the caller's stack is already deep) instead of returning `false`; it still throws nothing of its own (design decisions 3, 6)
+- In the diagnostics, an error thrown by holiday provider code (including the reading of the data it returned) is reported as `invalid-provider-data` whatever its `code`: an `out-of-range` or `holiday-run-too-long` thrown by a provider (such as one that asks another calendar) was read as the edge of the supported years or as an unreachable shift (design decisions 30)
+
+### Fixed
+
+- A stack overflow while the library wrote one of its caches of a parsed date, a formatted date or the holidays of a year could leave a half-written entry, so that later evaluations used another day (no such case has been reproduced). Each cache is now written by two plain assignments after the values are computed (design decisions 16)
+- The year of a date is computed once when looking up its holiday
+- The diagnostics threw when a holiday provider began to throw during the rule diagnostics a value without a string form (such as `Object.create(null)` or a revoked `Proxy`: a `TypeError` of the conversion), or an error whose `message` throws (the error of that getter). It is now reported as `invalid-provider-data` with the value shown by its type (when the provider threw at its first reading, 0.33.5 already reported `invalid-provider-data`, with the text of the runtime's error instead); a value that is not an `Error` is shown after "Holiday provider threw" in both places (design decisions 30)
+- When a holiday provider threw an `Error` whose `message` is not a string (a symbol, a number, an object), the `message` of the `invalid-provider-data` issue of the diagnostics was not a string. It is now converted to a string (design decisions 30)
+
+### Results that change
+
+Besides the changes above (each has a Migration item when your code may need work), results change only with the uses below, outside the contracts or with providers that break the contract of design decisions 24:
+
+- Reversed from 0.33.5: the time zone validation of the `calendar` of a rule (no longer needed), the description and message that accepted any object with `isBusinessDay` and `timeZone`, the handling of cycles above 2^53 and the 2^52 condition of the diagnostics, the internal error for a stack overflow in the diagnostics, and the guide text that the internal error is named `"InternalError"` and can come from a deep stack
+- With providers `[A, B]` where A returns wrong data or throws and B does not support the year: `out-of-range` of B instead of the error of A
+- A provider whose members are changed after the calendar is made: the values read when it was made are used
+- A provider that returns wrong data only on its first call: the year stays `invalid-provider-data` until the calendar is made again; a provider that asks the calendar it was given for an earlier year then fails for the later years too
+- A provider that throws an error with a `code` of this library: the diagnostics report `invalid-provider-data` instead of `out-of-range` or nothing (the evaluation still passes the error through)
+- With providers `[A, B]` where A returns different data at each call and B throws only on its first call: the data of the first call of A is used
+
+### Migration
+
+Check your code if one of these applies; otherwise no work is needed. The same steps are in [docs/migration.md](./docs/migration.md) (in Japanese).
+
+- **You pass to `combineCalendars`, to the `calendar` of a rule or to `createCalendarFromSchedule` an object not made by the library, a copy of a calendar, or a calendar of another copy of the library.** It now throws `invalid-argument` or `invalid-option` when created. Make the calendars with the same copy of bizdays-toolkit (one version in the dependency tree; import `bizdays-toolkit` and `bizdays-toolkit/diagnose` in the same bundle). To use a business-day function of your own, wrap it as a holiday provider that returns the days it closes, give those days a `kind` of their own, and make a separate calendar of it; pass that calendar as the `calendar` of a rule, or combine it with your other calendar. Do not add the provider to a calendar that has holiday rules (`"after-holiday"`, the day before or after a holiday): the rules would react to those days, and `holidaysInYear` and `holidaysBetween` would list them (filter them by the `kind`). To replace a calendar in a test, change its options (specific dates, a holiday provider) instead of copying it with replaced methods
+
+```ts
+import { combineCalendars, createCalendar, type HolidayProvider } from "bizdays-toolkit";
+import { jp } from "bizdays-toolkit/jp";
+
+// Stands for your own function: the dates ("YYYY-MM-DD") of a year that your system closes
+const closedDaysOf = (year: number): string[] => [`${year}-12-29`, `${year}-12-30`];
+const closures: HolidayProvider = {
+  id: "my-closures",
+  timeZone: "Asia/Tokyo",
+  supportedYears: { from: 2020, to: 2030 },
+  dataVersion: "1",
+  holidaysInYear: (year) =>
+    closedDaysOf(year).map((date) => ({
+      date,
+      name: "closure",
+      nameEn: "closure",
+      kind: "closure",
+      confirmed: true,
+    })),
+};
+const store = createCalendar({ holidayProvider: jp, closedWeekdays: [0, 6] });
+const both = combineCalendars([store, createCalendar({ holidayProvider: closures })], {
+  open: "all",
+});
+both.isBusinessDay("2026-12-29"); // false
+store.isBusinessDay("2026-12-29"); // true
+```
+
+- **You use `cycle` above 3287182 or `interval` above 469597.** It now throws `invalid-option`. Such a rule matched each of its positions (one day for `interval`) at most once within the dates the library accepts; write those days as specific dates
+- **You compare the `name` of an error with `"InternalError"`.** Compare with `"BizdaysInternalError"` (the type `InternalErrorName`). It still has no `code`
+- **You expect the diagnostics to throw the internal error for a stack overflow.** A stack overflow now passes through unchanged; call the diagnostics from a shallower stack
+- **You change a holiday provider after making a calendar with it, or put a spy or stub on its `holidaysInYear` afterwards.** The calendar keeps the members read when it was made, and a spy or stub put on `holidaysInYear` later is not called. Make the calendar again after changing the provider, or put the spy on the provider before making the calendar
+
 ## [0.33.5] - 2026-12-09
 
 This patch version fixes the time zone check of the counting calendar of a schedule rule, day-cycle rules with very large cycles, a diagnostics error for very long intervals, and the provider calls of unconfirmed-holiday errors, and corrects documents.
@@ -1197,7 +1270,8 @@ This version rebuilds the `redundant` diagnostic so that the reported rules can 
 
 - 日本: 2026 年 2 月の官報（2027 年の春分・秋分の日）まで反映（`dataVersion: "2026-02"`、`confirmedThrough: 2027`）
 
-[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.5...HEAD
+[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.5...v0.34.0
 [0.33.5]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.4...v0.33.5
 [0.33.4]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.3...v0.33.4
 [0.33.3]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.2...v0.33.3

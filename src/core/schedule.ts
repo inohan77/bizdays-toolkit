@@ -23,9 +23,10 @@ import {
   rangeError,
   withoutUndefined,
   type KnownErrorCode,
+  isBizdaysError,
 } from "./errors.ts";
 import { isOptionsObject } from "./options.ts";
-import { checkNames } from "./names.ts";
+import { readNames } from "./names.ts";
 import { RENAMED_VALUES, renameKeys, renameValue, writtenKey } from "./renamed.ts";
 import {
   distinctTimeZones,
@@ -80,8 +81,10 @@ export function dayNumberOf(date: DateString): number {
  */
 export function dateOfDayNumber(dayNumber: number): DateString {
   const date = fromDayNumber(dayNumber);
+  // Both values first, then two assignments, which cannot fail in between (decisions.md #16)
+  const day = Math.floor(dayNumber);
   memoDate = date;
-  memoDay = Math.floor(dayNumber);
+  memoDay = day;
   return date;
 }
 
@@ -1348,13 +1351,9 @@ export function basisFromPredicate(isOpen: (date: DateString) => boolean): Basis
   };
 }
 
-/**
- * Whether a value looks like a calendar for a counting basis: an object with a function `isBusinessDay` (its
- * `timeZone` is read once and checked by the caller).
- * @internal
- */
-export const isCalendarLike = (v: unknown): v is Calendar =>
-  isObject(v) && typeof v["isBusinessDay"] === "function";
+/** @internal How the messages name an accepted calendar (decisions.md #18) */
+export const MADE_CALENDAR =
+  "a calendar made by createCalendar, combineCalendars or createCalendarFromSchedule of this copy of bizdays-toolkit";
 const ON_HOLIDAY_RULES: readonly HolidayOverlapPolicy[] = [
   "under-holiday",
   "over-holiday",
@@ -1557,8 +1556,12 @@ export function checkWeekdayRule(
       draft.ok = false;
     }
     const i = entry["interval"];
-    if (!Number.isInteger(i) || (i as number) < 2) {
-      c.error("invalid-option", `${p}.interval`, "must be an integer of 2 or more (weeks)");
+    if (!Number.isInteger(i) || (i as number) < 2 || (i as number) > MAX_INTERVAL) {
+      c.error(
+        "invalid-option",
+        `${p}.interval`,
+        `must be an integer from 2 to ${MAX_INTERVAL} (weeks; ${RANGE_NOTE})`,
+      );
       draft.ok = false;
     } else draft.interval = i as number;
     const a = checkDate(c, `${p}.anchor`, entry["anchor"]);
@@ -1578,6 +1581,17 @@ export function checkWeekdayRule(
 }
 
 /**
+ * @internal The number of days from 1000-01-01 to 9999-12-31, the dates a calendar can judge: the longest cycle and
+ * period of a weekly rule. A longer one would match each of its positions at most once in the range, and the sums of
+ * the judgement and the diagnostics stay far below 2^53 (decisions.md #14)
+ */
+export const RANGE_OF_DATES =
+  toDayNumber("9999-12-31" as DateString) - toDayNumber("1000-01-01" as DateString) + 1;
+/** The longest interval of a weekly rule: its period (7 × interval days) is at most {@link RANGE_OF_DATES} */
+const MAX_INTERVAL = Math.floor(RANGE_OF_DATES / 7);
+const RANGE_NOTE = "a longer one does not repeat within the dates 1000-01-01 to 9999-12-31";
+
+/**
  * Validates a cycle rule: `cycle` (integer ≥ 2), `anchor` (required date), `positions` (non-empty, distinct
  * integers from 1 to cycle, not every day); holidayOverlapPolicy "after-holiday" is an error.
  * @param c - Receives the errors.
@@ -1593,8 +1607,12 @@ export function checkCycleRule(
   draft: RuleDraft,
 ): void {
   const length = entry["cycle"];
-  if (!Number.isInteger(length) || (length as number) < 2) {
-    c.error("invalid-option", `${p}.cycle`, "must be an integer of 2 or more (days)");
+  if (!Number.isInteger(length) || (length as number) < 2 || (length as number) > RANGE_OF_DATES) {
+    c.error(
+      "invalid-option",
+      `${p}.cycle`,
+      `must be an integer from 2 to ${RANGE_OF_DATES} (days; ${RANGE_NOTE})`,
+    );
     draft.ok = false;
   } else draft.cycle = length as number;
   if (!("anchor" in entry)) {
@@ -1647,8 +1665,7 @@ export function checkCycleRule(
 /**
  * Validates an nth-business-day rule: `businessDayOfMonth` (1-31 or -1 to -31) or `businessDayOfWeek` (1-7 or
  * -1 to -7) with the required `weekStart` (0-6); "after-holiday" is an error; `calendar` is an error in a
- * calendar and required in a schedule (an object with isBusinessDay and timeZone; the time zone is read once and
- * validated).
+ * calendar and required in a schedule (a calendar made by this copy of the library; decisions.md #18).
  * @param c - Receives the errors.
  * @param p - Position of the entry.
  * @param entry - The entry (without undefined values).
@@ -1722,31 +1739,21 @@ export function checkBusinessDayRule(
       draft.ok = false;
     }
   } else {
-    // timeZone is read once: a getter could answer differently when read again (decisions.md #18)
+    // Only a calendar made by this copy of the library: its members and results are known, and its time zone is
+    // already the name Intl returns (decisions.md #18)
     const calendar = entry["calendar"];
-    const timeZone = isObject(calendar) ? calendar["timeZone"] : undefined;
-    if (!isCalendarLike(calendar) || typeof timeZone !== "string") {
+    if (!isOwned(calendar, "calendar")) {
       c.error(
         "invalid-option",
         `${p}.calendar`,
-        "must be a calendar (an object with isBusinessDay and timeZone; the basis for counting business days; required in a schedule)",
+        `must be ${MADE_CALENDAR} (the basis for counting business days; required in a schedule)`,
       );
       draft.ok = false;
       return;
     }
-    // The time zone is validated and normalized as in combineCalendars, so that the same time zone written
-    // differently is the same (decisions.md #18)
-    let zone: string;
-    try {
-      zone = validateTimeZone(timeZone);
-    } catch (error) {
-      c.error("invalid-time-zone", `${p}.calendar.timeZone`, (error as Error).message);
-      draft.ok = false;
-      return;
-    }
-    draft.calendar = calendar;
-    draft.calendarTimeZone = zone;
-    draft.basis = basisFromPredicate((date) => calendar.isBusinessDay(date));
+    draft.calendar = calendar as Calendar;
+    draft.calendarTimeZone = (calendar as Calendar).timeZone;
+    draft.basis = basisFromPredicate((date) => (calendar as Calendar).isBusinessDay(date));
   }
 }
 
@@ -2298,14 +2305,8 @@ export function matchPattern(
     throw internalError("the walk to the holiday before or after a day did not end within 7 days");
   }
   if (rule.cycle !== null) {
-    // The remainder is exact; its sign is that of the difference of the days. A sum with a cycle of 2^53 or more
-    // would be rounded, so it is not added to a day on or after the anchor, and a cycle that is not a safe
-    // integer is compared by difference (decisions.md #14)
     const offset = (dayNumberOf(date) - rule.anchor!) % rule.cycle;
-    if (offset >= 0) return rule.positions!.has(offset + 1);
-    if (Number.isSafeInteger(rule.cycle)) return rule.positions!.has(rule.cycle + offset + 1);
-    for (const position of rule.positions!) if (rule.cycle - position === -offset - 1) return true;
-    return false;
+    return rule.positions!.has(((offset + rule.cycle) % rule.cycle) + 1);
   }
   const dim = lengthOfMonth(year, month);
   if (rule.weekday !== null) {
@@ -2370,56 +2371,102 @@ export function requiredValue<Value>(c: IssueCollector): RuleValueOf<Value> {
 }
 
 /**
- * Validates the shape of a holiday provider.
+ * @internal The members of a holiday provider, read once when the provider was validated, holidaysInYear included
+ * (a provider changed later does not change a calendar or schedule made with it; decisions.md #4, #24)
+ */
+export interface ProviderRecord<Kind extends string = string> {
+  /** The provider as given (its holidaysInYear is called on it, so that `this` is the provider) */
+  readonly provider: HolidayProvider<Kind>;
+  readonly id: string;
+  /** Normalized by validateTimeZone */
+  readonly timeZone: string;
+  readonly supportedYears: { readonly from: number; readonly to: number };
+  readonly confirmedThrough?: number | undefined;
+  /** Read once too; called with the provider as `this` ({@link callProvider}) */
+  readonly holidaysInYear: HolidayProvider<Kind>["holidaysInYear"];
+}
+
+/**
+ * Calls the holidaysInYear read at validation, with the provider as `this` (a provider written as a class). Reflect
+ * is used so that a `call` property of the function is not read.
+ * @internal
+ */
+export const callProvider = <Kind extends string>(
+  provider: ProviderRecord<Kind>,
+  year: number,
+): unknown => Reflect.apply(provider.holidaysInYear, provider.provider, [year]);
+
+/**
+ * Validates the shape of a holiday provider, reading each member once.
  * @param c - Receives one `invalid-provider` error.
  * @param path - Position.
  * @param p - Any value.
- * @returns true when `p` has a non-empty string `id`, a valid `timeZone`, `supportedYears` `{ from, to }` of integers
- *   in 1000-9999 with from ≤ to, a string `dataVersion`, an optional integer `confirmedThrough` and a function
- *   `holidaysInYear`.
+ * @returns The record of the provider when `p` has a non-empty string `id`, a valid `timeZone`, `supportedYears`
+ *   `{ from, to }` of integers in 1000-9999 with from ≤ to, a string `dataVersion`, an optional integer
+ *   `confirmedThrough` and a function `holidaysInYear`; otherwise undefined.
  * @internal
  */
-export function validateProvider(
+export function validateProvider<Kind extends string>(
   c: IssueCollector,
   path: string,
   p: unknown,
-): p is HolidayProvider {
-  const bad = (message: string): false => {
+): ProviderRecord<Kind> | undefined {
+  const bad = (message: string): undefined => {
     c.error("invalid-provider", path, message);
-    return false;
+    return undefined;
   };
   if (!isObject(p)) return bad("must be a holiday provider object");
-  if (typeof p["id"] !== "string" || p["id"] === "") return bad('"id" must be a non-empty string');
-  if (typeof p["timeZone"] !== "string") return bad('"timeZone" must be a string');
+  const id = p["id"];
+  if (typeof id !== "string" || id === "") return bad('"id" must be a non-empty string');
+  const zone = p["timeZone"];
+  if (typeof zone !== "string") return bad('"timeZone" must be a string');
+  let timeZone: string;
   try {
-    validateTimeZone(p["timeZone"]);
-  } catch {
-    return bad(`"timeZone" is not a valid IANA time zone: ${describeValue(p["timeZone"])}`);
+    timeZone = validateTimeZone(zone);
+  } catch (error) {
+    if (!isBizdaysError(error)) throw error;
+    return bad(`"timeZone" is not a valid IANA time zone: ${describeValue(zone)}`);
   }
   const years = p["supportedYears"];
+  const from: unknown = isObject(years) ? years["from"] : undefined;
+  const to: unknown = isObject(years) ? years["to"] : undefined;
   if (
-    !isObject(years) ||
-    !Number.isInteger(years["from"]) ||
-    !Number.isInteger(years["to"]) ||
-    (years["from"] as number) < 1000 ||
-    (years["to"] as number) > 9999 ||
-    (years["from"] as number) > (years["to"] as number)
+    !Number.isInteger(from) ||
+    !Number.isInteger(to) ||
+    (from as number) < 1000 ||
+    (to as number) > 9999 ||
+    (from as number) > (to as number)
   ) {
     return bad(
       '"supportedYears" must be { from, to } with integer years in 1000-9999 and from <= to',
     );
   }
   if (typeof p["dataVersion"] !== "string") return bad('"dataVersion" must be a string');
-  if (p["confirmedThrough"] !== undefined && !Number.isInteger(p["confirmedThrough"])) {
+  const confirmedThrough = p["confirmedThrough"];
+  if (confirmedThrough !== undefined && !Number.isInteger(confirmedThrough)) {
     return bad('"confirmedThrough" must be an integer year');
   }
-  if (typeof p["holidaysInYear"] !== "function") return bad('"holidaysInYear" must be a function');
-  return true;
+  const holidaysInYear = p["holidaysInYear"];
+  if (typeof holidaysInYear !== "function") return bad('"holidaysInYear" must be a function');
+  return Object.freeze({
+    provider: p as unknown as HolidayProvider<Kind>,
+    id,
+    timeZone,
+    supportedYears: Object.freeze({ from: from as number, to: to as number }),
+    confirmedThrough: confirmedThrough as number | undefined,
+    holidaysInYear: holidaysInYear as HolidayProvider<Kind>["holidaysInYear"],
+  });
 }
 
 /** @internal Validated options for the holiday providers and the time zone */
 export interface HolidaySource<Kind extends string> {
-  readonly providers: readonly HolidayProvider<Kind>[];
+  /** The validated providers (a provider given twice is kept once) */
+  readonly providers: readonly ProviderRecord<Kind>[];
+  /**
+   * The providers a calendar or schedule shows in `providers`: the provider objects as given. Without it, those of
+   * `providers` (a combined lookup has only these: it looks up no holiday itself)
+   */
+  readonly shown?: readonly HolidayProvider<Kind>[];
   /**
    * Per provider, the position written in the options (index in the holidayProvider array). The second and later
    * occurrences of the same provider are left out of `providers`, so the diagnostics need this to report the
@@ -2498,13 +2545,15 @@ export function compileHolidaySource<Kind extends string>(
 ): HolidaySource<Kind> {
   const raw = options["holidayProvider"];
   const list: unknown[] = raw === undefined ? [] : Array.isArray(raw) ? raw : [raw];
-  const providers: HolidayProvider<Kind>[] = [];
+  const providers: ProviderRecord<Kind>[] = [];
   const providerIndexes: number[] = [];
   Array.from(list).forEach((p, i) => {
     const path = Array.isArray(raw) ? `holidayProvider[${i}]` : "holidayProvider";
     // The same provider object is counted once (decisions.md #24)
-    if (validateProvider(c, path, p) && !providers.includes(p as HolidayProvider<Kind>)) {
-      providers.push(p as HolidayProvider<Kind>);
+    if (providers.some((r) => r.provider === p)) return;
+    const record = validateProvider<Kind>(c, path, p);
+    if (record) {
+      providers.push(record);
       providerIndexes.push(i);
     }
   });
@@ -2513,7 +2562,8 @@ export function compileHolidaySource<Kind extends string>(
   if (options["timeZone"] !== undefined) {
     try {
       timeZone = validateTimeZone(options["timeZone"] as string);
-    } catch {
+    } catch (error) {
+      if (!isBizdaysError(error)) throw error;
       c.error(
         "invalid-time-zone",
         "timeZone",
@@ -2521,7 +2571,7 @@ export function compileHolidaySource<Kind extends string>(
       );
     }
   } else {
-    const zones = distinctTimeZones(providers.map((p) => validateTimeZone(p.timeZone)));
+    const zones = distinctTimeZones(providers.map((p) => p.timeZone));
     if (zones.length > 1) {
       c.error(
         "time-zone-conflict",
@@ -2559,128 +2609,189 @@ export function compileHolidaySource<Kind extends string>(
 // ------------------------------------------------------------
 
 /**
- * Creates the `invalid-provider-data` RangeError for a provider and a year.
- * @internal
+ * Values thrown while a provider's code ran: the call of holidaysInYear and the reading of what it returned
+ * (getters, a Proxy). Whatever they are (an error with a code of this library, a stack overflow), they are the
+ * provider's: the diagnostics report them as its errors, and they are not remembered (decisions.md #24, #30)
  */
-export function providerDataError(
-  provider: HolidayProvider,
-  year: number,
-  message: string,
-): RangeError {
-  return rangeError(
-    "invalid-provider-data" satisfies KnownErrorCode,
-    `Holiday provider ${provider.id} returned invalid data for ${year}: ${message}`,
-  );
+const thrownByProvider = new WeakSet<object>();
+
+/**
+ * Whether a caught value was thrown by a holiday provider's code (see {@link loadProviderYear}). A value that is
+ * not an object counts too: neither this library nor the runtime throws one.
+ * @internal
+ * @see decisions.md #30
+ */
+export const isProviderThrown = (error: unknown): boolean =>
+  (typeof error !== "object" && typeof error !== "function") ||
+  error === null ||
+  thrownByProvider.has(error);
+
+/**
+ * @internal What {@link loadProviderYear} decided: the data a provider returned for a year is invalid
+ */
+export interface ProviderDataProblem {
+  /** The message of the `invalid-provider-data` error */
+  readonly message: string;
+  /**
+   * Whether the decision may be remembered: true when it comes from the data alone; false when it relies on an
+   * exception of the runtime turned into the decision (the language tags of `names` ask Intl, whose error cannot be
+   * told apart from a stack overflow; decisions.md #24)
+   */
+  readonly remembered: boolean;
 }
 
 /**
- * Calls a provider for a year and validates what it returns.
- * @param provider - The provider.
+ * Calls a provider for a year and validates what it returns. A decision of this library is returned, not thrown, so
+ * that nothing thrown elsewhere (by another calendar that the provider uses, or a stack overflow) can be taken for it.
+ * @param provider - The record of the provider.
  * @param year - A supported year.
  * @returns New frozen Holiday objects with only the contract's properties (date, name, nameEn, kind, confirmed, and
- *   optional names, key).
- * @throws RangeError `invalid-provider-data` when the result is not an array, or an item is not an object, has a date
+ *   optional names, key); or the problem when the result is not an array, or an item is not an object, has a date
  *   outside the year, repeats a date, or has an invalid property.
+ * @throws Whatever the provider's code throws, passed on unchanged and recorded as the provider's
+ *   ({@link isProviderThrown}); so is anything else thrown while the provider's data is read and checked.
  * @internal
  */
 export function loadProviderYear<Kind extends string>(
-  provider: HolidayProvider<Kind>,
+  provider: ProviderRecord<Kind>,
   year: number,
-): Holiday<Kind>[] {
-  const list: unknown = provider.holidaysInYear(year);
-  if (!Array.isArray(list))
-    throw providerDataError(provider, year, "holidaysInYear must return an array");
-  const seen = new Set<string>();
-  // A hole in an array is checked as one entry too (map skips holes)
-  return Array.from(list as unknown[], (h: unknown, i) => {
-    if (!isObject(h)) throw providerDataError(provider, year, `item ${i} is not an object`);
-    const { date, name, nameEn, kind, confirmed } = h;
-    if (!isValidDate(date) || parseDate(date).year !== year) {
-      throw providerDataError(
-        provider,
-        year,
-        `item ${i} has an invalid date ${describeValue(date)}`,
-      );
-    }
-    if (seen.has(date)) throw providerDataError(provider, year, `duplicate date ${date}`);
-    seen.add(date);
-    if (typeof name !== "string" || typeof nameEn !== "string" || typeof kind !== "string") {
-      throw providerDataError(
-        provider,
-        year,
-        `item ${i} (${date}) must have string name, nameEn and kind`,
-      );
-    }
-    if (typeof confirmed !== "boolean") {
-      throw providerDataError(provider, year, `item ${i} (${date}) must have boolean confirmed`);
-    }
-    const holiday: { -readonly [K in keyof Holiday<Kind>]: Holiday<Kind>[K] } = {
-      date,
-      name,
-      nameEn,
-      kind: kind as Kind,
-      confirmed,
+): Holiday<Kind>[] | ProviderDataProblem {
+  /** Thrown to leave the reading once a decision is made; a new object per call, so only this call's decision */
+  const stop = {};
+  let problem: ProviderDataProblem | undefined;
+  // Typed on the declaration, so that a call narrows the types after it. `remembered` has no default: each check
+  // says whether its decision comes from the data alone
+  const fail: (message: string, remembered: boolean) => never = (message, remembered) => {
+    problem = {
+      message: `Holiday provider ${provider.id} returned invalid data for ${year}: ${message}`,
+      remembered,
     };
-    if (h["names"] !== undefined) {
-      const problem = checkNames(h["names"]);
-      if (problem) throw providerDataError(provider, year, `item ${i} (${date}) names: ${problem}`);
-      holiday.names = Object.freeze(Object.fromEntries(Object.entries(h["names"] as object)));
-    }
-    if (h["key"] !== undefined) {
-      if (typeof h["key"] !== "string" || !HOLIDAY_KEY_PATTERN.test(h["key"])) {
-        throw providerDataError(
-          provider,
-          year,
-          `item ${i} (${date}) key must match ${String(HOLIDAY_KEY_PATTERN)}: ${describeValue(h["key"])}`,
-        );
+    throw stop;
+  };
+  try {
+    const list: unknown = callProvider(provider, year);
+    if (!Array.isArray(list)) fail("holidaysInYear must return an array", true);
+    const seen = new Set<string>();
+    // A hole in an array is checked as one entry too (map skips holes)
+    return Array.from(list as unknown[], (h: unknown, i) => {
+      if (!isObject(h)) fail(`item ${i} is not an object`, true);
+      const { date, name, nameEn, kind, confirmed } = h;
+      if (!isValidDate(date) || parseDate(date).year !== year) {
+        fail(`item ${i} has an invalid date ${describeValue(date)}`, true);
       }
-      holiday.key = h["key"];
-    }
-    return Object.freeze(holiday);
-  });
+      if (seen.has(date)) fail(`duplicate date ${date}`, true);
+      seen.add(date);
+      if (typeof name !== "string" || typeof nameEn !== "string" || typeof kind !== "string") {
+        fail(`item ${i} (${date}) must have string name, nameEn and kind`, true);
+      }
+      if (typeof confirmed !== "boolean") {
+        fail(`item ${i} (${date}) must have boolean confirmed`, true);
+      }
+      const holiday: { -readonly [K in keyof Holiday<Kind>]: Holiday<Kind>[K] } = {
+        date,
+        name,
+        nameEn,
+        kind: kind as Kind,
+        confirmed,
+      };
+      // names and key are read once each, like the other members (decisions.md #4)
+      const names = h["names"];
+      if (names !== undefined) {
+        const read = readNames(names);
+        // Not remembered, whatever the problem of names: the check asks Intl for the language tags, and an error of Intl
+        // cannot be told apart from a stack overflow (decisions.md #24)
+        if (typeof read === "string") fail(`item ${i} (${date}) names: ${read}`, false);
+        holiday.names = Object.freeze(Object.fromEntries(read));
+      }
+      const key = h["key"];
+      if (key !== undefined) {
+        if (typeof key !== "string" || !HOLIDAY_KEY_PATTERN.test(key)) {
+          fail(
+            `item ${i} (${date}) key must match ${String(HOLIDAY_KEY_PATTERN)}: ${describeValue(key)}`,
+            true,
+          );
+        }
+        holiday.key = key;
+      }
+      return Object.freeze(holiday);
+    });
+  } catch (error) {
+    if (error === stop) return problem!;
+    if (!isProviderThrown(error)) thrownByProvider.add(error as object);
+    throw error;
+  }
 }
+
+/**
+ * Per provider (same order as the providers), what was found per year: its holidays, or the message of the
+ * `invalid-provider-data` error this library decided (decisions.md #24)
+ * @internal
+ */
+export type ProviderMemo<Kind extends string> = Map<number, readonly Holiday<Kind>[] | string>[];
 
 /**
  * Loads the holidays of a year from every provider.
  * @param providers - Providers in the written order.
  * @param outOfRangePolicy - "throw" or "ignore".
  * @param year - The year.
+ * @param memo - What was found before (updated). A provider is not called again for a year it was read for, nor for
+ *   a year whose data this library found invalid from the data alone (the error is created again). Only a decision
+ *   returned by {@link loadProviderYear} for this call is remembered, and only when it is marked `remembered`. Nothing
+ *   else is: what a provider's code threw (another calendar's error passed on by the provider included), a stack
+ *   overflow, a decision that asked Intl. The provider is called again the next time.
  * @returns `map`: holidays by date (on a shared date the provider passed first wins); `jpDates`: the dates whose
  *   remaining holiday comes from a provider whose ID is "JP"; `sources`: the provider of each remaining holiday
  *   (so that an error about it does not call the providers again; decisions.md #24).
  * @throws RangeError `out-of-range` when the year is outside a provider's supported years and the policy is
- *   "throw" (with "ignore" that provider is skipped); `invalid-provider-data`.
+ *   "throw", before any provider is called (with "ignore" that provider is skipped); `invalid-provider-data`; what a
+ *   provider throws.
  * @internal
  */
 export function mergeProviderYear<Kind extends string>(
-  providers: readonly HolidayProvider<Kind>[],
+  providers: readonly ProviderRecord<Kind>[],
   outOfRangePolicy: "throw" | "ignore",
   year: number,
+  memo: ProviderMemo<Kind>,
 ): {
   map: Map<DateString, Holiday<Kind>>;
   jpDates: Set<DateString>;
-  sources: Map<DateString, HolidayProvider<Kind>>;
+  sources: Map<DateString, ProviderRecord<Kind>>;
 } {
+  const outside = (p: ProviderRecord<Kind>): boolean =>
+    year < p.supportedYears.from || year > p.supportedYears.to;
+  const first = outOfRangePolicy === "throw" ? providers.find(outside) : undefined;
+  if (first) {
+    const { from, to } = first.supportedYears;
+    throw rangeError(
+      "out-of-range",
+      `Holidays for ${first.id} are supported for ${from}-${to}; requested ${year}`,
+    );
+  }
   const map = new Map<DateString, Holiday<Kind>>();
   const jpDates = new Set<DateString>();
-  const sources = new Map<DateString, HolidayProvider<Kind>>();
-  for (const provider of providers) {
-    const { from, to } = provider.supportedYears;
-    if (year < from || year > to) {
-      if (outOfRangePolicy === "ignore") continue;
-      throw rangeError(
-        "out-of-range",
-        `Holidays for ${provider.id} are supported for ${from}-${to}; requested ${year}`,
-      );
+  const sources = new Map<DateString, ProviderRecord<Kind>>();
+  providers.forEach((provider, i) => {
+    if (outside(provider)) return;
+    let list = memo[i]!.get(year);
+    if (typeof list === "string") throw rangeError("invalid-provider-data", list);
+    if (list === undefined) {
+      const read = loadProviderYear(provider, year);
+      if (!Array.isArray(read)) {
+        // Only a decision of this call from the data alone is remembered (decisions.md #24)
+        if (read.remembered) memo[i]!.set(year, read.message);
+        throw rangeError("invalid-provider-data", read.message);
+      }
+      list = read;
+      memo[i]!.set(year, list);
     }
-    for (const h of loadProviderYear(provider, year)) {
+    for (const h of list) {
       // When several providers have a holiday on the same day, the provider passed first takes priority
       if (map.has(h.date)) continue;
       map.set(h.date, h);
       sources.set(h.date, provider);
       if (provider.id === "JP") jpDates.add(h.date);
     }
-  }
+  });
   return { map, jpDates, sources };
 }
 
@@ -2694,7 +2805,7 @@ export function mergeProviderYear<Kind extends string>(
  * @internal
  */
 export function unconfirmedHolidayError<Kind extends string>(
-  provider: HolidayProvider<Kind> | undefined,
+  provider: ProviderRecord<Kind> | undefined,
   h: Holiday<Kind>,
 ): RangeError {
   const date = h.date;
@@ -2728,7 +2839,9 @@ export function createHolidayLookup<Kind extends string>(
   const { providers, timeZone, outOfRangePolicy, unconfirmedHolidayPolicy } = source;
   const yearCache = new Map<number, Map<DateString, Holiday<Kind>>>();
   /** Per year, the provider of each holiday in yearCache */
-  const sourceCache = new Map<number, Map<DateString, HolidayProvider<Kind>>>();
+  const sourceCache = new Map<number, Map<DateString, ProviderRecord<Kind>>>();
+  /** Per provider, what was found for a year whose merged holidays are not in yearCache yet */
+  const memo: ProviderMemo<Kind> = providers.map(() => new Map());
   /**
    * Per year, the dates whose remaining holiday comes from a provider whose ID is "JP" (when several providers
    * have a holiday on the same day, the earlier provider's holiday remains)
@@ -2743,11 +2856,14 @@ export function createHolidayLookup<Kind extends string>(
   function holidayMap(year: number): Map<DateString, Holiday<Kind>> {
     let map = yearCache.get(year);
     if (!map) {
-      const merged = mergeProviderYear(providers, outOfRangePolicy, year);
+      const merged = mergeProviderYear(providers, outOfRangePolicy, year, memo);
       map = merged.map;
-      yearCache.set(year, map);
+      // yearCache is the way in, so it is written last: a failure in between (a stack overflow) leaves the year
+      // unread rather than read without its sources (decisions.md #24)
       jpCache.set(year, merged.jpDates);
       sourceCache.set(year, merged.sources);
+      yearCache.set(year, map);
+      for (const m of memo) m.delete(year);
     }
     return map;
   }
@@ -2761,7 +2877,8 @@ export function createHolidayLookup<Kind extends string>(
    */
   function holidayOfDate(date: DateString, allowUnconfirmed = false): Holiday<Kind> | undefined {
     if (providers.length === 0) return undefined;
-    const h = holidayMap(parseDate(date).year).get(date);
+    const year = parseDate(date).year;
+    const h = holidayMap(year).get(date);
     // Stop when the holiday used in the judgement is unconfirmed (holidaysInYear and holidaysBetween do not take
     // this path, so they do not throw)
     if (
@@ -2770,7 +2887,7 @@ export function createHolidayLookup<Kind extends string>(
       unconfirmedHolidayPolicy === "throw" &&
       !h.confirmed
     )
-      throw unconfirmedHolidayError(sourceCache.get(parseDate(date).year)!.get(date), h);
+      throw unconfirmedHolidayError(sourceCache.get(year)!.get(date), h);
     return h;
   }
 
@@ -2798,7 +2915,7 @@ export function createHolidayLookup<Kind extends string>(
 
   return {
     timeZone,
-    providers,
+    providers: source.shown ?? Object.freeze(providers.map((p) => p.provider)),
     outOfRangePolicy,
     unconfirmedHolidayPolicy,
     outOfRange: outOfRangePolicy,
@@ -3467,10 +3584,14 @@ const INTERNAL_INFO = Symbol("bizdays-toolkit.scheduleInfo");
  */
 export const PARTS = Symbol("bizdays-toolkit.parts");
 
-/** @internal Holder of the parts. `owner` is the object given the holder (set during creation, before freezing) */
+/**
+ * @internal Holder of the parts. `owner` is the object given the holder (set during creation, before freezing);
+ * `kind` is what the owner is (a lookup is internal: the holder of a combination before its calendar is built)
+ */
 export interface PartsHolder {
   owner: object | undefined;
-  readonly value: CompiledSchedule<unknown, string> | readonly object[] | undefined;
+  readonly kind: "calendar" | "schedule" | "lookup";
+  readonly value: CompiledSchedule<unknown, string> | readonly object[];
 }
 
 /**
@@ -3478,10 +3599,27 @@ export interface PartsHolder {
  * afterwards.
  * @internal
  */
-export const partsHolder = (value: PartsHolder["value"]): PartsHolder => ({
+export const partsHolder = (
+  value: PartsHolder["value"],
+  kind: PartsHolder["kind"],
+): PartsHolder => ({
   owner: undefined,
+  kind,
   value,
 });
+
+/**
+ * Whether a value was made by this copy of the library as `kind`: it holds the holder of the parts, the holder's
+ * owner is the value itself and the holder says it is that kind. Copies (spread, Object.assign, Object.create, a
+ * Proxy) hold the holder of the original, objects of another copy of the library hold another symbol, and a schedule
+ * is not a calendar (decisions.md #18).
+ * @internal
+ */
+export function isOwned(value: unknown, kind: "calendar" | "schedule"): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const holder = (value as { readonly [PARTS]?: PartsHolder })[PARTS];
+  return holder?.owner === value && holder.kind === kind;
+}
 
 /**
  * The contents of an object created by this library.
@@ -3491,7 +3629,7 @@ export const partsHolder = (value: PartsHolder["value"]): PartsHolder => ({
  * @internal
  * @see decisions.md #4, #31
  */
-export function partsOf(object: object): PartsHolder["value"] {
+export function partsOf(object: object): PartsHolder["value"] | undefined {
   const holder = (object as { readonly [PARTS]?: PartsHolder })[PARTS];
   return holder?.owner === object ? holder.value : undefined;
 }
@@ -3503,12 +3641,13 @@ export function partsOf(object: object): PartsHolder["value"] {
 const INTERNAL_VALUES = Symbol("bizdays-toolkit.scheduleValues");
 
 /**
- * The weekday values (7) of a schedule and, with holidayPolicy `{ value }`, the holiday value. Empty for an object
- * not created by createSchedule.
+ * The weekday values (7) of a schedule and, with holidayPolicy `{ value }`, the holiday value.
+ * @param schedule - A schedule made by createSchedule of this copy of the library (its caller checks this with
+ *   isOwned).
  * @internal
  */
 export function valuesOfSchedule<Value>(schedule: Schedule<Value, string>): readonly Value[] {
-  return (schedule as { [INTERNAL_VALUES]?: readonly Value[] })[INTERNAL_VALUES] ?? [];
+  return (schedule as unknown as { [INTERNAL_VALUES]: readonly Value[] })[INTERNAL_VALUES];
 }
 
 /**
@@ -3542,7 +3681,7 @@ export function buildSchedule<Value, Kind extends string>(
       ? [...compiled.weekly, compiled.holiday.value]
       : [...compiled.weekly],
   );
-  const parts = partsHolder(compiled);
+  const parts = partsHolder(compiled, "schedule");
   const schedule: Schedule<Value, Kind> & {
     readonly [INTERNAL_INFO]: typeof info;
     readonly [INTERNAL_VALUES]: readonly Value[];

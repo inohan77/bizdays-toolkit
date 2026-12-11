@@ -29,6 +29,45 @@
 
 診断コード `deprecated-option` も 1.0.0 で削除します。1.0.0 では旧名は `invalid-option` になり、診断は `error` として返します。`deprecated-option` を期待値に書いたテストや、このコードで分岐するコードは、1.0.0 より前に設定の旧名を書き換えてから外してください。
 
+## 0.34.0
+
+英語の手順は CHANGELOG の 0.34.0 の Migration にあります（同じ内容。例のコードも同じ）。作業が要るのは、次のいずれかに当たる場合です。このライブラリで作ったカレンダーと、正しい祝日の提供元を使う判定の結果は変わりません。
+
+- **`combineCalendars`・規則の `calendar`・`createCalendarFromSchedule` に、このライブラリで作っていないオブジェクト、カレンダーの写し、別の読み込みのカレンダーを渡している**: 作成時に `invalid-argument` か `invalid-option` になります。同じ読み込みの bizdays-toolkit でカレンダーを作ります（依存の木にバージョンを 1 つだけ置き、`bizdays-toolkit` と `bizdays-toolkit/diagnose` を同じバンドルに入れる）。自分の営業日の判定を使うには、休業日を返す祝日の提供元に包み、その日に専用の `kind` を付けて、別のカレンダーにします。そのカレンダーを規則の `calendar` に渡すか、ほかのカレンダーと合成します。祝日に従う規則（`"after-holiday"`、祝日の前日・翌日）のあるカレンダーにその提供元を足さないでください（規則がその日に反応し、`holidaysInYear`・`holidaysBetween` にも出る。出たものは `kind` で除く）。テストでカレンダーを差し替えるには、メソッドを差し替えた写しを作らず、設定（個別の日付、祝日の提供元）を変えます
+
+```ts
+import { combineCalendars, createCalendar, type HolidayProvider } from "bizdays-toolkit";
+import { jp } from "bizdays-toolkit/jp";
+
+// 自分の関数の代わり: その年にシステムが休む日（"YYYY-MM-DD"）を返す
+const closedDaysOf = (year: number): string[] => [`${year}-12-29`, `${year}-12-30`];
+const closures: HolidayProvider = {
+  id: "my-closures",
+  timeZone: "Asia/Tokyo",
+  supportedYears: { from: 2020, to: 2030 },
+  dataVersion: "1",
+  holidaysInYear: (year) =>
+    closedDaysOf(year).map((date) => ({
+      date,
+      name: "closure",
+      nameEn: "closure",
+      kind: "closure",
+      confirmed: true,
+    })),
+};
+const store = createCalendar({ holidayProvider: jp, closedWeekdays: [0, 6] });
+const both = combineCalendars([store, createCalendar({ holidayProvider: closures })], {
+  open: "all",
+});
+both.isBusinessDay("2026-12-29"); // false
+store.isBusinessDay("2026-12-29"); // true
+```
+
+- **`cycle` に 3287182 を超える値、`interval` に 469597 を超える値を書いている**: `invalid-option` になります。そのような規則は、受け付ける日付の範囲で、位置ごとに（`interval` は 1 日だけ）多くても 1 回しか当たりません。その日を個別の日付で書きます
+- **誤りの `name` を `"InternalError"` と比べている**: `"BizdaysInternalError"`（型 `InternalErrorName`）と比べます。`code` がないのは今までどおりです
+- **スタックあふれで、診断が内部の誤りを投げることを期待している**: スタックあふれはそのまま伝わります。浅いスタックから診断を呼びます
+- **カレンダーを作った後で祝日の提供元を書き換えている、または後から `holidaysInYear` にスパイ・スタブを付けている**: カレンダーは作成時に読んだメンバーを使い続け、後から付けたスパイ・スタブは呼ばれません。提供元を変えたらカレンダーを作り直すか、カレンダーを作る前にスパイを付けます
+
 ## 0.33.0
 
 英語の手順は CHANGELOG の 0.33.0 の Migration にあります（同じ内容）。作業が要るのは、次のいずれかに当たる場合です。カレンダーとスケジュールの判定の結果は、下の `modified-…` の調整と `combineCalendars` のほかは変わりません。
@@ -51,7 +90,7 @@ diagnoseSchedule({ ...hours, holidayPolicy: "ignore" }).map((d) => d.code); // [
 - **対応年の重ならない祝日の提供元を使っている**: `shadowed` などの規則と個別の日付の項目は出なくなり、代わりに `holidayProvider` の `out-of-range` が出ます（知らないキーの項目、基準日より前に終わった規則・日付の項目、提供元のデータの誤りは今までどおり出ます）。提供元を直してから診断し直します
 - **31 日を超えて続く祝日を返す自作の提供元と、`"after-holiday"` の規則と `asOf` を使っている**: その続きが基準日の前日まで続き、規則の有効期間の終わり以前に始まる間は、その規則に `expired` が出なくなります（続きの後の日の判定が例外になり、規則はまだ結果を変えているため）。同梱の提供元は当たりません
 - **`searchDayLimit` を 31 未満にして、`"modified-following"`・`"modified-preceding"` の調整を使っている**: 月の中を反対向きに探して、`searchDayLimit` 日より遠い営業日を返していた呼び出し（`adjust`・`dueDate`・調整の方法を渡した `closingMonth`・`closingPeriod`）が、`no-business-day` になります（メッセージの末尾は「in its month」）。0.32.11 と 0.33.0 で同じ日を調整して比べます。前の値がほしければ、`searchDayLimit` を 31 以上にします
-- **このライブラリで作っていない、カレンダーの形のオブジェクトを `combineCalendars` に渡している**: 返す `timeZone` が `Intl` の返す名前になり、使えない綴りは作るときに `invalid-time-zone` になります。`Temporal` のない実行環境では、大文字・小文字など綴りの形だけが違う組（`"Asia/Tokyo"` と、その小文字の綴りなど）が、`time-zone-conflict` にならずに合成できるようになります（`Temporal` のある実行環境では、前から合成できました）
+- **このライブラリで作っていない、カレンダーの形のオブジェクトを `combineCalendars` に渡している**: 返す `timeZone` が `Intl` の返す名前になり、使えない綴りは作るときに `invalid-time-zone` になります。`Temporal` のない実行環境では、大文字・小文字など綴りの形だけが違う組（`"Asia/Tokyo"` と、その小文字の綴りなど）が、`time-zone-conflict` にならずに合成できるようになります（`Temporal` のある実行環境では、前から合成できました）（0.34.0 からは、そのようなオブジェクトを受けず、作成時に `invalid-argument` になります。0.34.0 の節）
 
 ## 0.32.0
 

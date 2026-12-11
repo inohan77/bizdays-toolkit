@@ -306,17 +306,18 @@ interface Made {
   readonly options: Obj;
   readonly basisOptions: Obj;
   /** How the basis calendar of a schedule is made */
-  readonly basisKind: "plain" | "combined" | "from schedule" | "not readable";
+  readonly basisKind: "plain" | "combined" | "from schedule" | "caller code";
   /**
-   * What a basis that is "not readable" throws in the months {@link foreignThrowsIn} names: nothing, a TypeError,
-   * or the value null (an object shaped like a calendar may throw anything)
+   * What the code of the caller inside a "caller code" basis (the isOpen of a calendar made from a schedule) throws
+   * for the days of the months {@link callerThrowsIn} names: nothing, a TypeError, or the value null (code of the
+   * caller may throw anything)
    */
   readonly basisThrows: "nothing" | "TypeError" | "null";
   /**
-   * Whether a basis that is "not readable" is a copy of a created calendar made with spread (the holder of its
-   * contents is copied, but its owner differs, so the diagnostics must not read the contents; decisions.md #31)
+   * Whether the holiday provider of the caller inside a "caller code" basis returns holidays (the days
+   * {@link callerHolidaysOf} names) instead of none
    */
-  readonly basisCopy: boolean;
+  readonly basisHolidays: boolean;
   /**
    * The provider and the policies of the basis calendar: those of the schedule ("same"), or another provider
    * with its own policies (the supported years of the basis then differ from those of the schedule, and the
@@ -423,7 +424,7 @@ function shapeEnds(p: Picker, group: Group, made: Made): Made {
         "holidayPolicy not written",
       ];
   const ends = shapes[endsShapes++ % shapes.length]!;
-  let { source, policy, unconfirmed, basisKind, basisThrows, basisCopy, basisSource } = made;
+  let { source, policy, unconfirmed, basisKind, basisThrows, basisHolidays, basisSource } = made;
   switch (ends) {
     case "disjoint providers":
       source = DISJOINT;
@@ -511,17 +512,15 @@ function shapeEnds(p: Picker, group: Group, made: Made): Made {
           append("closedDates", [addDays(asOf, p.int(0, 60))]);
         } else {
           rule["calendar"] = CALENDAR_REF;
-          // In turn, a combined basis, a basis made from a schedule, an object shaped like a calendar that throws
-          // nothing and a copy made with spread (the last two cannot be read): whether their holidays are
-          // confirmed is read from their parts, and is unknown for the last two. Within 60 days, so that the
-          // holidays of the schedule are confirmed through the end
+          // In turn, a combined basis, a basis made from a schedule, and a basis with a holiday provider of the
+          // caller that returns no holiday or some holidays (both never throw here): whether their holidays are
+          // confirmed is read from their parts. Within 60 days, so that the holidays of the schedule are confirmed
+          // through the end
           const turn = endsBases++ % 4;
-          basisKind = (["combined", "from schedule", "not readable", "not readable"] as const)[
-            turn
-          ]!;
-          if (basisKind === "not readable") {
+          basisKind = (["combined", "from schedule", "caller code", "caller code"] as const)[turn]!;
+          if (basisKind === "caller code") {
             basisThrows = "nothing";
-            basisCopy = turn === 3;
+            basisHolidays = turn === 3;
           }
           end = addDays(asOf, p.int(0, 60));
           // The provider of Japan, also for the basis: a basis with other providers often makes the months
@@ -596,7 +595,7 @@ function shapeEnds(p: Picker, group: Group, made: Made): Made {
     unconfirmed,
     basisKind,
     basisThrows,
-    basisCopy,
+    basisHolidays,
     basisSource,
     asOf,
     ends,
@@ -740,15 +739,15 @@ function buildBase(p: Picker, group: Group): Made {
         "plain",
         "combined",
         "from schedule",
-        "not readable",
+        "caller code",
       ]);
   const asOf = group.asOf
     ? `${p.pick([2026, 2030, 2010, 2099, 2150, 1850])}-${String(p.int(1, 12)).padStart(2, "0")}-15`
     : undefined;
   // Chosen in turn, not with the picker (the options made so far stay the same)
-  const foreign = basisKind === "not readable" ? foreignBases++ % 4 : -1;
+  const foreign = basisKind === "caller code" ? foreignBases++ % 4 : -1;
   const basisThrows = foreign === 1 ? "TypeError" : foreign === 2 ? "null" : "nothing";
-  const basisCopy = foreign === 3;
+  const basisHolidays = foreign === 3;
   // Half of the bases have the provider and the policies of the schedule; the others take the providers in
   // turn, with "throw" (and unconfirmed holidays thrown) or "ignore"
   const turn = basisSources++;
@@ -763,7 +762,7 @@ function buildBase(p: Picker, group: Group): Made {
     basisOptions,
     basisKind,
     basisThrows,
-    basisCopy,
+    basisHolidays,
     basisSource,
     objValues,
     asOf,
@@ -835,7 +834,7 @@ function shapeYears(
   options[key] = [...((options[key] as unknown[] | undefined) ?? []), { ...added, ...value }];
 }
 
-/** The number of bases that are "not readable" made so far in the group (decides what the next one throws) */
+/** The number of "caller code" bases made so far in the group (decides what the next one throws) */
 let foreignBases = 0;
 /** The number of options built so far in the group (decides the provider of the next basis) */
 let basisSources = 0;
@@ -867,13 +866,39 @@ function basisSourceOptions(made: Made, sourceOptions: Obj): Obj {
   };
 }
 /**
- * The months in which a throwing basis throws: 1 month in 7, counted from year 0 (so every month of the year and
- * both ends of the diagnostic range occur).
- * @param date - A date.
- * @returns Whether the basis throws for the date.
+ * Whether a month is one in which the code of the caller inside a throwing basis throws: 1 month in 7, counted from
+ * year 0 (so every month of the year and both ends of the diagnostic range occur; the months of 0.33.5's bases that
+ * could not be read).
+ * @param year - A year.
+ * @param month - A month (1-12).
+ * @returns Whether the basis throws for the days of the month.
  */
-const foreignThrowsIn = (date: string): boolean =>
-  (Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7))) % 7 === 3;
+const callerThrowsIn = (year: number, month: number): boolean => (year * 12 + month) % 7 === 3;
+/**
+ * The months in which a throwing basis throws, as the date ranges of a schedule with the value "T" (1800-2300: wider
+ * than every day the inventory judges; outside it the basis never throws).
+ */
+const CALLER_THROWING_MONTHS: readonly { from: string; to: string; value: string }[] = (() => {
+  const out: { from: string; to: string; value: string }[] = [];
+  for (let y = 1800; y <= 2300; y++)
+    for (let m = 1; m <= 12; m++)
+      if (callerThrowsIn(y, m)) {
+        const mm = String(m).padStart(2, "0");
+        const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        out.push({ from: `${y}-${mm}-01`, to: `${y}-${mm}-${last}`, value: "T" });
+      }
+  return out;
+})();
+/**
+ * The holidays of a year returned by the holiday provider of the caller inside a basis that has holidays: the
+ * first day of 1 month in 7, counted from year 0 (so every month of the year occurs).
+ * @param year - A year.
+ * @returns The dates.
+ */
+const callerHolidaysOf = (year: number): string[] =>
+  Array.from({ length: 12 }, (_, i) => i + 1)
+    .filter((m) => (year * 12 + m) % 7 === 3)
+    .map((m) => `${year}-${String(m).padStart(2, "0")}-01`);
 
 /** Nesting deeper than the diagnostics can compare (they treat such values as different) */
 const DEEP = 20_000;
@@ -980,23 +1005,50 @@ function complete(made: Made, kind: Group["kind"]): Obj {
               } as never),
               (v) => v === "open",
             )
-          : made.basisKind === "not readable"
-            ? // An object shaped like a calendar that this library did not make. In some months it may throw
-              // something that is not an error of this library (the same for every call: the days of those
-              // months cannot be judged, before and after a removal)
-              made.basisCopy
-              ? { ...plain }
-              : {
-                  timeZone: plain.timeZone,
-                  isBusinessDay: (d: string) => {
-                    if (made.basisThrows !== "nothing" && foreignThrowsIn(d)) {
-                      if (made.basisThrows === "TypeError") throw new TypeError("foreign basis");
-                      // eslint-disable-next-line no-throw-literal -- what a foreign object may do
-                      throw null;
-                    }
-                    return plain.isBusinessDay(d);
-                  },
-                }
+          : made.basisKind === "caller code"
+            ? // A basis made by this library that runs code of the caller, as a member of a combination: the
+              // isOpen of a calendar made from a schedule, which throws for the days of the months callerThrowsIn
+              // names (the same at every call: those days cannot be judged, before and after a removal), or a
+              // holiday provider of the caller that returns some holidays
+              combineCalendars(
+                [
+                  plain,
+                  made.basisThrows !== "nothing"
+                    ? createCalendarFromSchedule(
+                        createSchedule({
+                          timeZone: plain.timeZone,
+                          weekdayValues: ["o", "o", "o", "o", "o", "o", "o"],
+                          dates: CALLER_THROWING_MONTHS,
+                        } as never),
+                        (v: unknown) => {
+                          if (v !== "T") return true;
+                          if (made.basisThrows === "TypeError") throw new TypeError("caller code");
+                          // eslint-disable-next-line no-throw-literal -- what code of the caller may do
+                          throw null;
+                        },
+                      )
+                    : createCalendar({
+                        timeZone: plain.timeZone,
+                        holidayProvider: {
+                          id: "CALLER",
+                          timeZone: plain.timeZone,
+                          dataVersion: "1",
+                          supportedYears: { from: 1000, to: 9999 },
+                          holidaysInYear: (year: number) =>
+                            made.basisHolidays
+                              ? callerHolidaysOf(year).map((date) => ({
+                                  date,
+                                  name: "c",
+                                  nameEn: "c",
+                                  kind: "caller",
+                                  confirmed: true,
+                                }))
+                              : [],
+                        },
+                      } as never),
+                ],
+                { open: "all" },
+              )
             : plain;
     if (Array.isArray(o["recurringRules"]))
       o["recurringRules"] = (o["recurringRules"] as Obj[]).map((r) =>
@@ -1053,7 +1105,7 @@ const describe = (made: Made, group: Group, run: number): string =>
     objValues: made.objValues,
     basisKind: made.basisKind,
     basisThrows: made.basisThrows,
-    basisCopy: made.basisCopy,
+    basisHolidays: made.basisHolidays,
     basisSource: made.basisSource,
     options: made.options,
     basisOptions: group.kind === "schedule" ? made.basisOptions : undefined,
@@ -1186,7 +1238,7 @@ function conditionsOf(
   if (!cal && rules.some((r) => r["calendar"] !== undefined)) {
     found.add(`basis: ${made.basisKind}`);
     if (made.basisThrows !== "nothing") found.add(`basis: throws ${made.basisThrows}`);
-    if (made.basisCopy) found.add("basis: a copy of a created calendar");
+    if (made.basisHolidays) found.add("basis: caller code with holidays");
     if (made.basisSource === "same")
       found.add("basis: the provider and the policies of the schedule");
     else {

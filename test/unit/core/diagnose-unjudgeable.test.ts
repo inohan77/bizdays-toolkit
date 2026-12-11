@@ -208,6 +208,27 @@ describe("checkProviderData", () => {
       issues: ["invalid-provider-data holidayProvider: Holiday provider threw broken"],
     });
   });
+  test("an error that is neither of this library nor thrown by provider code is passed on (decisions.md #30)", () => {
+    // No input makes such an error here (what the provider's code throws is marked), so a stand-in for the record
+    // of a provider whose supported years throw on the third read (inside the try, outside the provider's code)
+    // raises it
+    const source = compiledOf({
+      holidayProvider: provider("A", 2000, 2003, []),
+      timeZone: "UTC",
+    }).source;
+    const record = source.providers[0]!;
+    let reads = 0;
+    const standIn = Object.defineProperty({ ...record }, "supportedYears", {
+      get: () => {
+        if (++reads > 2) throw new TypeError("read for the test");
+        return record.supportedYears;
+      },
+    });
+    assert.throws(
+      () => checkProviderData(new IssueCollector(), { ...source, providers: [standIn] }),
+      { name: "TypeError", message: "read for the test" },
+    );
+  });
 });
 
 describe("guardBases", () => {
@@ -762,7 +783,7 @@ describe("dropUnsure", () => {
           unknown,
         ),
       {
-        name: "InternalError",
+        name: "BizdaysInternalError",
         message: /a basis threw in a month that was not found beforehand: 24323/,
       },
     );
@@ -778,7 +799,7 @@ describe("dropUnsure", () => {
           unknown,
         ),
       {
-        name: "InternalError",
+        name: "BizdaysInternalError",
         message: /a diagnostic about an unjudgeable month was left: redundant recurringRules\[2\]/,
       },
     );

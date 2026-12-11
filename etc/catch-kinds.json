@@ -1,0 +1,110 @@
+{
+  "src/core/date.ts|isValidDate|if (!isBizdaysError(error)) throw error;": {
+    "kind": "expected",
+    "why": "parseDate is this library's own code: only its invalid-date errors mean false"
+  },
+  "src/core/diagnose.ts|sameValue|return false;": {
+    "kind": "value",
+    "why": "compares values of the caller (getters, a Proxy): values that cannot be compared are different"
+  },
+  "src/core/diagnose.ts|checkProviderData|expectedOnly(error);": {
+    "kind": "expected",
+    "why": "the lookup runs the provider through loadProviderYear, which marks what the provider threw"
+  },
+  "src/core/diagnose.ts|guarded|days = UNJUDGED_MONTH;": {
+    "kind": "basis",
+    "why": "a counting basis runs a provider or an isOpen of the caller: a month that throws cannot be judged"
+  },
+  "src/core/diagnose.ts|checkLostShifts|if (!atEdge(n, error, window)) throw error;": {
+    "kind": "expected",
+    "why": "only an out-of-range of this library at an end of the supported years is expected"
+  },
+  "src/core/diagnose.ts|holidayOfSafe|expectedOnly(error);": {
+    "kind": "expected",
+    "why": "judgements: errors of this library and of providers only"
+  },
+  "src/core/diagnose.ts|businessDayRuleMatches|expectedOnly(error);": {
+    "kind": "expected",
+    "why": "judgements: errors of this library and of providers only"
+  },
+  "src/core/diagnose.ts|open|if (!atEdge(n, error, window) && !isLostShift(error)) throw error;": {
+    "kind": "expected",
+    "why": "only an out-of-range at an end or a lost shift of this library is expected"
+  },
+  "src/core/diagnose.ts|reportClosedToEdges|expectedOnly(error);": {
+    "kind": "expected",
+    "why": "judgements: errors of this library and of providers only"
+  },
+  "src/core/diagnose.ts|originalOf|expectedOnly(error);": {
+    "kind": "expected",
+    "why": "judgements: errors of this library and of providers only"
+  },
+  "src/core/diagnose.ts|throwsUnconfirmed|expectedOnly(error);": {
+    "kind": "expected",
+    "why": "judgements: errors of this library and of providers only"
+  },
+  "src/core/diagnose.ts|removalKeeps|expectedOnly(error);": {
+    "kind": "expected",
+    "why": "judgements: errors of this library and of providers only"
+  },
+  "src/core/diagnose.ts|dateRemoval|expectedOnly(error);": {
+    "kind": "expected",
+    "why": "judgements: errors of this library and of providers only"
+  },
+  "src/core/diagnose.ts|decidedIn|expectedOnly(error);": {
+    "kind": "expected",
+    "why": "judgements: errors of this library and of providers only"
+  },
+  "src/core/diagnose.ts|returnsPrediction|return true;": {
+    "kind": "provider",
+    "why": "calls a provider and reads what it returned, nothing else"
+  },
+  "src/core/diagnose.ts|reportNoMoreMatches|expectedOnly(error);": {
+    "kind": "expected",
+    "why": "judgements: errors of this library and of providers only"
+  },
+  "src/core/diagnose.ts|moveBlockStart|expectedOnly(error);": {
+    "kind": "expected",
+    "why": "holiday lookups: errors of this library and of providers only"
+  },
+  "src/core/diagnose.ts|run|expectedOnly(error);": {
+    "kind": "expected",
+    "why": "errors of this library and of providers become one diagnostic at holidayProvider"
+  },
+  "src/core/errors.ts|describeValue|return tag;": {
+    "kind": "value",
+    "why": "JSON.stringify of a value of the caller (toJSON, getters)"
+  },
+  "src/core/input.ts|validateTimeZone|throw rangeError(\"invalid-time-zone\", `Invalid time zone: ${describeValue(timeZo": {
+    "kind": "runtime",
+    "why": "Intl rejects a name with a RangeError without a code (a stack overflow there is read the same way)"
+  },
+  "src/core/input.ts|sameTimeZone|return false;": {
+    "kind": "runtime",
+    "why": "Temporal compares zones; an error means not the same"
+  },
+  "src/core/input.ts|isDate|return false;": {
+    "kind": "runtime",
+    "why": "Date.prototype.getTime throws a TypeError without a code for an object that only claims to be a Date"
+  },
+  "src/core/names.ts|readNames|return `${describeValue(tag)} is not a BCP 47 language tag`;": {
+    "kind": "runtime",
+    "why": "Intl.getCanonicalLocales rejects a tag with a RangeError without a code"
+  },
+  "src/core/schedule.ts|validateProvider|if (!isBizdaysError(error)) throw error;": {
+    "kind": "expected",
+    "why": "validateTimeZone turns the errors of Intl into invalid-time-zone"
+  },
+  "src/core/schedule.ts|compileHolidaySource|if (!isBizdaysError(error)) throw error;": {
+    "kind": "expected",
+    "why": "validateTimeZone turns the errors of Intl into invalid-time-zone"
+  },
+  "src/core/schedule.ts|loadProviderYear|if (error === stop) return problem!;": {
+    "kind": "decision",
+    "why": "runs the provider and the checks of its data; returns the decision of this call (its own token) and marks and passes on anything else as the provider's"
+  },
+  "src/core/diagnose.ts|thrownText|const type = typeof value;": {
+    "kind": "value",
+    "why": "Converts a value thrown by a holiday provider to text (instanceof, the message getter, String: a Proxy or getter of the caller may throw). A value that cannot be converted is shown by its type, so that showing a provider's error never makes the diagnostics throw (decisions.md #30)"
+  }
+}

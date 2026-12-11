@@ -17,7 +17,7 @@ import {
   yearOf,
   yearsText,
 } from "../../../src/core/diagnose.ts";
-import { internalError, InternalError } from "../../../src/core/errors.ts";
+import { internalError, InternalError, rangeError } from "../../../src/core/errors.ts";
 import {
   createResolver,
   throwLostShift,
@@ -33,10 +33,19 @@ import {
   holidayRun,
   issuesOf,
   provider,
+  recordOf,
 } from "./diagnose-support.ts";
 
 const ALL_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const SPAN = { from: day("1955-01-01"), to: day("2099-12-31") };
+
+/** A lookup whose holidayOfDate throws an error that is neither of this library nor thrown by provider code */
+const throwingLookup = <T extends object>(lookup: T): T => ({
+  ...lookup,
+  holidayOfDate: () => {
+    throw new TypeError("raised for the test");
+  },
+});
 
 describe("reportClosedToEdges", () => {
   const report = (
@@ -137,17 +146,30 @@ describe("reportClosedToEdges", () => {
       [],
     );
   });
-  test("a day whose judgement throws counts as a possible business day; an internal error is thrown", () => {
+  test("a day whose judgement throws an error of this library counts as a possible business day; an internal error or an error without a code is passed on", () => {
     const compiled = calendarOf({
       dates: [closed("2031-01-01", "9999-12-31")],
       weekdayValues: Array(7).fill(false),
     });
     const ctx = contextOf(compiled);
     const failing = () => {
-      throw new RangeError("x");
+      throw rangeError("out-of-range", "x");
     };
     reportClosedToEdges(ctx, failing as never, SPAN, "1955-2099");
     assert.deepEqual(issuesOf(ctx), []);
+    const plain = new RangeError("plain");
+    assert.throws(
+      () =>
+        reportClosedToEdges(
+          contextOf(compiled),
+          (() => {
+            throw plain;
+          }) as never,
+          SPAN,
+          "1955-2099",
+        ),
+      (e: unknown) => e === plain,
+    );
     const broken = () => {
       throw internalError("broken");
     };
@@ -163,28 +185,29 @@ describe("returnsPrediction", () => {
     ({ date, name: "p", nameEn: "p", kind: "regular", confirmed: false }) as const;
   test("true when a supported year from `from` to `to` returns a holiday with confirmed: false", () => {
     const p = provider("P", 2020, 2035, [predicted("2029-05-01")]);
-    assert.equal(returnsPrediction(p, 2028, 2030), true);
-    assert.equal(returnsPrediction(p, 2029, 2029), true);
-    assert.equal(returnsPrediction(p, 2030, 2035), false);
-    assert.equal(returnsPrediction(p, 2020, 2028), false);
+    const r = recordOf(p);
+    assert.equal(returnsPrediction(r, 2028, 2030), true);
+    assert.equal(returnsPrediction(r, 2029, 2029), true);
+    assert.equal(returnsPrediction(r, 2030, 2035), false);
+    assert.equal(returnsPrediction(r, 2020, 2028), false);
   });
   test("does not read years outside the supported years", () => {
     const read: number[] = [];
-    const p = {
+    const p = recordOf({
       ...provider("P", 2020, 2025),
       holidaysInYear: (y: number) => (read.push(y), []),
-    } as never;
+    });
     assert.equal(returnsPrediction(p, 2018, 2030), false);
     assert.deepEqual(read, [2020, 2021, 2022, 2023, 2024, 2025]);
   });
   test("a year whose holidays cannot be read counts as returning one", () => {
-    const p = {
+    const p = recordOf({
       ...provider("P", 2020, 2035),
       holidaysInYear: (y: number) => {
         if (y === 2029) throw new Error("no data");
         return [];
       },
-    } as never;
+    });
     assert.equal(returnsPrediction(p, 2028, 2030), true);
     assert.equal(returnsPrediction(p, 2030, 2031), false);
   });
@@ -194,7 +217,7 @@ describe("holidaysConfirmedThrough", () => {
   const source = (...confirmed: (number | undefined)[]) =>
     ({
       providers: confirmed.map((c, i) =>
-        provider(`P${i}`, 1955, 2099, [], c === undefined ? {} : { confirmedThrough: c }),
+        recordOf(provider(`P${i}`, 1955, 2099, [], c === undefined ? {} : { confirmedThrough: c })),
       ),
     }) as unknown as HolidaySource<string>;
   test("true when every provider is confirmed through the year; a provider without confirmedThrough counts as confirmed when it returns no prediction", () => {
@@ -205,9 +228,11 @@ describe("holidaysConfirmedThrough", () => {
   test("a provider without confirmedThrough is confirmed only when no year from `from` to the year returns confirmed: false (0.33.1)", () => {
     const predicted2029 = {
       providers: [
-        provider("P", 1955, 2099, [
-          { date: "2029-05-01", name: "p", nameEn: "p", kind: "regular", confirmed: false },
-        ]),
+        recordOf(
+          provider("P", 1955, 2099, [
+            { date: "2029-05-01", name: "p", nameEn: "p", kind: "regular", confirmed: false },
+          ]),
+        ),
       ],
     } as unknown as HolidaySource<string>;
     assert.equal(holidaysConfirmedThrough(predicted2029, null, 2030, 2028), false);
@@ -247,10 +272,6 @@ describe("holidaysConfirmedThrough", () => {
     assert.equal(holidaysConfirmedThrough(source(), fromSchedule(late), 2028), true);
     assert.equal(holidaysConfirmedThrough(source(), fromSchedule(basis), 2028), false);
   });
-  test("a basis whose contents are unknown is never confirmed", () => {
-    const shaped = { ...createCalendar({}) };
-    assert.equal(holidaysConfirmedThrough(source(), shaped, 2000), false);
-  });
 });
 
 describe("moveBlockStart", () => {
@@ -276,15 +297,28 @@ describe("moveBlockStart", () => {
       day("2026-03-01"),
     );
   });
-  test("null when the block reaches the first judgeable day or a lookup throws; an internal error is thrown", () => {
+  test("null when the block reaches the first judgeable day or a lookup throws an error of this library; an internal error or an error without a code is passed on", () => {
     const lookup = lookupOf(holidayRun("2026-05-01", 10));
     assert.equal(moveBlockStart(lookup, day("2026-05-06"), null, day("2026-05-03")), null);
-    const throwing = {
+    const throwing = (thrown: unknown) => ({
       holidayOfDate: () => {
-        throw new RangeError("x");
+        throw thrown;
       },
-    };
-    assert.equal(moveBlockStart(throwing as never, day("2026-05-06"), null, SPAN.from), null);
+    });
+    assert.equal(
+      moveBlockStart(
+        throwing(rangeError("out-of-range", "x")) as never,
+        day("2026-05-06"),
+        null,
+        SPAN.from,
+      ),
+      null,
+    );
+    const plain = new RangeError("plain");
+    assert.throws(
+      () => moveBlockStart(throwing(plain) as never, day("2026-05-06"), null, SPAN.from),
+      (e: unknown) => e === plain,
+    );
     const broken = {
       holidayOfDate: () => {
         throw internalError("broken");
@@ -487,6 +521,21 @@ describe("reportNoMoreMatches", () => {
       { dayBeforeHoliday: true, months: [12], effectiveTo: "2027-12-31" },
     );
     assert.deepEqual(issuesOf(report(compiled, "2027-12-30")), []);
+  });
+  test("an error that is neither of this library nor thrown by provider code is passed on (decisions.md #30)", () => {
+    const compiled = calendarOf(
+      {
+        holidayProvider: provider("X", 1955, 2099, [holiday("2026-11-23")], {
+          confirmedThrough: 2099,
+        }),
+      },
+      { holiday: true, effectiveTo: "2027-12-31" },
+    );
+    const ctx = contextOf(compiled);
+    assert.throws(
+      () => reportNoMoreMatches({ ...ctx, lookup: throwingLookup(ctx.lookup) }, day("2026-03-01")),
+      { name: "TypeError" },
+    );
   });
 });
 

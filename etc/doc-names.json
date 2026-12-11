@@ -28,7 +28,6 @@
     "HolidayRule": "1.0.0 より前に削除した型の名前（移行ガイドの記録）",
     "inohan77": "GitHub のリポジトリの持ち主の名前（API の URL の一部）",
     "instanceof": "JavaScript の instanceof 演算子",
-    "internal": "TSDoc のタグの名前（@internal）",
     "japanese": "Temporal の暦の名前（calendarId の値。対応しない暦の例）",
     "JP-company": "移行ガイドの例の、利用者が付ける提供元の ID",
     "Kolkata": "IANA のタイムゾーン名の一部（Asia/Kolkata）",

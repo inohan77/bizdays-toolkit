@@ -74,6 +74,18 @@ const largest = (from: number, make: (n: number) => Record<string, unknown>): nu
   while (accepts(make(n + 1))) n++;
   return n;
 };
+/** The largest integer n for which `make(n)` is accepted, found by doubling from `from` and then halving */
+const largestFar = (from: number, make: (n: number) => Record<string, unknown>): number => {
+  let low = from;
+  let high = from * 2;
+  while (accepts(make(high))) [low, high] = [high, high * 2];
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (accepts(make(middle))) low = middle;
+    else high = middle;
+  }
+  return low;
+};
 /** 1 when `make(1)` is accepted and `make(0)` is not (the values start at 1), otherwise NaN */
 const startsAtOne = (make: (n: number) => Record<string, unknown>): number =>
   accepts(make(1)) && !accepts(make(0)) ? 1 : Number.NaN;
@@ -412,6 +424,8 @@ export const FACTS: Readonly<Record<string, number | string>> = {
   "businessDayOfWeek: largest": largest(1, (n) => ({ businessDayOfWeek: n, weekStart: 1 })),
   "interval: smallest": smallest(5, (n) => ({ weekday: 1, interval: n, anchor: "2026-01-05" })),
   "cycle: smallest": smallest(5, (n) => ({ cycle: n, anchor: "2026-01-05", positions: [1] })),
+  "interval: largest": largestFar(5, (n) => ({ weekday: 1, interval: n, anchor: "2026-01-05" })),
+  "cycle: largest": largestFar(5, (n) => ({ cycle: n, anchor: "2026-01-05", positions: [1] })),
   "JP: first supported year": jp.supportedYears.from,
   "JP: last supported year": jp.supportedYears.to,
   "JP: confirmed through": jp.confirmedThrough!,
