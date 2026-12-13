@@ -33,6 +33,7 @@ import { random } from "./support/catalog.ts";
 import { SHORT_DAYS, SHORT_PROVIDER } from "./support/provider.ts";
 import { diagnoseOptions } from "./support/sites.ts";
 import { flagEnv } from "./support/env.ts";
+import { withoutStackTraces } from "./support/stack.ts";
 
 /** f throws an error with the code */
 const throwsCode = (f: () => unknown, code: string, context: string): void => {
@@ -74,6 +75,11 @@ interface Case {
 /** Runs every combination and collects the failures (0 combinations tried fails: not an empty run) */
 function runCases(cases: readonly Case[]): void {
   assert.ok(cases.length > 0, "試した組み合わせが 0 件");
+  assert.deepEqual(failuresOf(cases), []);
+}
+
+/** The cases that throw, as "injection: check: message" (only the message of what was thrown is read, not its stack) */
+function failuresOf(cases: readonly Case[]): string[] {
   const failures: string[] = [];
   for (const c of cases) {
     try {
@@ -84,7 +90,7 @@ function runCases(cases: readonly Case[]): void {
       );
     }
   }
-  assert.deepEqual(failures, []);
+  return failures;
 }
 
 /** The injected providers (kind name → provider) */
@@ -669,7 +675,13 @@ test("約束: 契約を破る提供元でも、診断は例外を投げない（
           },
         });
       }
-  runCases(cases);
+  // The breaking provider throws at every later call and the diagnostics catch it: no stack is recorded during the
+  // runs (the stack of a failing assertion is kept: the comparison is made outside)
+  assert.ok(cases.length > 0, "試した組み合わせが 0 件");
+  assert.deepEqual(
+    withoutStackTraces(() => failuresOf(cases)),
+    [],
+  );
 });
 
 /** What f throws (undefined when it returns) */

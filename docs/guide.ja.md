@@ -242,7 +242,7 @@ museum.isBusinessDay("2026-05-07"); // false（5 月 3〜6 日の連休の翌日
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `{ weekday: 1 }`                                                | 毎週月曜日                                                                                                                                       |
 | `{ weekday: 3, nth: 3 }`                                        | 第 3 水曜日。`nth` は 1〜5 と -1（最終）。`[2, 4]` のように配列で複数指定できる                                                                  |
-| `{ weekday: 3, interval: 2, anchor: "2026-01-07" }`             | 隔週水曜日。`anchor` から偶数週の水曜日（周期は 2 週以上。下記）                                                                                 |
+| `{ weekday: 3, interval: 2, anchor: "2026-01-07" }`             | 隔週水曜日。`anchor` から偶数週の水曜日（周期は 2〜469,597 週。下記）                                                                            |
 | `{ dayOfMonth: 20 }`                                            | 毎月 20 日。`dayOfMonth` は 1〜31 と -1（末日）。配列で複数指定できる                                                                            |
 | `{ businessDayOfMonth: -1 }`                                    | 月の第 n 営業日（1〜31、-1 は最後、-2 はその前、…。配列で複数指定できる）。繰り返しの規則を除いた判定で数える（下記）                            |
 | `{ businessDayOfWeek: -1, weekStart: 1 }`                       | `weekStart` の曜日から始まる週の第 n 営業日（1〜7、-1 は最後、…。配列で複数）。数え方は `businessDayOfMonth` と同じ（下を参照）                  |
@@ -581,7 +581,7 @@ closingMonth("2026-09-19", 20); // "2026-09"（暦日の締め）
 office.closingPeriod("2026-10", 20, { convention: "preceding" }); // { from: "2026-09-19", to: "2026-10-20" }
 ```
 
-前月の締め日から当月の締め日までに営業日が 1 日もない月（改装などの長期休業）は、固有の期間を持ちません。その日は次の月に属し、`closingMonth` はその月を返さず、その月の `closingPeriod` は `no-business-day` を投げます。`"following"` では締め日が長期休業を越えて後の月に動くことがあり、そのときは期間が空になるのではなく長くなります。
+調整後の締め日が前の月と同じ日になる月（改装などの長期休業が 2 つの締め日をまたぐとき）は、固有の期間を持ちません。`closingMonth` はその月を返さず、その月の `closingPeriod` は `no-business-day` を投げます。その締め日までの日はそれより前の月に、その後の日はそれより後の月に属します。`"preceding"` では 2 つの締め日が休業の前に動くので、休業の間の日は後の月に属します。`"following"` では締め日が休業を越えて後ろに動くので、前の月の期間が長くなります（`"modified-preceding"`・`"modified-following"` が締め日を月の外に動かすのは、その月に営業日が 1 日もないときだけで、その向きは、`modified-` の付かない調整と同じです）。どの月に属するかは `closingMonth(日付, …)` で分かります。
 
 `dueDate` の `dayOfMonth` も、その月にない日（2 月 30 日など）は末日に読み替えます。繰り返しの規則（`{ dayOfMonth: 31 }`）と毎年の月日はその月にない日に当てはまらないので、扱いが異なります。期日は「その月のどこか」に必ず決まる必要があるためです。どの年にもない毎年の月日（`"11-31"` など）は、カレンダー・スケジュールを作る時点で `invalid-annual-date` になります。`"02-29"` はうるう年だけに当たり、ほかの年の 2 月 28 日・3 月 1 日には読み替えません。その年には、端が `"02-29"` の期間は間の日だけを含みます（`{ from: "02-20", to: "02-29" }` は 2 月 28 日まで）。
 
@@ -774,15 +774,15 @@ try {
 }
 ```
 
-営業日カレンダー・スケジュールの設定（作る関数が検証するオブジェクト。オブジェクトでないことも含み、`Date`・`Map`・配列はオブジェクトとして受けません）の誤りは `invalid-option` で、設定の診断も同じコードを返します。それ以外の引数の誤りは、メソッドのオプションの誤りも含めて `invalid-argument` です。保存した設定を検証せずに書き換える関数は、読めない値を引数の誤りとして扱います。
+営業日カレンダー・スケジュールの設定（作る関数が検証するオブジェクト。オブジェクトでないことも含み、`Date`・`Map`・配列はオブジェクトとして受けません）の誤りは `invalid-option` で、設定の診断も同じコードを返します。それ以外の引数の誤りは、メソッドのオプションの誤りも含めて `invalid-argument` です。ただし、0.30.0 で改名したキーを旧名と新しい名前の両方で書いた誤りだけは、書いた場所によらず `invalid-option` です（`dueDate` と `withSubstituteDays` のオプションを含みます）。保存した設定を検証せずに書き換える関数は、読めない値を引数の誤りとして扱います。
 
-`code` がなく、`name` が `"BizdaysInternalError"`（型は `InternalErrorName`）の `Error` は、ライブラリの作りの誤りです（判定でも診断でも同じ）。報告してください。スタックあふれ（呼び出し側のスタックがすでに深いとき）のような実行環境の例外は、そのまま伝わります。ただし、入力が正しいかを実行環境に聞いている間（`Intl`・Temporal でのタイムゾーン、`Date`、祝日の名前の言語タグ）の例外は、誤った入力と見分けられないので、その入力の誤り（`invalid-time-zone` など）になります。見つけた誤りのメッセージに `JSON.stringify` で値を書く間の、実行環境の例外や値の `toJSON`・getter の例外は、メッセージの値の書き方を簡単な形にするだけです（メッセージの文は約束に含めません）。その前に値の種類を読む間に投げた例外（`Symbol.toStringTag` の getter や Proxy）は、そのまま伝わります。
+設定や引数を読む間に利用者のコード（getter や Proxy）が投げた例外は、そのまま伝わります（診断でも同じ）。`code` がなく、`name` が `"BizdaysInternalError"`（型は `InternalErrorName`）の `Error` は、ライブラリの作りの誤りです（判定でも診断でも同じ）。報告してください。スタックあふれ（呼び出し側のスタックがすでに深いとき）のような実行環境の例外は、そのまま伝わります。ただし、入力が正しいかを実行環境に聞いている間（`Intl`・Temporal でのタイムゾーン、`Date`、祝日の名前の言語タグ）の例外は、誤った入力と見分けられないので、その入力の誤り（`invalid-time-zone` など）になります。見つけた誤りのメッセージに `JSON.stringify` で値を書く間の、実行環境の例外や値の `toJSON`・getter の例外は、メッセージの値の書き方を簡単な形にするだけです（メッセージの文は約束に含めません）。その前に値の種類を読む間に投げた例外（`Symbol.toStringTag` の getter や Proxy）は、そのまま伝わります。
 
 コード: `invalid-date`・`invalid-input`・`invalid-month`・`invalid-annual-date`・`invalid-time`・`invalid-range`・`invalid-weekday`・`invalid-time-zone`・`invalid-argument`・`invalid-option`・`time-zone-conflict`・`out-of-range`・`unconfirmed-holiday`・`invalid-provider`・`invalid-provider-data`・`holiday-run-too-long`・`no-business-day`・`no-closed-day`。将来のバージョンでコードが増えることがあります。
 
 ## 設定の診断
 
-`bizdays-toolkit/diagnose` の `diagnoseCalendar`・`diagnoseSchedule` は、設定を調べて問題を一覧で返します。設定の問題では例外を投げません（問題がなければ空の配列）。例外になるのは、第 2 引数の誤り（下記の `asOf`）と、ライブラリの作りの誤り（`code` がなく、`name` が `"BizdaysInternalError"` の `Error`。型は `InternalErrorName`。`error.name === "BizdaysInternalError"` で比べます。報告してください）だけです。スタックあふれ（呼び出し側のスタックがすでに深いとき）のような実行環境の例外は、そのまま伝わります。ただし、祝日の提供元のコードが動いている間（呼び出しと、返したデータを読む間）の例外は、提供元の誤りと見分けられないので、`invalid-provider-data` として返します。値を比べている間と、基準のカレンダーに聞いている間の例外も伝わらず、それぞれ「違う値」「判定できない月」と読むので、深いスタックでは項目（`redundant` など）が減ることがあります。タイムゾーンを確かめている間の例外は、誤ったタイムゾーン・違うタイムゾーン（`invalid-time-zone`・`time-zone-conflict`）と読みます。`bizdays-toolkit` で作ったカレンダーは、ライブラリの同じ読み込みだけが受けます。`bizdays-toolkit` と `bizdays-toolkit/diagnose` を別々に束ねると、一方で作ったカレンダーを持つ設定は、作成はできても、もう一方の診断では `invalid-option` になります。
+`bizdays-toolkit/diagnose` の `diagnoseCalendar`・`diagnoseSchedule` は、設定を調べて問題を一覧で返します。設定の問題では例外を投げません（問題がなければ空の配列）。診断が自分で投げるのは、第 2 引数の誤り（下記の `asOf`）と、ライブラリの作りの誤り（`code` がなく、`name` が `"BizdaysInternalError"` の `Error`。型は `InternalErrorName`。`error.name === "BizdaysInternalError"` で比べます。報告してください）だけです。設定を読む間に利用者のコード（getter や Proxy）が投げた例外は、そのまま伝わります。スタックあふれ（呼び出し側のスタックがすでに深いとき）のような実行環境の例外は、そのまま伝わります。ただし、祝日の提供元のコードが動いている間（呼び出しと、返したデータを読む間）の例外は、提供元の誤りと見分けられないので、`invalid-provider-data` として返します。値を比べている間と、基準のカレンダーに聞いている間の例外も伝わらず、それぞれ「違う値」「判定できない月」と読むので、深いスタックでは項目（`redundant` など）が減ることがあります。タイムゾーンを確かめている間の例外は、誤ったタイムゾーン・違うタイムゾーン（`invalid-time-zone`・`time-zone-conflict`）と読みます。`bizdays-toolkit` で作ったカレンダーは、ライブラリの同じ読み込みだけが受けます。`bizdays-toolkit` と `bizdays-toolkit/diagnose` を別々に束ねると、一方で作ったカレンダーを持つ設定は、作成はできても、もう一方の診断では `invalid-option` になります。
 
 ```ts
 import { diagnoseCalendar } from "bizdays-toolkit/diagnose";

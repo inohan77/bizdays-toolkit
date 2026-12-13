@@ -137,6 +137,17 @@ test("旧名と新しい名前の両方を書くと invalid-option（位置は�
       } as never),
     /businessDay: use only "open"/,
   );
+  // The public method, not only the internal dueDateOf: the same code wherever the two names are written
+  assert.throws(
+    () =>
+      createCalendar({}).dueDate("2026-10", {
+        day: 10,
+        dayOfMonth: 10,
+        convention: "following",
+      } as never),
+    (e: Error & { code?: string }) =>
+      e.code === "invalid-option" && /day: use only "dayOfMonth"/.test(e.message),
+  );
 });
 
 test("旧名: 変形 1 が試さない旧名（メソッド・返す項目・関数、合成・スケジュールからのカレンダー・期日・振替の設定）は、新しい名前と同じ結果を返す", () => {

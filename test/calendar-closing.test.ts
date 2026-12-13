@@ -88,7 +88,7 @@ test("営業日を考慮した締め日: 締め日が休業日なら convention 
   );
 });
 
-test("営業日を考慮した締め日: 長期休業で固有の期間がない月は no-business-day、その日は次の月に属する", () => {
+test("営業日を考慮した締め日: 長期休業で固有の期間がない月は no-business-day、その日は preceding では次の月、following では前の月に属する", () => {
   // Closed from 2026-12-15 to 2027-02-10 (renovation). Closing on the 20th, "preceding"
   const reno = createCalendar({
     holidayProvider: jp,
@@ -134,6 +134,100 @@ test("営業日を考慮した締め日: 長期休業で固有の期間がない
     () => reno.closingPeriod("2027-01", 20, fol),
     (e: unknown) => isBizdaysError(e) && e.code === "no-business-day",
   );
+});
+
+test("営業日を考慮した締め日: 固有の期間がない月は、調整後の締め日が前の月と同じ日。その日までの日は前の月、後の日は後の月に属する（4 つの調整）", () => {
+  // Closed from 2026-09-15 to 2026-11-25; closing on the 20th. No provider, no closed weekdays
+  const c = createCalendar({ closedDates: [{ from: "2026-09-15", to: "2026-11-25" }] });
+  // [convention, months without a period, the month a day of the closure belongs to, that day]
+  const cases: [BusinessDayConvention, string[], string, string][] = [
+    ["preceding", ["2026-10", "2026-11"], "2026-12", "2026-10-10"],
+    ["modified-preceding", ["2026-10"], "2026-11", "2026-10-10"],
+    ["following", ["2026-10", "2026-11"], "2026-09", "2026-10-10"],
+    ["modified-following", ["2026-11"], "2026-10", "2026-11-22"],
+  ];
+  for (const [convention, empty, owner, day] of cases) {
+    const options = { convention } as const;
+    for (const month of empty) {
+      // The adjusted closing day is also the previous month's, and the message names it (no direction is named)
+      const closing = c.dueDate(month, { dayOfMonth: 20, convention });
+      assert.equal(
+        c.dueDate(monthOf(addDays(`${month}-01`, -1)), { dayOfMonth: 20, convention }),
+        closing,
+        `${convention} ${month}`,
+      );
+      assert.throws(
+        () => c.closingPeriod(month, 20, options),
+        (e: unknown) =>
+          isBizdaysError(e) &&
+          e.code === "no-business-day" &&
+          e.message.includes(`its adjusted closing day ${closing} is also the previous month's`),
+        `${convention} ${month}`,
+      );
+      // The days up to that closing day belong to an earlier month, the days after it to a later one
+      assert.ok(c.closingMonth(closing, 20, options) < month, `${convention} ${month} ${closing}`);
+      assert.ok(c.closingMonth(addDays(closing, 1), 20, options) > month, `${convention} ${month}`);
+    }
+    assert.equal(c.closingMonth(day, 20, options), owner, `${convention} ${day}`);
+    const period = c.closingPeriod(owner, 20, options);
+    assert.ok(period.from <= day && day <= period.to, `${convention} ${JSON.stringify(period)}`);
+    assert.deepEqual(c.closingPeriod(day, 20, options), period, convention);
+    // In this closure, the day belongs to a later month with the preceding conventions (the closing days move back to
+    // before the closure) and to an earlier month with the following ones (they move past it)
+    assert.equal(owner > empty[0]!, convention.endsWith("preceding"), convention);
+  }
+  // With a modified convention the days around the calendar closing day of such a month can go both ways.
+  // [convention, closures, the month without a period, the closing day of it and of the month before, days and months]
+  const splits: [BusinessDayConvention, [string, string][], string, string, [string, string][]][] =
+    [
+      // September has one business day (the 23rd) and October none: both months close on 9/23
+      [
+        "modified-preceding",
+        [
+          ["2026-09-01", "2026-09-22"],
+          ["2026-09-24", "2026-10-31"],
+        ],
+        "2026-10",
+        "2026-09-23",
+        [
+          ["2026-09-21", "2026-09"],
+          ["2026-09-23", "2026-09"],
+          ["2026-09-24", "2026-11"],
+          ["2026-10-20", "2026-11"],
+        ],
+      ],
+      // September has no business day and October one (the 18th): both months close on 10/18
+      [
+        "modified-following",
+        [
+          ["2026-09-01", "2026-10-17"],
+          ["2026-10-19", "2026-10-31"],
+        ],
+        "2026-10",
+        "2026-10-18",
+        [
+          ["2026-09-21", "2026-09"],
+          ["2026-10-18", "2026-09"],
+          ["2026-10-19", "2026-11"],
+          ["2026-10-20", "2026-11"],
+        ],
+      ],
+    ];
+  for (const [convention, closures, month, closing, days] of splits) {
+    const split = createCalendar({ closedDates: closures.map(([from, to]) => ({ from, to })) });
+    const options = { convention } as const;
+    assert.equal(split.dueDate(month, { dayOfMonth: 20, convention }), closing, convention);
+    assert.throws(
+      () => split.closingPeriod(month, 20, options),
+      (e: unknown) =>
+        isBizdaysError(e) &&
+        e.code === "no-business-day" &&
+        e.message.includes(`its adjusted closing day ${closing} is also the previous month's`),
+      convention,
+    );
+    for (const [day, owner] of days)
+      assert.equal(split.closingMonth(day, 20, options), owner, `${convention} ${day}`);
+  }
 });
 
 test("営業日を考慮した締め日: 空でない期間を順に並べると隙間も重なりもなく敷き詰められ、closingMonth と往復する", () => {

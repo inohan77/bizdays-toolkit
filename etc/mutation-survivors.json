@@ -14,6 +14,20 @@
       "kind": "< -> <=",
       "from": " < ",
       "reason": "In checkExpired, the check of a long block of holidays (longBlockReaches) is made only when the last day an \"after-holiday\" rule can affect (effectiveTo + MAX_HOLIDAY_RUN) is before asOf. With <= it is also made when that day is asOf itself, but then expired is not reported either way: ended reports only a reach before asOf. Input tried: an \"after-holiday\" rule on March 1 with effectiveTo 2026-03-01 (reach 2026-04-01), a provider with a block of 46 holidays from 2026-03-01, one of 20 days and one without holidays, asOf 2026-03-31, 2026-04-01 and 2026-04-02: with < and with <= the diagnostics are the same (holiday-run-too-long only with the block of 46; expired only on 2026-04-02 without the long block)"
+    },
+    {
+      "file": "src/core/calendar.ts",
+      "text": "const date = formatDate(year, m, d, true);",
+      "kind": "true -> false",
+      "from": "true",
+      "reason": "In businessDaysOfMonth, true only skips the validation of a date the function builds itself. With false, formatDate validates the date again with parseDate, which accepts every day from 1 to the length of the month, and the loop makes only those days (a year outside 1000-9999 is out-of-range either way: the year is checked before `exists` is read); both ways leave the same pair in the one-entry cache of parseDate. Input tried: the builds with true (0.34.1) and without the argument (0.34.0, which differs in src only by this argument, in businessDaysOfMonth and in basisFromPredicate, and by a message), nthBusinessDayOfMonth with n = 1, 10 and -1 for the 108,000 months from 1000-01 to 9999-12 of a calendar with closedWeekdays [0, 6]: no result differs. The change is kept for the time: for 120 months not asked before of a calendar with closedWeekdays [0, 6], the median of 31 alternating runs in one process was 1.29 ms without and 0.81 ms with true (the implementer's machine, Node.js 22.23.5)"
+    },
+    {
+      "file": "src/core/schedule.ts",
+      "text": "for (let d = 1; d <= dim; d++) if (isOpen(formatDate(year, month, d, true))) list.push(d);",
+      "kind": "true -> false",
+      "from": "true",
+      "reason": "In basisFromPredicate, true only skips the validation of a date the function builds itself. With false, formatDate validates the date again with parseDate, which accepts every day from 1 to the length of the month, and the loop makes only those days (a year outside 1000-9999 is out-of-range either way: the year is checked before `exists` is read); both ways leave the same pair in the one-entry cache of parseDate. Input tried: the builds with true (0.34.1) and without the argument (0.34.0, which differs in src only by this argument, in businessDaysOfMonth and in basisFromPredicate, and by a message), isBusinessDay for the 3,287,182 days from 1000-01-01 to 9999-12-31 of a calendar with the Japanese provider, outOfRangePolicy \"ignore\", closedWeekdays [0, 6] and the rules businessDayOfMonth -1 and businessDayOfWeek 1 (weekStart 1): no result differs (9 days throw out-of-range in both). The change is kept for the time: for 3,650 days of a calendar with closedWeekdays [0, 6] and the rule businessDayOfMonth -1, the median of 31 alternating runs in one process was 2.78 ms without and 2.27 ms with true (the implementer's machine, Node.js 22.23.5)"
     }
   ]
 }

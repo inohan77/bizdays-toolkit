@@ -119,8 +119,8 @@ export type KnownDiagnosticCode =
   /** A holiday provider of a schedule that changes no value (holidayPolicy is not written) */
   | "holidays-ignored"
   /**
-   * A weekday rule of the same options is not part of the counting basis of an nth-business-day rule (that
-   * weekday is counted as a business day)
+   * A weekly weekday rule of the same options is not part of the counting basis of an nth-business-day rule: its
+   * weekday is counted as closedWeekdays treats it (a weekday the rule closes is counted, one it opens is not)
    */
   | "counting-basis";
 
@@ -143,7 +143,8 @@ export interface Diagnostic {
   /**
    * Another related position. For shadowed, the earlier rule that covers it; for redundant, the rule that
    * decides instead after the removal (only when there is exactly one); for counting-basis, the weekday rule
-   * that is not counted; for out-of-range, the holiday provider
+   * that is not counted; for out-of-range, the holiday provider; for holiday-run-too-long, the holiday provider
+   * when the options have only one
    */
   readonly relatedPath?: string;
 }
@@ -3112,7 +3113,8 @@ export function run<Value, Kind extends string>(
  * @returns The problems found, in a frozen array (empty when there is none). With an `error`, the relations
  *   between rules (`shadowed`, `redundant`, ...) are not examined.
  * @throws RangeError for an invalid second argument (`invalid-argument`, `invalid-date`). Problems in `options`
- *   never throw.
+ *   never throw; an error thrown by your code while the options are read (a getter, a Proxy) is passed on unchanged
+ *   (decisions.md #3, #30).
  * @public
  */
 export function diagnoseCalendar(
@@ -3133,7 +3135,8 @@ export function diagnoseCalendar(
  *   for arrays and plain objects and by Object.is otherwise. With an `error`, the relations between rules are
  *   not examined.
  * @throws RangeError for an invalid second argument (`invalid-argument`, `invalid-date`). Problems in `options`
- *   never throw.
+ *   never throw; an error thrown by your code while the options are read (a getter, a Proxy) is passed on unchanged
+ *   (decisions.md #3, #30).
  * @public
  */
 export function diagnoseSchedule(

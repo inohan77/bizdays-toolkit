@@ -289,6 +289,9 @@ test("比べる値の文字列（test/support/promise-days.ts の resultsOf）: 
     [((one) => ({ x: one, y: one }))({ k: "S" }), { x: { k: "S" }, y: { k: "S" } }],
   ];
   for (const [a, b] of same) assert.equal(canonical(a), canonical(b));
+  // A boolean is written without the walk, with the text the walk gives it inside an array
+  assert.notEqual(canonical(true), canonical(false));
+  assert.equal(`[${canonical(true)},${canonical(false)}]`, canonical([true, false]));
   // Values that refer to themselves, nested deeper than the stack, and whose reading throws
   const self = (): object => {
     const o: Record<string, unknown> = { k: 1 };

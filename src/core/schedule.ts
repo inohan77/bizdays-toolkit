@@ -212,7 +212,7 @@ export interface WeekdayPattern {
    * several. Cannot be combined with `interval`
    */
   readonly nth?: Nth | readonly Nth[];
-  /** Cycle in weeks: an integer of 2 or more, given together with `anchor` (e.g. 2 for every other week) */
+  /** Cycle in weeks: an integer from 2 to 469597, given together with `anchor` (e.g. 2 for every other week) */
   readonly interval?: number;
   /**
    * Anchor date of the cycle "YYYY-MM-DD" (on the same weekday as `weekday`). The rule matches every `interval`
@@ -284,9 +284,10 @@ export interface DayOfMonthPattern {
  * the result (the diagnostics report it as info).
  *
  * In a schedule (recurringRules of createSchedule) the schedule itself has no notion of open and closed, so the
- * calendar used as the counting basis is given with `calendar` (required: a calendar, or an object with
- * `isBusinessDay` and `timeZone`; its time zone must be the schedule's). In a calendar (closedRecurringRules,
- * openRecurringRules) `calendar` cannot be given (invalid-option; the basis follows from its own options).
+ * calendar used as the counting basis is given with `calendar` (required: a calendar made by createCalendar,
+ * combineCalendars or createCalendarFromSchedule of the same copy of this library; its time zone must be the
+ * schedule's. decisions.md #18). In a calendar (closedRecurringRules, openRecurringRules) `calendar` cannot be
+ * given (invalid-option; the basis follows from its own options).
  * @public
  */
 export interface BusinessDayOfMonthPattern {
@@ -453,7 +454,7 @@ export interface DayBeforeHolidayPattern<Kind extends string = string> {
  * @public
  */
 export interface CyclePattern {
-  /** Cycle in days: an integer of 2 or more */
+  /** Cycle in days: an integer from 2 to 3287182 (the number of days from 1000-01-01 to 9999-12-31) */
   readonly cycle: number;
   /** Anchor date of the cycle "YYYY-MM-DD" (day 1) */
   readonly anchor: DateString;
@@ -1338,7 +1339,8 @@ export function basisFromPredicate(isOpen: (date: DateString) => boolean): Basis
     if (days === undefined) {
       const list: number[] = [];
       const dim = lengthOfMonth(year, month);
-      for (let d = 1; d <= dim; d++) if (isOpen(formatDate(year, month, d))) list.push(d);
+      // d is a day of the month (1 to its length), so the date is not validated again
+      for (let d = 1; d <= dim; d++) if (isOpen(formatDate(year, month, d, true))) list.push(d);
       days = Object.freeze(list);
       // At most 240 months (20 years) are kept. It covers the periods of ordinary use and bounds the memory of
       // the scans of the diagnostics (the diagnostic range, 1955-2099); the value was not chosen by measurement.
@@ -1476,7 +1478,7 @@ export interface RuleDraft {
   weekStart: number | null;
   basis: BasisOfMonth | null;
   calendar: Calendar | null;
-  /** The time zone of `calendar`, read once and validated (Intl's name) */
+  /** The time zone of `calendar`, read once (a calendar made by this library: already Intl's name) */
   calendarTimeZone: string | null;
   skipWeekdays: Set<number> | null;
   kinds: Set<string> | null;
@@ -3014,8 +3016,7 @@ export const RECURRING_RULE_KEYS = [
  * @param options - The options as given; any value.
  * @returns The compiled schedule; undefined when `options` is not an options object. A result is returned even when
  *   errors were recorded. `weekdayValues` must have 7 entries; holidayPolicy defaults to "ignore"; the `calendar` of
- *   an nth-business-day rule must have the schedule's time zone (`time-zone-conflict`; a name that cannot be used is
- *   `invalid-time-zone`).
+ *   an nth-business-day rule must have the schedule's time zone (`time-zone-conflict`).
  * @internal
  * @see decisions.md #6, #8
  */
@@ -3116,7 +3117,7 @@ export function compileScheduleOptions<Value, Kind extends string>(
   const zoneKnown = !c.issues.some((i) => i.severity === "error" && i.path === "timeZone");
   for (const rule of recurring) {
     if (rule.businessDays === null || !zoneKnown) continue;
-    // The time zone was read once and validated with the rule (Intl's name, as source.timeZone)
+    // The time zone was read once with the rule (Intl's name, as source.timeZone)
     const tz = rule.calendarTimeZone!;
     if (!sameTimeZone(tz, source.timeZone)) {
       c.error(

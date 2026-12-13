@@ -452,7 +452,8 @@ export interface Calendar<Kind extends string = string> extends HolidayLookup<Ki
    *   before the adjustment) and `convention`.
    * @returns "YYYY-MM-DD".
    * @throws RangeError `invalid-argument` for options that are not an object, an invalid `dayOfMonth` or convention;
-   *   `invalid-month`; otherwise as {@link Calendar.adjust}.
+   *   `invalid-option` when `dayOfMonth` is given under both its old name (`day`) and its new name; `invalid-month`;
+   *   otherwise as {@link Calendar.adjust}.
    */
   dueDate(month: MonthString, options: DueDateOptions): DateString;
   /**
@@ -460,8 +461,9 @@ export interface Calendar<Kind extends string = string> extends HolidayLookup<Ki
    * @param input - A date input.
    * @param closingDayOfMonth - 1-31, or -1 for the last day (a day the month does not have reads as its last day).
    * @param options - `convention` used to adjust each month's closing day.
-   * @returns "YYYY-MM": the earliest month m whose adjusted closing day D(m) is on or after the day. A month with no
-   *   business day between the previous closing day and its own has no period; its days belong to the next month.
+   * @returns "YYYY-MM": the earliest month m whose adjusted closing day D(m) is on or after the day. A month whose
+   *   adjusted closing day is also the previous month's has no period: the days up to that day belong to an earlier
+   *   month, the days after it to a later one.
    * @throws RangeError `invalid-argument` for an invalid closing day or options (checked in this order, before the
    *   input); otherwise as {@link Calendar.adjust}.
    * @see decisions.md #23
@@ -927,7 +929,7 @@ export function closingPeriodOfMonth(
   if (from > to) {
     throw rangeError(
       "no-business-day",
-      `${formatMonth(month)} has no closing period of its own: there is no business day between the previous closing day and ${to} (its days belong to the next month)`,
+      `${formatMonth(month)} has no closing period of its own: its adjusted closing day ${to} is also the previous month's (closingMonth tells the month each day belongs to)`,
     );
   }
   return Object.freeze({ from, to });
@@ -946,7 +948,8 @@ export function businessDaysOfMonth(core: CalendarCore, month: MonthString): Dat
   const { year, month: m } = parseMonth(month);
   const result: DateString[] = [];
   for (let d = 1; d <= lengthOfMonth(year, m); d++) {
-    const date = formatDate(year, m, d);
+    // d is a day of the month (1 to its length), so the date is not validated again
+    const date = formatDate(year, m, d, true);
     if (isOpen(date)) result.push(date);
   }
   return result;

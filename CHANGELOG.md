@@ -6,6 +6,21 @@ Entries from 0.31.0 are in English. Earlier entries remain in Japanese (their **
 
 ## [Unreleased]
 
+## [0.34.1] - 2026-12-13
+
+This patch version corrects the message and the documents about months without a closing period and other descriptions that no longer matched the behaviour, and makes counting the business days of a month faster. Results are unchanged.
+
+### Changed
+
+- Counting the business days of a month (`nthBusinessDayOfMonth` and its two short forms, nth business day rules) no longer validates again the dates it builds itself. In the measurements, `nthBusinessDayOfMonth` for a month not asked before took 10% to 40% less time (four sets of measurements), and judging ten years of days with an nth business day rule about 15% less (three sets). Results are unchanged
+
+### Fixed
+
+- The message of `no-business-day` for a month without a closing period of its own (`closingPeriod`) said that its days belong to the next month. That does not hold for every convention: with `"preceding"` they belong to a later month (not always the next one), but with `"following"` to an earlier month, whose period becomes longer. The message now names the adjusted closing day, which is also the previous month's, and no direction; the guide and the description of `closingMonth` say that the days up to that closing day belong to an earlier month and the days after it to a later one (design decisions 23). Results are unchanged
+- Type descriptions that no longer matched the behaviour: the `calendar` of an nth business day rule (since 0.34.0 only a calendar made by the same copy of this library, not any object with `isBusinessDay` and `timeZone`; design decisions 18), the upper limits of `interval` and `cycle`, the diagnostic code `counting-basis` (a weekday that a weekly rule closes is counted, one that it opens is not) and `relatedPath` of `holiday-run-too-long` (the holiday provider, when the options have only one). The table of recurring patterns in the guide now gives the upper limit of `interval`
+- The guide and the descriptions of `diagnoseCalendar`, `diagnoseSchedule` and `dueDate` now say that an error thrown by your code while options are read (a getter or a `Proxy`) is passed on unchanged, from the diagnostics too, and that a key renamed in 0.30.0 written under both its old and its new name is an `invalid-option` in the options of `dueDate` and `withSubstituteDays` too. The design decisions no longer give `toString` as an example of such code: the library calls it only while writing a value into a message (a value without a JSON form, or what a holiday provider threw), and does not pass on its errors (design decisions 3, 8, 10, 30)
+- The design decisions now say that the rules a calendar keeps inside (under its `Symbol` property) are not frozen and that rewriting them is outside the contract (design decisions 4)
+
 ## [0.34.0] - 2026-12-12
 
 This minor version makes `combineCalendars`, the `calendar` of an nth business day rule and `createCalendarFromSchedule` accept only calendars and schedules made by this copy of the library, limits `cycle` and `interval` to the range of dates, reads the members of a holiday provider once when a calendar is made, and renames the internal error to `BizdaysInternalError`. Results with calendars made by the library and correct holiday providers do not change. See Migration.
@@ -1270,7 +1285,8 @@ This version rebuilds the `redundant` diagnostic so that the reported rules can 
 
 - 日本: 2026 年 2 月の官報（2027 年の春分・秋分の日）まで反映（`dataVersion: "2026-02"`、`confirmedThrough: 2027`）
 
-[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.0...HEAD
+[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.1...HEAD
+[0.34.1]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.0...v0.34.1
 [0.34.0]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.5...v0.34.0
 [0.33.5]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.4...v0.33.5
 [0.33.4]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.3...v0.33.4

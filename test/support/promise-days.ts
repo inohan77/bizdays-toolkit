@@ -109,6 +109,8 @@ function byContent(v: object): boolean {
  * @returns The same text for values with the same content.
  */
 export function canonical(value: unknown): string {
+  // A boolean (every result of a calendar) needs no walk: the same text as canonicalOf gives
+  if (typeof value === "boolean") return value ? "true" : "false";
   try {
     return canonicalOf(value);
   } catch {
