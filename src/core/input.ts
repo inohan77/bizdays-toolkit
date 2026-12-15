@@ -373,12 +373,22 @@ export function isInstantLike(value: object): value is TemporalInstantLike {
 }
 
 /**
- * Whether an object has numeric `year`, `month` and `day` (Temporal.PlainDate or PlainDateTime shape).
+ * The `year`, `month` and `day` of an object when all three are numbers (Temporal.PlainDate or PlainDateTime
+ * shape). Each is read once (in this order, and not after one that is not a number), and the values returned are
+ * the values checked.
+ * @returns The three numbers, or undefined for another shape.
  * @internal
  */
-export function isDateLike(value: object): value is TemporalDateLike {
+export function dateFieldsOf(
+  value: object,
+): { readonly year: number; readonly month: number; readonly day: number } | undefined {
   const v = value as Partial<Record<"year" | "month" | "day", unknown>>;
-  return typeof v.year === "number" && typeof v.month === "number" && typeof v.day === "number";
+  const year = v.year;
+  if (typeof year !== "number") return undefined;
+  const month = v.month;
+  if (typeof month !== "number") return undefined;
+  const day = v.day;
+  return typeof day === "number" ? { year, month, day } : undefined;
 }
 
 /**
@@ -417,31 +427,52 @@ export function toCivil(input: DateInput, timeZone: string): CivilDateTime {
   if (typeof input === "string") return parseString(input, timeZone);
   if (isDate(input)) return instantToCivil(Date.prototype.getTime.call(input), timeZone);
   if (typeof input === "object" && input !== null) {
+    // epochMilliseconds is read again, and instantToCivil checks the value it uses (a finite number)
     if (isInstantLike(input)) return instantToCivil(input.epochMilliseconds, timeZone);
-    if (isDateLike(input)) {
-      if (input.calendarId !== undefined && input.calendarId !== "iso8601") {
+    // The values checked are the values used: year, month, day and calendarId are read once (decisions.md #6; hour
+    // and minute are read again, and wallTime checks the values it uses)
+    const fields = dateFieldsOf(input);
+    if (fields !== undefined) {
+      const { year, month, day } = fields;
+      const like = input as TemporalDateLike;
+      const calendarId = like.calendarId;
+      if (calendarId !== undefined && calendarId !== "iso8601") {
         // invalid-input is a TypeError as on the other paths (decisions.md #3)
         throw typeError(
           "invalid-input",
-          `Unsupported calendar: ${describeValue(input.calendarId)} (only iso8601)`,
+          `Unsupported calendar: ${describeValue(calendarId)} (only iso8601)`,
         );
       }
       // A wrong year that was passed is invalid-date, as for a date string (not the out-of-range of a
       // calculation that left the range. decisions.md #1)
-      if (!Number.isInteger(input.year) || input.year < 1000 || input.year > 9999) {
+      if (!Number.isInteger(year) || year < 1000 || year > 9999) {
         throw rangeError(
           "invalid-date",
-          `Invalid date: year must be an integer from 1000 to 9999: ${describeValue(input.year)}`,
+          `Invalid date: year must be an integer from 1000 to 9999: ${describeValue(year)}`,
         );
       }
-      const date = formatDate(input.year, input.month, input.day);
+      // A month or day that is not an integer is stopped here (formatDate writes the numbers into a date string,
+      // which is then checked)
+      if (!Number.isInteger(month)) {
+        throw rangeError(
+          "invalid-date",
+          `Invalid date: month must be an integer: ${describeValue(month)}`,
+        );
+      }
+      if (!Number.isInteger(day)) {
+        throw rangeError(
+          "invalid-date",
+          `Invalid date: day must be an integer: ${describeValue(day)}`,
+        );
+      }
+      const date = formatDate(year, month, day);
       // A shape with an hour has a time. An hour that is null, a string, ... is invalid-time like the minute
       // (null is a wrong value, not omission. decisions.md #6). A shape with a minute but no hour is read as a
       // calendar date (the type allows it; a real PlainDate has neither)
-      if (input.hour !== undefined) {
+      if (like.hour !== undefined) {
         return {
           date,
-          minutes: wallTime(input.hour, input.minute === undefined ? 0 : input.minute),
+          minutes: wallTime(like.hour, like.minute === undefined ? 0 : like.minute),
         };
       }
       return { date, minutes: null };

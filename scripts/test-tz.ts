@@ -36,6 +36,7 @@ export const TZ_FILES: readonly string[] = [
   "test/argument-errors.test.ts",
   "test/calendar-closing.test.ts",
   "test/calendar.test.ts",
+  "test/checked-values.test.ts",
   "test/date.test.ts",
   "test/day-before-holiday.test.ts",
   "test/days-between.test.ts",

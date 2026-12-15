@@ -929,6 +929,22 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
     "year object: 1.5",
     () => thrown(() => UTC.isBusinessDay({ year: 2026.5, month: 1, day: 5 } as never)),
   ],
+  [
+    "month object: 5.5",
+    () => thrown(() => UTC.isBusinessDay({ year: 2026, month: 5.5, day: 1 } as never)),
+  ],
+  [
+    "month object: NaN",
+    () => thrown(() => UTC.isBusinessDay({ year: 2026, month: Number.NaN, day: 1 } as never)),
+  ],
+  [
+    "day object: 1.5",
+    () => thrown(() => UTC.isBusinessDay({ year: 2026, month: 5, day: 1.5 } as never)),
+  ],
+  [
+    "day object: Infinity",
+    () => thrown(() => UTC.isBusinessDay({ year: 2026, month: 5, day: Infinity } as never)),
+  ],
   ["unsupported input: number", () => thrown(() => UTC.isBusinessDay(5 as never))],
   // An object that only claims to be a Date (Symbol.toStringTag) is not a Date (0.33.2)
   [
@@ -2125,6 +2141,62 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
             directions: { 0: "next" },
             kind: "substitute",
             renameSubstitute: () => ({ name: "x" }),
+          } as never,
+        ),
+      ),
+  ],
+  [
+    "withSubstituteDays: renameSubstitute returns (an array)",
+    () =>
+      thrown(() =>
+        withSubstituteDays(
+          [{ date: "2027-01-03", name: "N", nameEn: "N", kind: "k", confirmed: true }],
+          {
+            directions: { 0: "next" },
+            kind: "substitute",
+            renameSubstitute: () => ["x"],
+          } as never,
+        ),
+      ),
+  ],
+  [
+    "withSubstituteDays: renameSubstitute returns (a wrong name)",
+    () =>
+      thrown(() =>
+        withSubstituteDays(
+          [{ date: "2027-01-03", name: "N", nameEn: "N", kind: "k", confirmed: true }],
+          {
+            directions: { 0: "next" },
+            kind: "substitute",
+            renameSubstitute: () => ({ name: 1, nameEn: "x", note: "y" }),
+          } as never,
+        ),
+      ),
+  ],
+  [
+    "withSubstituteDays: renameSubstitute returns (a wrong nameEn)",
+    () =>
+      thrown(() =>
+        withSubstituteDays(
+          [{ date: "2027-01-03", name: "N", nameEn: "N", kind: "k", confirmed: true }],
+          {
+            directions: { 0: "next" },
+            kind: "substitute",
+            renameSubstitute: () => ({ nameEn: 1, name: "x" }),
+          } as never,
+        ),
+      ),
+  ],
+  [
+    "withSubstituteDays: renameSubstitute returns (no name)",
+    () =>
+      thrown(() =>
+        withSubstituteDays(
+          [{ date: "2027-01-03", name: "N", nameEn: "N", kind: "k", confirmed: true }],
+          {
+            directions: { 0: "next" },
+            kind: "substitute",
+            renameSubstitute: () => ({ nameEn: "x" }),
           } as never,
         ),
       ),

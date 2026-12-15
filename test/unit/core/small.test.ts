@@ -15,15 +15,39 @@ import {
   withoutUndefined,
   type InternalErrorName,
 } from "../../../src/core/errors.ts";
-import { checkNames, readNames } from "../../../src/core/names.ts";
+import { copyNames, readNames } from "../../../src/core/names.ts";
 import { isOptionsObject } from "../../../src/core/options.ts";
 import { conflict, join, renameKeys, renameValue, writtenKey } from "../../../src/core/renamed.ts";
 
-describe("checkNames", () => {
-  test("undefined for a plain object of canonical language tags and non-empty names", () => {
-    assert.equal(checkNames({}), undefined);
-    assert.equal(checkNames({ ja: "元日", en: "New Year's Day", "zh-Hant": "元旦" }), undefined);
-    assert.equal(checkNames(Object.assign(Object.create(null), { cy: "Dydd Calan" })), undefined);
+describe("copyNames", () => {
+  test("a frozen copy for a plain object of canonical language tags and non-empty names", () => {
+    const given = { ja: "元日", en: "New Year's Day", "zh-Hant": "元旦" };
+    const copy = copyNames(given);
+    assert.deepEqual(copy, given);
+    assert.notEqual(copy, given);
+    assert.equal(Object.isFrozen(copy), true);
+    assert.deepEqual(copyNames({}), {});
+    assert.deepEqual(copyNames(Object.assign(Object.create(null), { cy: "Dydd Calan" })), {
+      cy: "Dydd Calan",
+    });
+  });
+  test("a value that is not a plain object is not read again: its prototype is read once", () => {
+    let reads = 0;
+    const names = new Proxy(
+      { ja: "元日" },
+      { getPrototypeOf: () => (++reads === 1 ? Array.prototype : Object.prototype) },
+    );
+    assert.equal(typeof copyNames(names), "string");
+    assert.equal(reads, 1);
+  });
+  test("each entry is read once, and the copy holds the value that was checked", () => {
+    let reads = 0;
+    const names = Object.defineProperty({}, "ja", {
+      enumerable: true,
+      get: () => (++reads === 1 ? "元日" : 1),
+    });
+    assert.deepEqual(copyNames(names), { ja: "元日" });
+    assert.equal(reads, 1);
   });
   test("a reason for a value that is not a plain object", () => {
     for (const value of [
@@ -36,22 +60,22 @@ describe("checkNames", () => {
       new Date(0),
       Object.create({ ja: "x" }),
     ])
-      assert.equal(checkNames(value), "must be a plain object of { [language tag]: name }");
+      assert.equal(copyNames(value), "must be a plain object of { [language tag]: name }");
   });
   test("a reason for a key that is not a BCP 47 language tag", () => {
-    assert.equal(checkNames({ "not a tag": "x" }), '"not a tag" is not a BCP 47 language tag');
+    assert.equal(copyNames({ "not a tag": "x" }), '"not a tag" is not a BCP 47 language tag');
   });
   test("a reason for a tag that is not in canonical form, naming the canonical form", () => {
-    assert.equal(checkNames({ JA: "x" }), '"JA" must be written in canonical form "ja"');
+    assert.equal(copyNames({ JA: "x" }), '"JA" must be written in canonical form "ja"');
     assert.equal(
-      checkNames({ "zh-hant": "x" }),
+      copyNames({ "zh-hant": "x" }),
       '"zh-hant" must be written in canonical form "zh-Hant"',
     );
   });
   test("a reason for a name that is not a non-empty string", () => {
-    assert.equal(checkNames({ ja: "" }), '"ja" must be a non-empty string');
-    assert.equal(checkNames({ ja: 1 }), '"ja" must be a non-empty string');
-    assert.equal(checkNames({ en: "x", ja: null }), '"ja" must be a non-empty string');
+    assert.equal(copyNames({ ja: "" }), '"ja" must be a non-empty string');
+    assert.equal(copyNames({ ja: 1 }), '"ja" must be a non-empty string');
+    assert.equal(copyNames({ en: "x", ja: null }), '"ja" must be a non-empty string');
   });
 });
 
@@ -295,7 +319,7 @@ describe("internalError", () => {
 });
 
 describe("readNames", () => {
-  test("the entries, read once; the reason of checkNames when invalid", () => {
+  test("the entries, read once; the reason of copyNames when invalid", () => {
     let reads = 0;
     const names = Object.defineProperty({ en: "x" }, "ja", {
       enumerable: true,

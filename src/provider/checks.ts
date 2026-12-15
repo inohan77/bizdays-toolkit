@@ -4,7 +4,7 @@
 import { isValidDate, parseDate, type Weekday } from "../core/date.ts";
 import { renameKeys } from "../core/renamed.ts";
 import { describeValue, rangeError } from "../core/errors.ts";
-import { checkNames } from "../core/names.ts";
+import { copyNames } from "../core/names.ts";
 import { isOptionsObject } from "../core/options.ts";
 import { HOLIDAY_KEY_PATTERN, type Holiday } from "../core/types.ts";
 import type { SubstituteDirection } from "./index.ts";
@@ -37,23 +37,34 @@ export function checkMonth(month: unknown): asserts month is number {
   }
 }
 
+/** @internal The holidays given to {@link withSubstituteDays}, checked */
+export interface CheckedHolidays<Kind extends string> {
+  /** The values read once and checked, as copies in the given order (`names` is a frozen copy) */
+  readonly copies: readonly Holiday<Kind>[];
+  /** Copy → the object as given (passed to `renameSubstitute`. Not read again) */
+  readonly given: ReadonlyMap<Holiday<Kind>, Holiday<Kind>>;
+}
+
 /**
- * Validates the `holidays` argument of {@link withSubstituteDays}.
+ * Validates the `holidays` argument of {@link withSubstituteDays}. Each property of each holiday is read once; the
+ * values read are checked and returned as a copy (decisions.md #26: the result is made from what was checked).
  * @param holidays - Expected: an array of Holiday objects of one year, without duplicate dates.
- * @returns The same array.
+ * @returns The copies in the given order, and the object each copy was read from.
  * @throws RangeError `invalid-argument` when it is not an array, an item is not an object, the items span several
  *   years, a date repeats, or name, nameEn, kind, confirmed, key or names is invalid; `invalid-date` for an invalid
  *   date.
  * @see decisions.md #26
  * @internal
  */
-export function checkHolidays<Kind extends string>(holidays: unknown): readonly Holiday<Kind>[] {
+export function checkHolidays<Kind extends string>(holidays: unknown): CheckedHolidays<Kind> {
   if (!Array.isArray(holidays)) {
     throw rangeError("invalid-argument", "holidays must be an array of Holiday");
   }
   let year: number | undefined;
   const seen = new Set<string>();
-  // A hole in an array is checked as one entry too (forEach skips holes)
+  const copies: Holiday<Kind>[] = [];
+  const given = new Map<Holiday<Kind>, Holiday<Kind>>();
+  // A hole in an array is checked as one entry too (forEach skips holes). The array is copied once
   Array.from(holidays as unknown[]).forEach((h: unknown, i) => {
     if (typeof h !== "object" || h === null) {
       throw rangeError("invalid-argument", `holidays[${i}] is not an object`);
@@ -65,9 +76,10 @@ export function checkHolidays<Kind extends string>(holidays: unknown): readonly 
     const y = parseDate(date).year;
     if (year === undefined) year = y;
     else if (y !== year) {
+      // The first date as checked (the given array is not read again)
       throw rangeError(
         "invalid-argument",
-        `holidays must be in one year: ${holidays[0].date} and ${date}`,
+        `holidays must be in one year: ${copies[0]!.date} and ${date}`,
       );
     }
     if (seen.has(date))
@@ -88,12 +100,23 @@ export function checkHolidays<Kind extends string>(holidays: unknown): readonly 
         `holidays[${i}] (${date}) key must match ${String(HOLIDAY_KEY_PATTERN)}: ${describeValue(key)}`,
       );
     }
-    // The same validation as for provider data (decisions.md #26)
-    const problem = names === undefined ? undefined : checkNames(names);
-    if (problem !== undefined)
-      throw rangeError("invalid-argument", `holidays[${i}] (${date}) names: ${problem}`);
+    // The same validation as for provider data (decisions.md #26), on a copy
+    const copied = names === undefined ? undefined : copyNames(names);
+    if (typeof copied === "string")
+      throw rangeError("invalid-argument", `holidays[${i}] (${date}) names: ${copied}`);
+    const copy: Holiday<Kind> = {
+      date,
+      name,
+      nameEn,
+      ...(copied === undefined ? {} : { names: copied }),
+      kind: kind as Kind,
+      confirmed,
+      ...(key === undefined ? {} : { key }),
+    };
+    copies.push(copy);
+    given.set(copy, h as Holiday<Kind>);
   });
-  return holidays as readonly Holiday<Kind>[];
+  return { copies, given };
 }
 
 export interface CheckedOptions<Kind extends string> {

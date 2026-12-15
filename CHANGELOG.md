@@ -6,6 +6,20 @@ Entries from 0.31.0 are in English. Earlier entries remain in Japanese (their **
 
 ## [Unreleased]
 
+## [0.34.2] - 2026-12-15
+
+This patch version makes the library use the values it checked. A value of your options or arguments that was read again after its check (a getter or a `Proxy` that returns another value on a later read) could go into a result or a message without being checked, or pass on an error without `code`. Results with plain values are unchanged, except one diagnostic of `diagnoseSchedule` (below).
+
+### Fixed
+
+- A date given as `{ year, month, day }` (`toDateString`, `toDateTimeParts` and every method that takes a date) read `year`, `month` and `day` again after checking that they are numbers, and built the date from the later reads: another month could be used, a string or an array was taken as a month, and an object was converted with its `valueOf` or `toString`, whose error was passed on without `code`. The message for an unsupported `calendarId` named the value of a later read. The values checked are now the values used. A `month` or `day` that is not an integer throws `invalid-date` as before, with a message that names it (design decisions 6)
+- The sets of a recurring rule (`months`, `nth`, `dayOfMonth`, `businessDayOfMonth`, `businessDayOfWeek`, `weekdays`, `kinds`, `keys`, `skipWeekdays`) and `positions` of a cycle rule were checked on a copy and then made again from your array, so a value that had not been checked (13, a string) could go into the rule without `invalid-option` (`diagnoseCalendar` reported `never-matches`), and an array whose `length` changed could give an empty set. The old value `"national"` of `kinds` was also looked for in a read other than the one the set was made from, so a rule could match the days of neither value. The checked copy is now used (design decisions 6)
+- `withSubstituteDays` checked the holidays and then built its result from your objects again: `date`, `name`, `nameEn`, `kind`, `confirmed`, `key` and `names` of a later read, and the `name` and `nameEn` returned by `renameSubstitute`, went into the result without being checked, the sort compared the dates of a later read, the message for holidays of two years read the first date again and called its `toString`, the message for a wrong value returned by `renameSubstitute` read that object again, and an array whose element became `null` threw a `TypeError` without `code`. The result is now made from the values checked, each read once; `renameSubstitute` still receives each holiday as you gave it (design decisions 26). When the `name` of a wrong value returned by `renameSubstitute` could be read (it is not `undefined`), the message now shows only the `name` and `nameEn` read, not the other keys or the result of a `toJSON` (`nameEn` is not read when `name` is not a string). Any other value (one without `name`, such as an array, a `Map` or a `Date`) is shown as before, and the message reads that value again
+- The messages of `invalid-range` (`"from" must not be after "to"` and `"effectiveFrom" must not be after "effectiveTo"`) read the dates again from your options and called the `toString` of a later value, passing on its error without `code`. They now use the dates checked
+- `combineCalendars` read the `length` of the array before copying it, so an array whose `length` changed could combine a single calendar; `createSchedule` checked the `length` of `weekdayValues` and then copied the array again, which could then have another number of values. The copies are now checked and used (design decisions 4)
+- `diagnoseSchedule` read your options again to decide whether `holidayPolicy` is written, so a value that changed between the reads could leave out `holidays-ignored` for options whose copy had no policy. It also counted a `holidayPolicy` that is not enumerable or is on the prototype, which `createSchedule` does not read, and so left out `holidays-ignored` for such options although their holidays were ignored. This did not follow the guide (`holidays-ignored` is reported when holidays take the weekday values) or design decisions 30 (diagnostics check the options as creation does). It now decides from the copy, as `createSchedule` does
+- The third item of Fixed of 0.34.1 said that the library calls `toString` only while writing a value into a message and does not pass on its errors. That did not hold for the places above, and now holds for them. It still does not hold for an array given as a `Proxy` whose `length` is not a number: copying the array converts that `length` to a number (calling `valueOf` or `toString` of an object), and an error of that conversion is passed on without `code`, as in 0.34.1. Some values are still read more than once (for example `hour`, `minute` and `epochMilliseconds` of a date, and the dates of `closedDates`); in those places the value used is the value checked
+
 ## [0.34.1] - 2026-12-13
 
 This patch version corrects the message and the documents about months without a closing period and other descriptions that no longer matched the behaviour, and makes counting the business days of a month faster. Results are unchanged.
@@ -1285,7 +1299,8 @@ This version rebuilds the `redundant` diagnostic so that the reported rules can 
 
 - 日本: 2026 年 2 月の官報（2027 年の春分・秋分の日）まで反映（`dataVersion: "2026-02"`、`confirmedThrough: 2027`）
 
-[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.1...HEAD
+[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.2...HEAD
+[0.34.2]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.1...v0.34.2
 [0.34.1]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.0...v0.34.1
 [0.34.0]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.5...v0.34.0
 [0.33.5]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.4...v0.33.5

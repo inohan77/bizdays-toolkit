@@ -48,14 +48,52 @@ describe("checkMonth", () => {
 });
 
 describe("checkHolidays", () => {
-  test("returns the same array for valid holidays of one year", () => {
+  test("returns copies of the checked values in the given order, and the object each was read from", () => {
     const list = [
-      holiday("2026-01-01", { key: "new-year", names: { ja: "元日" } }),
       holiday("2026-12-25"),
+      holiday("2026-01-01", { key: "new-year", names: { ja: "元日" } }),
     ];
-    assert.equal(checkHolidays(list), list);
-    const empty: unknown[] = [];
-    assert.equal(checkHolidays(empty), empty);
+    const { copies, given } = checkHolidays(list);
+    assert.equal(copies.length, 2);
+    copies.forEach((copy, i) => {
+      assert.equal(given.get(copy), list[i]);
+      assert.notEqual(copy, list[i]);
+      assert.deepEqual(copy, list[i]);
+    });
+    assert.notEqual(copies[1]!.names, (list[1] as { names?: unknown }).names);
+    assert.equal(Object.isFrozen(copies[1]!.names), true);
+    assert.deepEqual(checkHolidays([]), { copies: [], given: new Map() });
+  });
+  test("each property is read once; the copy holds the values that were checked", () => {
+    const reads = new Map<string, number>();
+    const given = holiday("2026-05-03", { key: "constitution-day", names: { ja: "憲法記念日" } });
+    const second: Record<string, unknown> = {
+      date: "2026-05-10",
+      name: 1,
+      nameEn: 1,
+      kind: 1,
+      confirmed: 1,
+      key: 1,
+      names: 1,
+    };
+    const changing = Object.defineProperties(
+      {},
+      Object.fromEntries(
+        Object.entries(given).map(([k, v]) => [
+          k,
+          {
+            enumerable: true,
+            get: () => (reads.set(k, (reads.get(k) ?? 0) + 1), reads.get(k) === 1 ? v : second[k]),
+          },
+        ]),
+      ),
+    );
+    const { copies } = checkHolidays([changing]);
+    assert.deepEqual(copies[0], given);
+    assert.deepEqual(
+      [...reads.values()],
+      Object.keys(given).map(() => 1),
+    );
   });
   test("invalid-argument when it is not an array", () => {
     for (const value of [null, undefined, {}, "x", new Set()])

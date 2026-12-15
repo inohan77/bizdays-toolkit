@@ -7,21 +7,28 @@
 import { describeValue } from "./errors.ts";
 
 /**
- * Validates `Holiday.names` (names in other languages).
+ * Copies and validates `Holiday.names` (names in other languages). The prototype is checked on the given object; each
+ * entry is then read once into a copy, and the copy is checked and returned (the given object is not read again).
  * @param names - Expected: a plain object whose keys are BCP 47 language tags in canonical form and whose values are
  *   non-empty strings.
- * @returns undefined when valid; otherwise the reason, as the end of an error message.
+ * @returns A frozen copy when valid; otherwise the reason, as the end of an error message.
  * @internal
  */
-export function checkNames(names: unknown): string | undefined {
-  const read = readNames(names);
-  return typeof read === "string" ? read : undefined;
+export function copyNames(names: unknown): Readonly<Record<string, string>> | string {
+  const isObject = typeof names === "object" && names !== null && !Array.isArray(names);
+  const proto: unknown = isObject ? Object.getPrototypeOf(names) : undefined;
+  const plain = isObject && (proto === null || Object.getPrototypeOf(proto) === null);
+  // Only a copy is checked and returned: a value that is not a plain object is not read again (readNames(null)
+  // gives the same reason)
+  const copy = plain ? { ...(names as Record<string, string>) } : null;
+  const read = readNames(copy);
+  return typeof read === "string" ? read : Object.freeze(copy!);
 }
 
 /**
  * Reads the entries of `Holiday.names` once and validates them (the reading of a provider's data reads each value
  * once and keeps what it checked. decisions.md #4).
- * @param names - As for {@link checkNames}.
+ * @param names - As for {@link copyNames}.
  * @returns The entries when valid; otherwise the reason, as the end of an error message.
  * @internal
  */

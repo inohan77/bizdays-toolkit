@@ -1231,13 +1231,13 @@ export function checkCombineArguments<Kind extends string>(
   searchDayLimit: number;
   zone: string;
 } {
-  if (!Array.isArray(calendars) || calendars.length < 2) {
+  // The array passed is copied and frozen first, and only the copy is checked and used from here on (its length too;
+  // changing the array after creation does not change the combination. decisions.md #4). A hole is validated as an
+  // undefined element (forEach skips holes. decisions.md #6)
+  const list = Array.isArray(calendars) ? Object.freeze(Array.from(calendars)) : undefined;
+  if (list === undefined || list.length < 2) {
     throw rangeError("invalid-argument", "calendars must be an array of two or more calendars");
   }
-  // The array passed is copied and frozen, and only the copy is used from here on (changing the array after
-  // creation does not change the combination. decisions.md #4). A hole is validated as an undefined element
-  // (forEach skips holes. decisions.md #6)
-  const list = Object.freeze(Array.from(calendars));
   list.forEach((c, i) => {
     if (!isOwned(c, "calendar"))
       throw rangeError("invalid-argument", `calendars[${i}] is not ${MADE_CALENDAR}`);

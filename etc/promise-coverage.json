@@ -183,13 +183,6 @@
       "reason": "Adds the suggestion of a known key to an unknown-option (a misspelled option name); the promise checks build no misspelled names"
     },
     {
-      "function": "diagnoseSchedule",
-      "first": "const raw = isOptionsObject(options) ? (options as Record<string, unknown>) : {};",
-      "lines": 1,
-      "kind": "option-error",
-      "reason": "Options that are not an object (reported as an invalid option by compileScheduleOptions) have no holidayPolicy; the promise checks build objects"
-    },
-    {
       "function": "returnsPrediction",
       "first": "} catch {",
       "lines": 3,

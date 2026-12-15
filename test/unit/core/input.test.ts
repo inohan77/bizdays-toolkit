@@ -5,11 +5,11 @@ import { describe, test } from "node:test";
 import { runInNewContext } from "node:vm";
 import {
   civilToInstant,
+  dateFieldsOf,
   distinctTimeZones,
   formatterFor,
   instantToCivil,
   isDate,
-  isDateLike,
   isInstantLike,
   parseString,
   parseTimeOfDaySeconds,
@@ -417,15 +417,43 @@ describe("isInstantLike", () => {
   });
 });
 
-describe("isDateLike", () => {
-  test("true for an object with numeric year, month and day", () => {
-    assert.equal(isDateLike({ year: 2026, month: 1, day: 5 }), true);
+/** An object whose property `key` returns `first` on the first read and `later` from the second; `counter.reads` counts the reads */
+function changing(base: object, key: string, first: unknown, later: unknown) {
+  const counter = { reads: 0 };
+  Object.defineProperty(base, key, {
+    enumerable: true,
+    get: () => (++counter.reads === 1 ? first : later),
   });
-  test("false when one of them is missing or not a number", () => {
-    assert.equal(isDateLike({ year: 2026, month: 1 }), false);
-    assert.equal(isDateLike({ year: "2026", month: 1, day: 5 }), false);
-    assert.equal(isDateLike({ year: 2026, month: null, day: 5 }), false);
-    assert.equal(isDateLike({}), false);
+  return { value: base, counter };
+}
+
+describe("dateFieldsOf", () => {
+  test("the numbers for an object with numeric year, month and day", () => {
+    assert.deepEqual(dateFieldsOf({ year: 2026, month: 1, day: 5 }), {
+      year: 2026,
+      month: 1,
+      day: 5,
+    });
+  });
+  test("undefined when one of them is missing or not a number", () => {
+    assert.equal(dateFieldsOf({ year: 2026, month: 1 }), undefined);
+    assert.equal(dateFieldsOf({ year: "2026", month: 1, day: 5 }), undefined);
+    assert.equal(dateFieldsOf({ year: 2026, month: null, day: 5 }), undefined);
+    assert.equal(dateFieldsOf({}), undefined);
+  });
+  test("each is read once: the values returned are the values checked", () => {
+    for (const key of ["year", "month", "day"] as const) {
+      const fields = { year: 2026, month: 5, day: 4 };
+      const { value, counter } = changing({ ...fields }, key, fields[key], "x");
+      assert.deepEqual(dateFieldsOf(value), fields);
+      assert.equal(counter.reads, 1);
+    }
+  });
+  test("a key after one that is not a number is not read", () => {
+    const { value, counter } = changing({ year: "2026" }, "month", 5, 5);
+    Object.defineProperty(value, "day", { get: () => assert.fail("day was read") });
+    assert.equal(dateFieldsOf(value), undefined);
+    assert.equal(counter.reads, 0);
   });
 });
 
@@ -509,6 +537,29 @@ describe("toCivil", () => {
     assert.throws(() => toCivil({ year: 2026, month: 2, day: 30 }, TOKYO), {
       code: "invalid-date",
     });
+  });
+  test("invalid-date naming the month or the day when it is not an integer", () => {
+    for (const month of [1.5, Number.NaN, Infinity])
+      assert.throws(() => toCivil({ year: 2026, month, day: 5 }, TOKYO), {
+        name: "RangeError",
+        code: "invalid-date",
+        message: `Invalid date: month must be an integer: ${month}`,
+      });
+    for (const day of [5.5, Number.NaN, -Infinity])
+      assert.throws(() => toCivil({ year: 2026, month: 1, day }, TOKYO), {
+        name: "RangeError",
+        code: "invalid-date",
+        message: `Invalid date: day must be an integer: ${day}`,
+      });
+  });
+  test("year, month and day are read once: the date is made from the values checked", () => {
+    let reads = 0;
+    const input = Object.defineProperty({ year: 2026, day: 5 }, "month", {
+      enumerable: true,
+      get: () => (++reads === 1 ? 1 : { toString: () => assert.fail("read again") }),
+    });
+    assert.deepEqual(toCivil(input as never, TOKYO), { date: "2026-01-05", minutes: null });
+    assert.equal(reads, 1);
   });
   test("invalid-time for an hour or a minute that is not a valid number, including null", () => {
     assert.throws(() => toCivil({ year: 2026, month: 1, day: 5, hour: 24 }, TOKYO), {

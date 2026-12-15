@@ -3146,11 +3146,7 @@ export function diagnoseSchedule(
   const { asOf } = compileDiagnoseOptions(diagnoseOptions);
   const c = new IssueCollector();
   const compiled = compileScheduleOptions<unknown, string>(c, options);
-  // holidayPolicy counts as written also under its old name (an explicit undefined is the same as omitting it)
-  const raw = isOptionsObject(options) ? (options as Record<string, unknown>) : {};
-  const written = RENAMED_KEYS.filter((r) => r.place === "schedule" && r.to === "holidayPolicy")
-    .map((r) => r.from)
-    .concat("holidayPolicy")
-    .some((key) => raw[key] !== undefined);
-  return run(c, compiled, false, asOf, written);
+  // holidayPolicy counts as written also under its old name (an explicit undefined is the same as omitting it). It is
+  // read in the copy of the options (the options are not read again)
+  return run(c, compiled, false, asOf, compiled?.holidayPolicyWritten);
 }

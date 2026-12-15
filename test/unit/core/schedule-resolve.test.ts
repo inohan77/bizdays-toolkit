@@ -136,6 +136,7 @@ describe("compileScheduleOptions", () => {
       annual: [],
       dates: [],
       recurring: [],
+      holidayPolicyWritten: false,
     });
     assert.notEqual(compiled!.weekly, weekdayValues);
     assert.ok(Object.isFrozen(compiled!.weekly));
@@ -164,6 +165,30 @@ describe("compileScheduleOptions", () => {
       assert.deepEqual(found, ["error invalid-option weekdayValues"]);
       assert.deepEqual(compiled!.weekly, []);
     }
+  });
+  test("holidayPolicyWritten: whether holidayPolicy (or its old name) is written with a value other than undefined", () => {
+    const written = (options: object) =>
+      compile({ weekdayValues: WEEK, ...options }).compiled!.holidayPolicyWritten;
+    assert.deepEqual(
+      [
+        {},
+        { holidayPolicy: undefined },
+        { holidayPolicy: "ignore" },
+        { holidayPolicy: { value: 1 } },
+      ].map(written),
+      [false, false, true, true],
+    );
+    assert.equal(
+      compile({ weekdayValues: WEEK, holiday: "ignore" }).compiled!.holidayPolicyWritten,
+      true,
+    );
+    // Read in the copy: a getter that returns undefined on the first read and a value later is not written
+    let reads = 0;
+    const options = Object.defineProperty({ weekdayValues: WEEK }, "holidayPolicy", {
+      enumerable: true,
+      get: () => (++reads === 1 ? undefined : "ignore"),
+    });
+    assert.equal(compile(options).compiled!.holidayPolicyWritten, false);
   });
   test("holidayPolicy: ignore by default, { sameAs: weekday } or { value }", () => {
     const policy = (holidayPolicy: unknown) => compile({ weekdayValues: WEEK, holidayPolicy });

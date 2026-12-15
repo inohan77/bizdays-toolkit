@@ -190,7 +190,9 @@ export function withSubstituteDays<Kind extends string>(
   holidays: readonly Holiday<Kind>[],
   options: WithSubstituteDaysOptions<Kind>,
 ): readonly Holiday<Kind>[] {
-  const input = checkHolidays<Kind>(holidays);
+  // The result is made from the checked copies only (the given holidays are not read again. decisions.md #26);
+  // renameSubstitute receives the holiday as given
+  const { copies: input, given } = checkHolidays<Kind>(holidays);
   const {
     directions: rules,
     kind,
@@ -198,26 +200,12 @@ export function withSubstituteDays<Kind extends string>(
     originalPolicy: original,
   } = checkOptions<Kind>(options);
   const sorted = [...input].sort((a, b) => (a.date < b.date ? -1 : 1));
-  // Names in other languages become frozen copies not shared with the input (everything returned is frozen.
-  // decisions.md #4)
-  const namesOf = new Map(
-    sorted.map((h) => [h, h.names === undefined ? undefined : Object.freeze({ ...h.names })]),
-  );
   const taken = new Set<DateString>(sorted.map((h) => h.date));
-  // Holidays returned as given also become frozen copies with the same properties as substitute days
+  // Holidays returned as given are the frozen copies, with the same properties as substitute days (names in other
+  // languages are frozen copies not shared with the input: everything returned is frozen. decisions.md #4)
   const result: Holiday<Kind>[] = sorted
     .filter((h) => original !== "drop" || rules[weekdayOf(h.date)] === undefined)
-    .map((h) =>
-      Object.freeze({
-        date: h.date,
-        name: h.name,
-        nameEn: h.nameEn,
-        ...(namesOf.get(h) === undefined ? {} : { names: namesOf.get(h)! }),
-        kind: h.kind,
-        confirmed: h.confirmed,
-        ...(h.key === undefined ? {} : { key: h.key }),
-      }),
-    );
+    .map((h) => Object.freeze(h));
   for (const h of sorted) {
     const direction = rules[weekdayOf(h.date)];
     if (direction === undefined) continue;
@@ -225,26 +213,34 @@ export function withSubstituteDays<Kind extends string>(
     let day = addDays(h.date, step);
     while (taken.has(day) || rules[weekdayOf(day)] !== undefined) day = addDays(day, step);
     taken.add(day);
-    const named = name === undefined ? { name: h.name, nameEn: h.nameEn } : name(h);
+    const named = name === undefined ? { name: h.name, nameEn: h.nameEn } : name(given.get(h)!);
     // The names returned by the caller's function are checked too (so that a mistake does not surface only after
-    // the result is used as a provider. decisions.md #26)
-    if (
-      typeof named !== "object" ||
-      named === null ||
-      typeof named.name !== "string" ||
-      typeof named.nameEn !== "string"
-    ) {
+    // the result is used as a provider. decisions.md #26); the values checked are the values used
+    const isObject = typeof named === "object" && named !== null;
+    // name is read first, and nameEn only when name is a string (as in 0.34.1)
+    const newName: unknown = isObject ? named.name : undefined;
+    const newNameEn: unknown = typeof newName === "string" ? named!.nameEn : undefined;
+    if (typeof newName !== "string" || typeof newNameEn !== "string") {
+      // When name was read (it is not undefined), the message shows the values read, so the object is not read
+      // again for it; otherwise (a value that is not an object, an array, a Map, a Date, an object without name)
+      // the value is shown as it is, as in 0.34.1. Nothing else of the value is read here (no trap of a Proxy runs)
+      const shown =
+        newName === undefined
+          ? named
+          : typeof newName === "string"
+            ? { name: newName, nameEn: newNameEn }
+            : { name: newName };
       throw rangeError(
         "invalid-argument",
-        `options.renameSubstitute must return { name, nameEn } as strings (for ${h.date}): ${describeValue(named)}`,
+        `options.renameSubstitute must return { name, nameEn } as strings (for ${h.date}): ${describeValue(shown)}`,
       );
     }
     result.push(
       Object.freeze({
         date: day,
-        name: named.name,
-        nameEn: named.nameEn,
-        ...(namesOf.get(h) === undefined ? {} : { names: namesOf.get(h)! }),
+        name: newName,
+        nameEn: newNameEn,
+        ...(h.names === undefined ? {} : { names: h.names }),
         kind,
         confirmed: h.confirmed,
         ...(h.key === undefined ? {} : { key: h.key }),

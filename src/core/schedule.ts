@@ -998,11 +998,17 @@ export function checkPeriod(
   entry: Record<string, unknown>,
 ): CompiledPeriod | undefined {
   let ok = true;
+  // The checked strings are kept for the message (the entry is not read again for it)
+  const text: Record<"effectiveFrom" | "effectiveTo", string> = {
+    effectiveFrom: "",
+    effectiveTo: "",
+  };
   const read = (key: "effectiveFrom" | "effectiveTo"): number | null => {
     const raw = entry[key];
     if (raw === undefined) return null;
     const n = checkDate(c, `${path}.${key}`, raw);
     if (n === undefined) ok = false;
+    else text[key] = raw as string;
     return n ?? null;
   };
   const effectiveFrom = read("effectiveFrom");
@@ -1012,7 +1018,7 @@ export function checkPeriod(
     c.error(
       "invalid-range",
       path,
-      `"effectiveFrom" must not be after "effectiveTo" (${String(entry["effectiveFrom"])} > ${String(entry["effectiveTo"])})`,
+      `"effectiveFrom" must not be after "effectiveTo" (${text.effectiveFrom} > ${text.effectiveTo})`,
     );
     return undefined;
   }
@@ -1140,14 +1146,17 @@ export function compileDateRules<Value>(
       return;
     }
     checkUnknownKeys(c, p, defined, ["from", "to", "name", ...(valueKey ? ["value"] : [])]);
-    const from = checkDate(c, `${p}.from`, entry["from"]);
-    const to = checkDate(c, `${p}.to`, entry["to"]);
+    // The checked strings are used in the message (the entry is not read again for it)
+    const fromText = entry["from"];
+    const toText = entry["to"];
+    const from = checkDate(c, `${p}.from`, fromText);
+    const to = checkDate(c, `${p}.to`, toText);
     if (from === undefined || to === undefined) return;
     if (from > to) {
       c.error(
         "invalid-range",
         p,
-        `"from" must not be after "to" (${String(entry["from"])} > ${String(entry["to"])})`,
+        `"from" must not be after "to" (${fromText as string} > ${toText as string})`,
       );
       return;
     }
@@ -1397,8 +1406,10 @@ export function checkSet(
    */
   elementCode: KnownErrorCode = "invalid-option",
 ): Set<number> | undefined {
-  const list = Array.isArray(raw) ? raw : [raw];
-  if (list.length === 0 || !Array.from(list).every(valid)) {
+  // An array is copied once, and the copy is checked and made into the set (the elements of the caller's array are
+  // not read again after the check)
+  const list: unknown[] = Array.isArray(raw) ? Array.from(raw as unknown[]) : [raw];
+  if (list.length === 0 || !list.every(valid)) {
     c.error(
       list.length === 0 ? "invalid-option" : elementCode,
       path,
@@ -1625,8 +1636,12 @@ export function checkCycleRule(
     if (a === undefined) draft.ok = false;
     else draft.anchor = a;
   }
-  const raw = entry["positions"];
-  if (!Array.isArray(raw) || raw.length === 0) {
+  const value = entry["positions"];
+  // Copied once; the copy is checked and made into the set
+  const raw: unknown[] | undefined = Array.isArray(value)
+    ? Array.from(value as unknown[])
+    : undefined;
+  if (raw === undefined || raw.length === 0) {
     c.error(
       "invalid-option",
       `${p}.positions`,
@@ -1635,11 +1650,7 @@ export function checkCycleRule(
     draft.ok = false;
   } else if (draft.cycle !== null) {
     const n = draft.cycle;
-    if (
-      !Array.from(raw as unknown[]).every(
-        (v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= n,
-      )
-    ) {
+    if (!raw.every((v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= n)) {
       c.error("invalid-option", `${p}.positions`, `must be integers from 1 to ${n} (the cycle)`);
       draft.ok = false;
     } else if (new Set(raw).size !== raw.length) {
@@ -2117,6 +2128,8 @@ export function compileRecurringRule<Value>(
   const renamedEntry = renameKeys(c, ["rule"], written, rawEntry);
   checkUnknownKeys(c, p, renamedEntry, keys);
   const entry = withoutUndefined(renamedEntry);
+  // kinds is copied once: the old value "national" is found in the same copy that becomes the set of the rule
+  if (Array.isArray(entry["kinds"])) entry["kinds"] = Array.from(entry["kinds"] as unknown[]);
   const nationalOfJp =
     jp !== "none" && reportNational(c, `${written}.kinds`, entry["kinds"], jp === "mixed");
   const got = valueOf(entry, p);
@@ -2967,6 +2980,18 @@ export interface CompiledSchedule<Value, Kind extends string> {
   readonly recurring: readonly RecurringRuleCompiled<Value>[];
 }
 
+/** @internal The options of a schedule, validated ({@link compileScheduleOptions}) */
+export interface CompiledScheduleOptions<Value, Kind extends string> extends CompiledSchedule<
+  Value,
+  Kind
+> {
+  /**
+   * Whether `holidayPolicy` is written (also under its old name; an explicit undefined is the same as omitting it),
+   * as read in the copy of the options (the diagnostics tell an omitted policy from "ignore")
+   */
+  readonly holidayPolicyWritten: boolean;
+}
+
 /** @internal Keys of the options of a schedule */
 export const SCHEDULE_OPTION_KEYS = [
   "holidayProvider",
@@ -3023,7 +3048,7 @@ export const RECURRING_RULE_KEYS = [
 export function compileScheduleOptions<Value, Kind extends string>(
   c: IssueCollector,
   options: unknown,
-): CompiledSchedule<Value, Kind> | undefined {
+): CompiledScheduleOptions<Value, Kind> | undefined {
   if (!isOptionsObject(options)) {
     c.error("invalid-option", "", "options must be an object");
     return undefined;
@@ -3034,16 +3059,22 @@ export function compileScheduleOptions<Value, Kind extends string>(
   const o = withoutUndefined(renamed);
   const source = compileHolidaySource<Kind>(c, o);
 
+  // The copy is checked and used (its length can differ from the length read first). The length is compared before
+  // copying, so a length that is not 7 is not converted to a number (as in 0.34.1)
   const weeklyRaw = o["weekdayValues"];
+  const weeklyCopy =
+    Array.isArray(weeklyRaw) && weeklyRaw.length === 7
+      ? Array.from(weeklyRaw as unknown[])
+      : undefined;
   let weekly: readonly Value[] = [];
-  if (!Array.isArray(weeklyRaw) || weeklyRaw.length !== 7) {
+  if (weeklyCopy === undefined || weeklyCopy.length !== 7) {
     c.error(
       "invalid-option",
       "weekdayValues",
       "must have 7 values ([Sunday, Monday, ..., Saturday])",
     );
   } else {
-    weekly = Object.freeze([...(weeklyRaw as Value[])]);
+    weekly = Object.freeze(weeklyCopy as Value[]);
   }
 
   let holiday: ScheduleHolidayPolicy<Value> = "ignore";
@@ -3127,7 +3158,15 @@ export function compileScheduleOptions<Value, Kind extends string>(
       );
     }
   }
-  return { source, weekly, holiday, annual, dates, recurring };
+  return {
+    source,
+    weekly,
+    holiday,
+    annual,
+    dates,
+    recurring,
+    holidayPolicyWritten: o["holidayPolicy"] !== undefined,
+  };
 }
 
 /**
