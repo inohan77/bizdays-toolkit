@@ -6,6 +6,16 @@
 
 ## [Unreleased]
 
+- 開発用のツールを更新: pnpm 12.28.0 → 12.29.0（2026-12-10 の公開）、oxfmt 0.82.0 → 0.83.0、oxlint 1.97.0 → 1.98.0（どちらも 2026-12-14 の公開）。どれも公開から 48 時間以上たったもの。`setup-toolchain` の整合性の値 3 つ（pnpm、`@pnpm/exe.linux-x64`、`@pnpm/exe.darwin-arm64`）は `npm view <パッケージ>@12.29.0 dist.integrity` の値で、取得した tgz から計算した値とも一致した。`pnpm-lock.yaml` は pnpm 12.29.0 で作り直した（変わったのは oxfmt・oxlint とその実行ファイルのパッケージの行と、oxfmt の任意の peer 依存の範囲だけ）。整形は変わらず、lint の指摘はない。ビルドした `dist` は 0.34.2 と同じ
+- 0.35.0 のための検査の道具を足した（公開物は変えない）。どれも 0.34.2 の今の姿を記録の一覧（`etc/*.json`）に載せて合格する形で、各行に原因の印（R1・R2・R4・R6・P1・K-h(6)・L-1・A-2・K-g・設計どおり・範囲の外）と、0.35.0 で消すか（`in035`）を書く（`test/support/record-lists.ts`）。0.35.0 の直しで行を消す。一覧が減る向きにしか変わらないことを `scripts/check-record-lists.ts` が `origin/main`（読めなければ最新のタグ）と比べて確かめる（`pnpm check` で動かす）
+- 公開の関数・メソッドの見本（`SAMPLES`・`WRONG`）を `test/argument-errors.test.ts` から `test/support/public-calls.ts` に移した。入口は `etc/api.md` の関数と 4 つのインターフェースのメソッドから作り（`publicEntries`）、非推奨の入口は TSDoc の `@deprecated` で見分ける。見本を広げる豊かな見本（要素・規則・オプション・利用者の提供元）、日付の入力の 5 つの形、目録の設定、`invalid-range` の誤りの見本も置いた
+- 読む回数（`test/read-once.test.ts`、部品は `test/support/read-count.ts`）: 入力を Proxy で包み、場所ごとに値を読む操作（get）を数える。利用者の関数を呼ぶ間の読み取りは数えず、ライブラリの凍結した値・`Date`・組み込みのプロトタイプの値は包まない。1 回の呼び出しで 2 回以上読む場所を `etc/read-twice.json` と比べる。見本のない入口と、正しい見本で 1 回も読まれないキーは失敗にする。`has`・`ownKeys` などのほかの操作は参考として出す
+- 入力の読み方（`test/input-forms.test.ts`、部品は `test/support/input-forms.ts`）: 段ごとの知っているキーを `etc/api.md` の型から取り、自分の項目・継承・自分の getter・プロトタイプの getter・列挙できない項目・別の実行環境・Proxy で渡して、効く・黙って無視・誤り・診断が知らせるを決める。配列の形（穴・`length` の大きい配列・`length` が数でない Proxy・自前の `Symbol.iterator`・`Symbol.species` の派生クラス・自分のメソッド・別の実行環境の配列）と、知らないキー（値ありと `undefined`）も渡す。段と渡し方ごとの決まりの表と、決まりに合わない行を `etc/input-forms.json` と比べる。段は、設定の最上位・要素（カレンダーとスケジュールの個別の日付・期間、毎年の月日・期間）・規則（曜日・周期・月の日・月と週の営業日・祝日・祝日の翌日と前日、スケジュールの規則）・オプション・祝日・日付の入力に置き、`etc/api.md` の項目を持つ型のどれもが段にあるか、入れない理由（`TYPES_WITHOUT_LEVEL`）を持つことを確かめる。段の見本そのものが誤りになる段も失敗にする。日付の入力は、`minute` の代わりの打ち間違い（`minuet`）、`hour` だけ、`minute` だけの結果も記録する
+- `@throws` の説明（`test/throws-documented.test.ts`、部品は `scripts/throws-parts.ts`）: 見本の引数を 1 つずつ誤った値と、誤った日付・日時の値に替えて投げた `code` が、TSDoc の `@throws`（「as {@link …}」「errors of {@link …}」の先を含む）にあることを確かめ、ないものを `etc/throws-gaps.json` と比べる。投げない関数（`isBizdaysError`・`isValidDate`）は、何かを投げたら失敗。`scripts/test-tz.ts` の `TZ_FILES` に足した
+- 利用者のオブジェクトが届く式（`scripts/expression-inventory.ts`、子のプロセスは `scripts/expression-run.ts`、`pnpm check:expressions`）: `src` の写しの式（テンプレート文字列、比べ、文字列の `+`、`String(`・`Number(`、`.join(`）を記録の関数で包み、見本と、正しい見本の読む場所を 1 か所ずつ 1 回目・2 回目から利用者のオブジェクトに替える掃引を流して、届いた式を `etc/expressions.json` と比べる。子のプロセスの終了コードと、記録が空でないことを確かめる。時間がかかるので `pnpm check` には入れず、CI の `expressions` ジョブで動かす
+- 文書の数字の表（`scripts/check-doc-numbers.ts`）: 種類「記録」の行の理由を決まった分類（`RECORD_FORMS`）から選ぶ形にし、分類ごとの形（「記録の値」は同じ行に日付かバージョンがある、など）に合わない行と、年でない事実と同じ値の行を、`etc/doc-number-forms.json` と比べる
+- CI の確かめる実行環境: workerd 1.20261209.1 → 1.20261214.1。SHA-256 は公式のリリースの `workerd-linux-64.gz` から計算した。手元で workerd の確かめが合格し、出力は前のバージョンと同じ（待ち受けのポートの行だけが違う）
+
 ## [0.34.2]
 
 - 0.34.2 の範囲は、0.34.1 の公開の後の網羅的な確認（2 人の確認者）で見つかった、利用者の値を検証の後に読み直す所のうち、書いてある約束（決定・型の説明・CHANGELOG）に反して、確かめていない値を結果やメッセージに使う所と、`code` のない例外を伝える所の直し。読む回数の約束は足さない（0.35.0）。結果の変わらない読み直し（読み直した値を確かめて使う所）は、直す関数の中にあっても触らない

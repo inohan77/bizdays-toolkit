@@ -48,6 +48,7 @@ export const TZ_FILES: readonly string[] = [
   "test/robustness.test.ts",
   "test/schedule.test.ts",
   "test/sg-rules.test.ts",
+  "test/throws-documented.test.ts",
   "test/uk-rules.test.ts",
 ];
 

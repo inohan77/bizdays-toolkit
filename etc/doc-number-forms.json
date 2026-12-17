@@ -1,0 +1,4177 @@
+{
+  "note": "文書の数字の表（etc/doc-numbers.json）の種類「記録」の行のうち、理由の分類の形に合わないものと、実装の事実と同じ値のもの（scripts/check-doc-numbers.ts。検査の道具の T-4）。「記録の値」は、同じ行に日付かバージョンがあることを求める。0.34.2 の今の姿を記録し、0.35.0 で行を読み直して種類を選び直し（0.35.0 詳細設計の K-g）、行を消す",
+  "rows": [
+    {
+      "file": "docs/guide.md",
+      "at": "ault of 3,660 days, ⟨20,000⟩ rules make one sear",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.md",
+      "at": "(measured examples: ⟨125⟩ overlapping annual",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.md",
+      "at": "nnual ranges, about ⟨5⟩ KB, took about a se",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.md",
+      "at": "second; a chain of ⟨1,600⟩ specific dates wher",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.md",
+      "at": "the next one, about ⟨83⟩ KB, took about 10 s",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.md",
+      "at": "t 83 KB, took about ⟨10⟩ seconds; eight rule",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.md",
+      "at": "alues are arrays of ⟨1,000⟩ elements took about",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.md",
+      "at": "elements took about ⟨2.6⟩ seconds). Run the d",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.ja.md",
+      "at": "6 を分けず、すべての繰り返しの規則を ⟨1⟩ つの段で判定します（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.ja.md",
+      "at": "い（既定の 3,660 日でも、規則が ⟨20,000⟩ 件あると 1 回の探しが 1 秒を超え",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.ja.md",
+      "at": "日でも、規則が 20,000 件あると ⟨1⟩ 回の探しが 1 秒を超えます）。範囲の",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.ja.md",
+      "at": "20,000 件あると 1 回の探しが ⟨1⟩ 秒を超えます）。範囲のメソッドは、日数",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.ja.md",
+      "at": "く延びます（測った例: 重なる年の期間 ⟨125⟩ 件・約 5 KB で約 1 秒、外すと",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.ja.md",
+      "at": "た例: 重なる年の期間 125 件・約 ⟨5⟩ KB で約 1 秒、外すと前が外せる鎖",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.ja.md",
+      "at": "の期間 125 件・約 5 KB で約 ⟨1⟩ 秒、外すと前が外せる鎖の形の個別の日付",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.ja.md",
+      "at": "秒、外すと前が外せる鎖の形の個別の日付 ⟨1,600⟩ 件・約 83 KB で約 10 秒、値",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.ja.md",
+      "at": "鎖の形の個別の日付 1,600 件・約 ⟨83⟩ KB で約 10 秒、値が 1,000",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.ja.md",
+      "at": "1,600 件・約 83 KB で約 ⟨10⟩ 秒、値が 1,000 要素の配列で規則",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.ja.md",
+      "at": "・約 83 KB で約 10 秒、値が ⟨1,000⟩ 要素の配列で規則が 8 つの設定で約",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.ja.md",
+      "at": "、値が 1,000 要素の配列で規則が ⟨8⟩ つの設定で約 2.6 秒）。信頼の低い",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/guide.ja.md",
+      "at": "要素の配列で規則が 8 つの設定で約 ⟨2.6⟩ 秒）。信頼の低い設定を診断にかけるとき",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "d の「品質の仕組みの理由」の「規則を ⟨1⟩ か所に書く」）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "決定は番号を残して「（廃止。理由）」の ⟨1⟩ 行にします",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "由と退けた案だけを書きます（同じ規則を ⟨2⟩ か所に記載しない。RELEASING.",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "d の「品質の仕組みの理由」の「規則を ⟨1⟩ か所に書く」） #2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 9 番: 公開する名前は ⟨1⟩ つの規則に合わせる",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": ".md「品質の仕組みの理由」の「規則を ⟨1⟩ か所に書く」）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨1⟩. 日付と月は単なる文字列型",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 曜日は ⟨0⟩（日曜日）〜6（土曜日）の整数です。Ja",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 曜日は 0（日曜日）〜⟨6⟩（土曜日）の整数です。JavaScrip",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "poral の （⟨1⟩ が月曜日、7 が日曜日）とは違うので、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "（1 が月曜日、⟨7⟩ が日曜日）とは違うので、Tempora",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "ので、Temporal から渡すときは ⟨7⟩ を 0 に読み替えます。範囲の外の値と",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "emporal から渡すときは 7 を ⟨0⟩ に読み替えます。範囲の外の値と整数でな",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨2⟩. 出力の列挙は「開いた型」",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・ の ⟨3⟩ 段階から増やさないので閉じた型にしてい",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨3⟩. 例外は従来のクラスに",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨4⟩. 返すものは凍結し、設定は作る時点で取",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 凍結しない例外は、ほかに ⟨2⟩ つです。移行の関数（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨5⟩. 型引数 は残し、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "子（ ）には型引数を足しません。⟨2⟩ つ目の型引数が",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨6⟩. 型と実行時を一致させ、黙って通ってい",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "です。暦日を ⟨0⟩ 時として黙って扱うと、締め時刻を無視し",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨7⟩. 瞬間と暦日の変換は国に依らない経路に",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・ ）の ⟨2⟩ 経路だけにします。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "実行環境のタイムゾーンで読むと、日付が ⟨1⟩ 日ずれます。 ・日時の文字列",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "を返します。 は ⟨1⟩ 行のコードでエポックミリ秒・ISO 文",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 日時の文字列の小数の秒は ⟨1⟩〜9 桁を受け付けます（10 桁からは",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 日時の文字列の小数の秒は 1〜⟨9⟩ 桁を受け付けます（10 桁からは",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "の小数の秒は 1〜9 桁を受け付けます（⟨10⟩ 桁からは",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "）。読むのはミリ秒（⟨3⟩ 桁）までで、その先は切り捨てます。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "曖昧さが増えるためです。年月日と月日も ⟨1⟩ つの配列にはまとめず、個別の日付と毎年",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "ん。実装は だけで、前後 ⟨1⟩ 日のオフセットを候補にして往復で一致す",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨8⟩. 設定の知らないキーは無視し、知ってい",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨9⟩. 公開する名前は 1 つの規則に合わせ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### 9. 公開する名前は ⟨1⟩ つの規則に合わせる",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "置きます（ほかの関数・メソッドの引数を ⟨1⟩ つの値に決めたもの）。引数も結果も同じ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "だけが違う別名は置きません。同じものに ⟨2⟩ つの名前があると、利用者はどちらを使う",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "検索・文書・コードレビューで同じ処理が ⟨2⟩ 通りに現れるためです（N1 の「同じ意",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・ の ⟨2⟩ つの形を持ちます（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "の N2 の表）。実務の問いが ⟨2⟩ つあるためです。「翌営業日に発送する」",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "べる」は、その日が営業日ならその日です。⟨1⟩ つのメソッドに引数で持たせると、既定を",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "の ⟨1⟩ か所に置き、検証の入口での読み替え・診",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "がこの表だけを使います（表が ⟨2⟩ か所にあると、片方だけを直して、受け付",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "d の「品質の仕組みの理由」の「規則を ⟨1⟩ か所に書く」） #3",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "してある設定をまとめて書き換える道具で、⟨1⟩ 件の矛盾で止まると残りを書き換えられず",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "い続けたりする値なので、書き方によらず ⟨1⟩ 通りにするためです。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨11⟩. 判定の順番は固定し、規則と祝日の関係",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "は必須で、⟨7⟩ つの曜日の値を書く。値の型は利用者が決",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "いためです（年末年始の休業の期間の中の ⟨1⟩ 日を開けるのに、期間を分けて書くことに",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "くことになる）。逆の、開けた期間の中の ⟨1⟩ 日を閉じる書き方は、期間を分ける必要が",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "の値は真偽値にせず、⟨3⟩ つの状態を同じ観点で表す言葉（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨12⟩. 「第 n 何曜日」は、その月で n",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "は、その月で ⟨3⟩ 回目の水曜日（15〜21 日の水曜日）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "は、その月で 3 回目の水曜日（⟨15⟩〜21 日の水曜日）です。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "は、その月で 3 回目の水曜日（15〜⟨21⟩ 日の水曜日）です。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 「カレンダーの第 ⟨3⟩ 週の行の水曜日」の意味で使う業種もあり",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "む）、期日と締め日は末日に読み替えます（⟨21⟩・23 番。その月のどこかに必ず決まる必",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨13⟩. 振替先は「その日以降で最初の祝日でな",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨14⟩. 有効期間・隔週・日単位の周期",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 「⟨2027⟩ 年 4 月から定休日を月曜から火曜に変",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 「2027 年 ⟨4⟩ 月から定休日を月曜から火曜に変える」は",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "月曜から火曜に変える」は、カレンダーを ⟨2⟩ つ作って呼び分けると、切り替え日をまた",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "は「周期を数え始める日」という ⟨1⟩ つの意味に限定しています（隔週では",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- は ⟨2⟩ 以上（1 は毎週と同じ）、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- は 2 以上（⟨1⟩ は毎週と同じ）、 は 2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "1 は毎週と同じ）、 は ⟨2⟩ 以上（上限は前の項目）、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "前の項目）、 は ⟨1⟩〜 の重複のない配列で、空",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "です。位置を ⟨1⟩ 始まりにしたのは、このライブラリの位置",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "）がすべて ⟨1⟩ 始まりで、0 始まりは読み違いを招くた",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "）がすべて 1 始まりで、⟨0⟩ 始まりは読み違いを招くためです",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 交替制（⟨4⟩ 勤 2 休）や 10 日に 1 度の点",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 交替制（4 勤 ⟨2⟩ 休）や 10 日に 1 度の点検日は、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 交替制（4 勤 2 休）や ⟨10⟩ 日に 1 度の点検日は、7 日周期の規",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "交替制（4 勤 2 休）や 10 日に ⟨1⟩ 度の点検日は、7 日周期の規則では書け",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "休）や 10 日に 1 度の点検日は、⟨7⟩ 日周期の規則では書けないので",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨15⟩. 祝日に従属する規則（祝日・祝日の翌日",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "くと「祝日と書いた曜日が続く塊（祝日を ⟨1⟩ 日以上含む）の前後の日」になります（祝",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "の規則は「祝日の上」の段階（11 番の ⟨4⟩）で判定し、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "れかを見る案は、「こどもの日の前日」が ⟨5⟩ 月 2 日になるなど意図とずれる結果を",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "る案は、「こどもの日の前日」が 5 月 ⟨2⟩ 日になるなど意図とずれる結果を黙って返",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "日の翌日は休館。土日なら開館」のように、⟨2⟩ 条件の論理積（AND）を 1 つの規則",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "のように、2 条件の論理積（AND）を ⟨1⟩ つの規則で表すためのもので、曜日の規則",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨16⟩. 第 n 営業日の規則（月・週）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "（営業日か）と同じ語が ⟨2⟩ つの意味を持たないようにするためです。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 週は から ⟨7⟩ 日間で、 は必須",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨17⟩. 対応年の外と、未確定の祝日のガード",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "例外を投げる箇所は、祝日を引く内部の ⟨1⟩ つの経路（公開のメソッドと判定のすべて",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "投げない場合は、次の ⟨2⟩ つです。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨18⟩. カレンダーの合成は作成済みのカレンダ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 設定を結合して ⟨1⟩ つのカレンダーを作ると、片方の臨時営業",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "して返します（入れ子でない合成では長さ ⟨1⟩ で、先頭の値が",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "理が必要になるため採用しません。理由を ⟨1⟩ つの値にまとめるよりも役に立つためです",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "（方針は各カレンダーのもの。17 番）。⟨1⟩ つのカレンダーの提供元の和集合（24",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "集合（24 番。同じ日付は先の提供元の ⟨1⟩ 件）と同じ決まりにして、その日の祝日を",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "件）と同じ決まりにして、その日の祝日を ⟨1⟩ つに決めるためです。包んで祝日を除いた",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨19⟩. 判定の理由と、決めた設定の位置",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨20⟩. スケジュールから営業日カレンダーを作",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "のオーバーロードにしなかったのは、第 ⟨1⟩ 引数の形で分岐すると型が複雑になり、設",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨21⟩. 日付の調整は方法を必ず指定し、「最も",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "定値を持ちません。方法は金融で使われる ⟨4⟩ つ（following・precedi",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨22⟩. 期間の扱い:",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "の日数で、逆順は負の値、同じ日は ⟨0⟩ です。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "の は整数で、⟨0⟩ は同じ日、負は前の日です。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨23⟩. 締め日と締め期間",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "は末日に読み替えます。読み替えは内部の ⟨1⟩ か所に置き、両方の関数が使います。利用",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "ます。利用者が期間を自分で組み立てると、⟨2⟩ 月の 30 日締めの境界でずれるためで",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "者が期間を自分で組み立てると、2 月の ⟨30⟩ 日締めの境界でずれるためです",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "と同じ形にします（日付の期間の語彙を ⟨1⟩ つに保つ）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 性質のテストで、締め日 ⟨1⟩〜31・−1 と 4 つの方法について、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 性質のテストで、締め日 1〜31・−⟨1⟩ と 4 つの方法について、期間が隙間や",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "のテストで、締め日 1〜31・−1 と ⟨4⟩ つの方法について、期間が隙間や重複なく",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨41⟩. 探索の上限と、見つからないときの例外",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "と営業日を考慮した締め日）は、⟨1⟩ 回の探索ごとに",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 既定の 3,660 日は約 ⟨10⟩ 年で、長期の休業（改装・休校）を越えて",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 上限は ⟨1⟩ 回の探索ごとで、合計の日数ではありませ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "は営業日を ⟨1⟩ 日進めるごとに探すので、3,660 日",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "の ⟨1⟩ 日ごとの探索は、翌日（前を探すときは前",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "、 が ⟨0⟩ なら",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨24⟩. 提供元の契約と検証。祝日データは実行",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "に ⟨1⟩ つ、または配列で複数渡します（省略する",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "て狂うのを防ぐためです。検証は年ごとに ⟨1⟩ 回なので、速さにはほぼ影響しません。契",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "になります。同じ提供元のオブジェクトは ⟨1⟩ 回だけ数え、同じ日付に祝日のある提供元",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "の の判定を、その日の ⟨1⟩ つの祝日で決めるためです",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨25⟩. 祝日の識別子",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "「成人の日とその振替」を ⟨1⟩ つで書け、当日だけなら",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・ ）。導出は最初の ⟨1⟩ 回だけで、以後 が変",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "（英日）の ⟨1⟩ か所だけに書きます",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "は正当です（分かれた振替休日、旧正月の ⟨2⟩ 日）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨26⟩. 提供元を書くための関数（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 同じ計算を ⟨1⟩ か所に置き、利用者に再実装させないため",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "翌日も祝日ならさらに翌日」「同じ週末の ⟨2⟩ つの祝日」という連鎖を持ち、境界で誤り",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "の連邦祝日のように向きが分かれる規則を ⟨1⟩ 回の呼び出しで書けるためです。国に固有",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "数の国の提供元で使える計算を置く場所で、⟨1⟩ つの国の法令にしかない規則は、その国の",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "の は ⟨1⟩〜5 と -1（最後）だけです。祝日の定",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "が見えるまで足しません。その月にない第 ⟨5⟩ 曜日は",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "。暦日がグレゴリオ暦で一貫しているので、⟨1582⟩ 年より前もさかのぼって計算する。正教会",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "。振替日は前後の年に移ることがあります（⟨12⟩ 月 31 日の振替日が翌年の 1 月",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "前後の年に移ることがあります（12 月 ⟨31⟩ 日の振替日が翌年の 1 月 1 日にな",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "す（12 月 31 日の振替日が翌年の ⟨1⟩ 月 1 日になる場合と、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "月 31 日の振替日が翌年の 1 月 ⟨1⟩ 日になる場合と、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "る場合と、 で ⟨1⟩ 月 1 日の振替日が前年の 12 月",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "、 で 1 月 ⟨1⟩ 日の振替日が前年の 12 月 31 日",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "で 1 月 1 日の振替日が前年の ⟨12⟩ 月 31 日になる場合）。その場合に、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "月 1 日の振替日が前年の 12 月 ⟨31⟩ 日になる場合）。その場合に、提供元の",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨27⟩. 祝日データの持ち方と、国の選び方",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 提供元は ⟨1⟩ 日に 1 件を返します（24 番）。2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 提供元は 1 日に ⟨1⟩ 件を返します（24 番）。2 つの祝日",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "1 日に 1 件を返します（24 番）。⟨2⟩ つの祝日が同じ日に当たる年（フランスの",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "年（フランスの Ascension と ⟨5⟩ 月 1 日など）は、照合対象の公式デー",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "ンスの Ascension と 5 月 ⟨1⟩ 日など）は、照合対象の公式データに合わ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "ど）は、照合対象の公式データに合わせて ⟨1⟩ 件を選び、選ばなかったほうの祝日を",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "日が違う国は、地域ごとの提供元にします。⟨4⟩ か国目を選定した際に見送った候補: 香",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "った候補: 香港（公式の JSON は ⟨2023⟩ 年分までしか遡れず、それより前は官報で",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "い）。フランスは公式の JSON で約 ⟨26⟩ 年分を照合でき、規則で計算でき、振替も",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "計算でき、振替も年ごとの告示もないので ⟨3⟩ 条件をすべて満たしました。次の国を検討",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨28⟩. 英国の提供元",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "nk holidays は、地域ごとの ⟨4⟩ つの提供元（ ・",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 規則は ⟨1971⟩ 年の Banking and Fina",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "が正）。振替日の割り当てが規則と違う年（⟨2023⟩ 年の Scotland など）は公表に",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨29⟩. 公式データの監視",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 英国の臨時の祝日は ⟨10⟩ 日ほど前に発表されることがあり、年に",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "日ほど前に発表されることがあり、年に ⟨1⟩ 度の確認では間に合いません。日本でも、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "監視が止まっても気付かない状態を防ぐ）。⟨60⟩ 日動きのないリポジトリで定期実行が止ま",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨30⟩. 規則の診断は例外を投げず、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "の ⟨1⟩ 行で設定を守れます。設定の誤りは結果で",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "ます。設定の誤りは結果で返し、引数（第 ⟨2⟩ 引数）の誤りは例外です。診断が調べる対",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "例外です。診断が調べる対象は設定で、第 ⟨2⟩ 引数は診断の呼び方のためです（呼び方の",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "を使うと全日を調べるため数十ミリ秒から ⟨1⟩ 秒ほど（規則が多いほど長い）かかる開発",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨31⟩. 規則どうしの関係の診断（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "数百年先や暦日の範囲の端（1000 年・⟨9999⟩ 年）で規則どうしの関係を確かめる実用上",
+      "problem": "事実（calendar range: last year）と同じ値",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "に取り除き、 は ⟨1⟩ つずつ（毎年の月日と繰り返しの規則を配",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "がなくなるまで繰り返します（配列の順に ⟨1⟩ 回走査するだけでは、後の規則を外すと前",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "的なので、結果も決定的です（30 番）。⟨1⟩ 回の走査で 1 件以上取り除かなければ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "決定的です（30 番）。1 回の走査で ⟨1⟩ 件以上取り除かなければ終わるので、走査",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・繰り返しの規則・個別の日付）の数 + ⟨1⟩ を超えません（超えたら例外にして、作り",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "- 「その規則を ⟨1⟩ つだけ外したら」の判定（単独除去）は退",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "）は退けました。単独で取り除ける規則が ⟨2⟩ つあっても、両方を取り除くと結果が変わ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "が変わる場合があるためです。同じ規則を ⟨2⟩ つ書いた設定では、後が",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "の ⟨3⟩ つの規則では、前の 2 つがそれぞれ単",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "の 3 つの規則では、前の ⟨2⟩ つがそれぞれ単独では取り除けますが、両",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "り先に当たるため）。利用者は出た規則を ⟨1⟩ つずつ外して診断をやり直す必要があり、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "日は日付 1 つにつき 86 日までで、⟨9999⟩ 年まで続く日付でも同じ）。走査の範囲で",
+      "problem": "事実（calendar range: last year）と同じ値",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "ます。週の規則では、有効期間 ∩ 窓に ⟨1⟩ 日でも含まれる週（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "まる日を含む週を対象にします。その週の ⟨7⟩ 日が属する月のいずれかで基準が例外を投",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "れかで基準が例外を投げる場合、その週の ⟨7⟩ 日すべてを U に含めます。U はこれ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨32⟩. バージョンの区分の理由",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "出しを止める変更（6 番）を区分の表の ⟨2⟩ 行目に置くのは、利用者の作業が要るため",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨33⟩. 互換性の約束の理由",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨34⟩. （40 番に統合。RELEASING",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨35⟩. （40 番に統合。RELEASING",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨36⟩. （40 番に統合。RELEASING",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": ".md「品質の仕組みの理由」の「規則を ⟨1⟩ か所に書く」） #2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨37⟩. （40 番に統合。RELEASING",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨40⟩. 品質の仕組みの理由は RELEASI",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "）の ⟨1⟩ 行に書いてから入れます（以前は、この文",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "RELEASING.md の節）」の ⟨1⟩ 行にし、番号は振り直しません（ほかのフ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨38⟩. 文書の構成: README は入口、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "対して重い）。利用者が読む文書の種類が ⟨3⟩〜4 種類を超えたら、改めて考えます",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "て重い）。利用者が読む文書の種類が 3〜⟨4⟩ 種類を超えたら、改めて考えます",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "### ⟨39⟩. （40 番に統合。RELEASING",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨1⟩ | 1 | 1",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 1 | ⟨1⟩ | 15 | 2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "1 | 1 | ⟨15⟩ | 2・30・31 | 29",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "1 | 15 | ⟨2⟩・30・31 | 29 | 6・",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 15 | 2・⟨30⟩・31 | 29 | 6・7・1",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 15 | 2・30・⟨31⟩ | 29 | 6・7・19・2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "15 | 2・30・31 | ⟨29⟩ | 6・7・19・22・35・",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "2・30・31 | 29 | ⟨6⟩・7・19・22・35・38 | 43",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・30・31 | 29 | 6・⟨7⟩・19・22・35・38 | 43",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "0・31 | 29 | 6・7・⟨19⟩・22・35・38 | 43 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "29 | 6・7・19・22・⟨35⟩・38 | 43 | 6・15・",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 6・7・19・22・35・⟨38⟩ | 43 | 6・15・18・",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 6・7・19・22・35・38 | ⟨43⟩ | 6・15・18・26・31",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "22・35・38 | 43 | ⟨6⟩・15・18・26・31・33・35 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・35・38 | 43 | 6・⟨15⟩・18・26・31・33・35 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・38 | 43 | 6・15・⟨18⟩・26・31・33・35 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 43 | 6・15・18・⟨26⟩・31・33・35 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "43 | 6・15・18・26・⟨31⟩・33・35 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 6・15・18・26・31・⟨33⟩・35 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 6・15・18・26・31・33・⟨35⟩ |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨2⟩ | 2 | 1",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 2 | ⟨2⟩ | 16 | 1",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "2 | 2 | ⟨16⟩ | 1・21 | 30",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "2 | 16 | ⟨1⟩・21 | 30 | 1",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 16 | 1・⟨21⟩ | 30 | 14",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "16 | 1・21 | ⟨30⟩ | 14",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "1・21 | 30 | ⟨14⟩ |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨44⟩ | 17・27・29・30",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 44 | ⟨17⟩・27・29・30",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 44 | 17・⟨27⟩・29・30 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 44 | 17・27・⟨29⟩・30 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 44 | 17・27・29・⟨30⟩ |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨3⟩ | 3 | 1",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 3 | ⟨3⟩ | 17 | 2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "3 | 3 | ⟨17⟩ | 27・28 | 31",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "3 | 17 | ⟨27⟩・28 | 31 | 9・",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 17 | 27・⟨28⟩ | 31 | 9・22",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "17 | 27・28 | ⟨31⟩ | 9・22",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "27・28 | 31 | ⟨9⟩・22 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・28 | 31 | 9・⟨22⟩ | 45",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "22 | ⟨45⟩ | 38・39",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 45 | ⟨38⟩・39",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 45 | 38・⟨39⟩",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨4⟩ | 8・10 | 18",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 4 | ⟨8⟩・10 | 18 | 27",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 4 | 8・⟨10⟩ | 18 | 27・28",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "4 | 8・10 | ⟨18⟩ | 27・28 | 32",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "8・10 | 18 | ⟨27⟩・28 | 32 | 7・",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "10 | 18 | 27・⟨28⟩ | 32 | 7・33",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "18 | 27・28 | ⟨32⟩ | 7・33",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "27・28 | 32 | ⟨7⟩・33 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・28 | 32 | 7・⟨33⟩ | 46",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "33 | ⟨46⟩ | 15・25・26・29・3",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 46 | ⟨15⟩・25・26・29・31・32 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 46 | 15・⟨25⟩・26・29・31・32 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 46 | 15・25・⟨26⟩・29・31・32 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 46 | 15・25・26・⟨29⟩・31・32 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "6 | 15・25・26・29・⟨31⟩・32 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 15・25・26・29・31・⟨32⟩ |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨5⟩ | 4 | 1",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 5 | ⟨4⟩ | 19 | 2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "5 | 4 | ⟨19⟩ | 29 | 3",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "4 | 19 | ⟨29⟩ | 33 | 6",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "9 | 29 | ⟨33⟩ | 6・15・31",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "9 | 33 | ⟨6⟩・15・31 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 33 | 6・⟨15⟩・31 | 47",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 33 | 6・15・⟨31⟩ | 47",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・15・31 | ⟨47⟩ | 13・16・29",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 47 | ⟨13⟩・16・29",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 47 | 13・⟨16⟩・29 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 47 | 13・16・⟨29⟩ |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨6⟩ | 24 | 2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 6 | ⟨24⟩ | 20 | 32",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "6 | 24 | ⟨20⟩ | 32 | 3",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "24 | 20 | ⟨32⟩ | 34 | 1",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "0 | 32 | ⟨34⟩ | 17・18",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "2 | 34 | ⟨17⟩・18 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 34 | 17・⟨18⟩ | 48",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・18 | ⟨48⟩ | 27・29",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 48 | ⟨27⟩・29",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 48 | 27・⟨29⟩",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨7⟩ | 24・28 | 21",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 7 | ⟨24⟩・28 | 21 | 28",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 7 | 24・⟨28⟩ | 21 | 28",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "7 | 24・28 | ⟨21⟩ | 28 | 3",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "24・28 | 21 | ⟨28⟩ | 35 | 1",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "1 | 28 | ⟨35⟩ | 15・31",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "8 | 35 | ⟨15⟩・31 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 35 | 15・⟨31⟩ | 49",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・31 | ⟨49⟩ | 27・28",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 49 | ⟨27⟩・28",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 49 | 27・⟨28⟩",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨8⟩ | 5 | 2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 8 | ⟨5⟩ | 22 | 3",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "8 | 5 | ⟨22⟩ | 38・39 | 36",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "5 | 22 | ⟨38⟩・39 | 36 | 10",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 22 | 38・⟨39⟩ | 36 | 10・19",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "22 | 38・39 | ⟨36⟩ | 10・19",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "38・39 | 36 | ⟨10⟩・19 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "39 | 36 | 10・⟨19⟩ | 50",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・19 | ⟨50⟩ | 36",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 50 | ⟨36⟩",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨9⟩ | 24 | 2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 9 | ⟨24⟩ | 23 | 35",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "9 | 24 | ⟨23⟩ | 35 | 3",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "24 | 23 | ⟨35⟩ | 37 | 9",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "3 | 35 | ⟨37⟩ | 9・33・37",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "5 | 37 | ⟨9⟩・33・37 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 37 | 9・⟨33⟩・37 | 51",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 37 | 9・33・⟨37⟩ | 51",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・33・37 | ⟨51⟩ | 37・39",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 51 | ⟨37⟩・39",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 51 | 37・⟨39⟩",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨10⟩ | 34 | 24",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 10 | ⟨34⟩ | 24 | 35",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "10 | 34 | ⟨24⟩ | 35 | 3",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "34 | 24 | ⟨35⟩ | 38 | 4",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "4 | 35 | ⟨38⟩ | 4・20・35",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "5 | 38 | ⟨4⟩・20・35 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 38 | 4・⟨20⟩・35 | 52",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 38 | 4・20・⟨35⟩ | 52",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "・20・35 | ⟨52⟩ | 32・36",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 52 | ⟨32⟩・36",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 52 | 32・⟨36⟩",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨11⟩ | 34 | 25",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 11 | ⟨34⟩ | 25 | 35",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "11 | 34 | ⟨25⟩ | 35 | 3",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "34 | 25 | ⟨35⟩ | 39 | 2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "5 | 35 | ⟨39⟩ | 23",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "5 | 39 | ⟨23⟩ |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨53⟩ | 11・13・14・15・3",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 53 | ⟨11⟩・13・14・15・31・33 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 53 | 11・⟨13⟩・14・15・31・33 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 53 | 11・13・⟨14⟩・15・31・33 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 53 | 11・13・14・⟨15⟩・31・33 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "3 | 11・13・14・15・⟨31⟩・33 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 11・13・14・15・31・⟨33⟩ |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨12⟩ | 11 | 26",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 12 | ⟨11⟩ | 26 | 35",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "12 | 11 | ⟨26⟩ | 35 | 4",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "11 | 26 | ⟨35⟩ | 40 | 7",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "6 | 35 | ⟨40⟩ | 7",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "5 | 40 | ⟨7⟩",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨54⟩ | 6・9・10・16・17・",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 54 | ⟨6⟩・9・10・16・17・31",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 54 | 6・⟨9⟩・10・16・17・31 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 54 | 6・9・⟨10⟩・16・17・31 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 54 | 6・9・10・⟨16⟩・17・31 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "54 | 6・9・10・16・⟨17⟩・31 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 6・9・10・16・17・⟨31⟩ |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨13⟩ | 12 | 27",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 13 | ⟨12⟩ | 27 | 39",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "13 | 12 | ⟨27⟩ | 39 | 4",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "12 | 27 | ⟨39⟩ | 41 | 1",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "7 | 39 | ⟨41⟩ | 15・23・31",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "9 | 41 | ⟨15⟩・23・31 | 5",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 41 | 15・⟨23⟩・31 | 55",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 41 | 15・23・⟨31⟩ | 55",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "5・23・31 | ⟨55⟩ | 32",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 55 | ⟨32⟩",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| ⟨14⟩ | 13 | 28",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 14 | ⟨13⟩ | 28 | 29",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "14 | 13 | ⟨28⟩ | 29 | 4",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "13 | 28 | ⟨29⟩ | 42 | 5",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "8 | 29 | ⟨42⟩ | 5・6・10・32",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "9 | 42 | ⟨5⟩・6・10・32 | 5",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 42 | 5・⟨6⟩・10・32 | 56",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 42 | 5・6・⟨10⟩・32 | 56",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 42 | 5・6・10・⟨32⟩ | 56 |",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "5・6・10・32 | ⟨56⟩ | 37",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/decisions.md",
+      "at": "| 56 | ⟨37⟩",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "- **⟨31⟩ 日を超えて続く祝日を返す自作の提供元と",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "では例外が出なくなり、Node.js ⟨26⟩・Chrome・Edge でも",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "が増える設定があります。出た規則を ⟨1⟩ つずつ外して診断をやり直す手順は要りま",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "る既存の API はありません（英国の ⟨4⟩ つの提供元の対応年を 1974 年まで",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "せん（英国の 4 つの提供元の対応年を ⟨1974⟩ 年まで広げた）。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "が ⟨2012⟩ → 1974",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "が 2012 → ⟨1974⟩",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "| ⟨1974⟩〜2011 年の日付が",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "| 1974〜⟨2011⟩ 年の日付が",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "| ⟨1974⟩〜2011 年の振替日の名称・",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "| 1974〜⟨2011⟩ 年の振替日の名称・ が今の",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "年がある | でその年の ⟨12⟩ 月 27・28 日や Scotland",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "| でその年の 12 月 ⟨27⟩・28 日や Scotland の 1",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "でその年の 12 月 27・⟨28⟩ 日や Scotland の 1 月 3",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "27・28 日や Scotland の ⟨1⟩ 月 3・4 日を指す場合は、ガイドの英",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "8 日や Scotland の 1 月 ⟨3⟩・4 日を指す場合は、ガイドの英国の節の",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "日や Scotland の 1 月 3・⟨4⟩ 日を指す場合は、ガイドの英国の節の説明",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "、診断の第 ⟨2⟩ 引数 、サブパス",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "日時の文字列の区切りが ⟨1⟩ 点変わります。ほかは動作が変わりません",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "の の扱いが ⟨1⟩ 点変わります。ほかは動作が変わりません",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "Error になる（これまでは暦日を ⟨0⟩ 時として扱い、締め時刻が黙って無視され",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "- 同じ値が定数と提供元の項目の ⟨2⟩ 経路にあり、英国は 4 つの提供元に",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "提供元の項目の 2 経路にあり、英国は ⟨4⟩ つの提供元に 1 組の定数という歪みが",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "経路にあり、英国は 4 つの提供元に ⟨1⟩ 組の定数という歪みがあったため、提供元",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "・ルートの関数・カレンダーのメソッドの ⟨3⟩ 経路にあり、国ごとの関数は日本だけの特",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/migration.md",
+      "at": "対応物がない）だったため、国に依らない ⟨2⟩ 経路に集約します（decisions.",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "に書き、同じ内容を ⟨2⟩ か所に記載しません（「品質の仕組みの理",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "せん（「品質の仕組みの理由」の「規則を ⟨1⟩ か所に書く」）。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": ": は手元の ⟨1⟩ コアで 5 分、CI の全件は 1 ジ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "は手元の 1 コアで ⟨5⟩ 分、CI の全件は 1 ジョブ 10",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "の 1 コアで 5 分、CI の全件は ⟨1⟩ ジョブ 10 分。決まりとして守る時間",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "で 5 分、CI の全件は 1 ジョブ ⟨10⟩ 分。決まりとして守る時間（「品質の仕組",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "の違い、CI のジョブの時間が中央値の ⟨1.5⟩ 倍を超えたこと）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "変更が ⟨2⟩ つ以上の行に当たるときは、バージョンの",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "は、利用者のコードや結果が壊れうるなら ⟨1⟩ 行目として扱う。この表が区分の唯一の判",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "**約束している例外をやめる変更**は、⟨3⟩ 行目（機能の追加）です。「例外が減る向",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "ッチバージョンで結果が変わるのは、この ⟨2⟩ つだけです。マイナーバージョンでは、規",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "）にし、少なくとも ⟨1⟩ つのマイナーバージョンのあいだ残します",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨3⟩. 旧名を書いたテスト（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨6⟩. README（英日）の非推奨の定数の",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨1⟩.",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨2⟩. 差分がなければ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨3⟩.",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "（例: ⟨2028⟩）と （例:",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨4⟩. 春分・秋分の日が近似式と食い違ってい",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨5⟩. CHANGELOG の **Data",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "| フィクスチャの更新が必要。上の ⟨2⟩ つと同じコミットで更新する",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨1⟩. #2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨2⟩.",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨3⟩. #2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨4⟩. 1 つのコミットにまとめ、CHANG",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "4. ⟨1⟩ つのコミットにまとめ、CHANGELO",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨5⟩. 公開したら issue を閉じる",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": ".fr のデータにそれぞれ架空の祝日を ⟨1⟩ 件足して照合するので、ラベル",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "が付いた issue が ⟨4⟩ つ作られ、実行は失敗になります（想定ど",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "なく、変更が生じるのは法改正時だけです（⟨2025⟩ 年 7 月には政府が Lundi de",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "じるのは法改正時だけです（2025 年 ⟨7⟩ 月には政府が Lundi de Pâq",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "が Lundi de Pâques と ⟨8⟩ mai を祝日から外す案を示し、実現し",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "ートで、Licence Ouverte ⟨2.0⟩）と照合し、差分があればラベル",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "ssue を立てます。JSON は過去 ⟨20⟩ 年分・未来 5 年分を対象に公開され、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "す。JSON は過去 20 年分・未来 ⟨5⟩ 年分を対象に公開され、対象期間は毎年",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "年分を対象に公開され、対象期間は毎年 ⟨1⟩ 月に 1 年分ずつ移動します。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "象に公開され、対象期間は毎年 1 月に ⟨1⟩ 年分ずつ移動します。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "data.gouv.fr | 毎年 ⟨1⟩ 月に対象期間が移動したとき（古い年が消",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨1⟩. #3",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨2⟩. 法改正なら Légifrance（<",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨3⟩. #3",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨4⟩. 法改正の反映は 1 つのコミットにま",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "4. 法改正の反映は ⟨1⟩ つのコミットにまとめ、CHANGELO",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨5⟩. 公開したら issue を閉じる #2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "の表で管理します。翌年の祝日は ⟨4⟩〜7 月ごろに告示され、Hari Ray",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "の表で管理します。翌年の祝日は 4〜⟨7⟩ 月ごろに告示され、Hari Raya",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "data.gov.sg のコレクション ⟨691⟩（MOM）と照合し、差分があればラベル",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "）**です。data.gov.sg の ⟨2022⟩ 年分は改定後の告示と食い違っており（フ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨1⟩. #4",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨2⟩. MOM の報道発表（<https:/",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨3⟩. #4",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨4⟩. 1 つのコミットにまとめ、CHANG #2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "4. ⟨1⟩ つのコミットにまとめ、CHANGELO #2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨5⟩. 公開したら issue を閉じる #3",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "行されませんでした。そこで、監視は次の ⟨3⟩ つで支えます（decisions.md",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "data-watch だけ。期限を設け（⟨1⟩ 年など）、切れる前に作り直して cro",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "ッダーを差し替える（切れると呼び出しが ⟨401⟩ で失敗し、cron-job.org の",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "種類は Simple、Period は ⟨1⟩ day、Grace は 6 hours",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "iod は 1 day、Grace は ⟨6⟩ hours（最後のハートビートから 3",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "6 hours（最後のハートビートから ⟨30⟩ 時間以内に次のハートビートが届かなけれ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "監視のワークフローは、リポジトリに ⟨60⟩ 日間動きがないと GitHub が定期",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨1⟩. 偽の ・ を作る",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨2⟩. ステップの名前を指定して、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "のシェルを抽出する（行頭のインデント ⟨10⟩ 文字分を外す）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨3⟩. 経路ごとに、ステップが読む環境変数を",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "が （終了コード ⟨0⟩ 以外）のとき、失敗のステップはどれかの",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨4⟩. 確かめる経路と、期待（今の data",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "| すべて一致（⟨0⟩）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "| 差分あり（⟨1⟩）・開いている issue なし",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "分あり・開いている issue があり、⟨1⟩ 行目のほかは本文が同じ | ラベルを作",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "| 取得・解析の失敗（⟨2⟩）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "ee the … issue)」。差分（⟨1⟩）は「… differ from the",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "って合格になる確認は作りません。照合が ⟨0⟩ 件・対象が見つからない・実行環境に必要",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "ます（「品質の仕組みの理由」の「規則を ⟨1⟩ か所に書く」）。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "を ⟨2⟩ 段で実行し、 はコメントを除",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "残す（「品質の仕組みの理由」の「規則を ⟨1⟩ か所に書く」）。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "号は、その項目の扱いを決めている決定を ⟨1⟩ つ書く。項目を持つ公開の型は、入力か結",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "する（「品質の仕組みの理由」の「規則を ⟨1⟩ か所に書く」）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "）、棚卸しの ⟨100⟩ 件に 1 件の抜き出し（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "）、棚卸しの 100 件に ⟨1⟩ 件の抜き出し（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "ジョブ（⟨4⟩ つに分ける。どの分も、表の条件をすべて",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "）。関係ごとに試した設定の数を出し、⟨0⟩ 件なら失敗にする。全件は",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "終わる箇所は、個別の仕組み（オラクルの ⟨0⟩ 件の検査、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "行が出ても失敗）を確かめてから、誤りを ⟨1⟩ つずつ入れて、終了コード 0 以外と、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "、誤りを 1 つずつ入れて、終了コード ⟨0⟩ 以外と、検査が誤りの理由として出す文を",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "失敗にする。診断にかけた設定の数を出し、⟨0⟩ 件なら失敗にする",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "じジョブ（分けたジョブは同じ分）の直近 ⟨3⟩ 回の main の成功した実行の中央値",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "main の成功した実行の中央値と比べ、⟨1.5⟩ 倍を超えたら Job Summary",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "注意を出す（失敗にしない）。比べる値が ⟨3⟩ 回に満たないときと、取得に失敗したとき",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "の一時的な失敗（5xx・通信の失敗）は、⟨10⟩ 秒待って 1 回だけ再試行してから失敗",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "5xx・通信の失敗）は、10 秒待って ⟨1⟩ 回だけ再試行してから失敗とする。待ちは",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "の提供元を、対応年が重なるすべての年で ⟨1⟩ 日ずつ比べる（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "sions.md の 31 番の定義の ⟨1⟩ か所ずつにだけ書く（定数と文書の定義の",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "とガイドの ⟨1⟩ か所ずつに書き、ほかはそこを指す",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "イルから照らし直せる）。被覆を取ると約 ⟨2⟩ 倍かかるので、実行を性質のテストの 2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "2 倍かかるので、実行を性質のテストの ⟨2⟩ つと棚卸しのグループごとに分け、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "（⟨7⟩ つの分）が被覆のファイルを作り、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "の行列の Node.js ⟨22⟩ と同じバージョンで動かす。上げるときは",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "・外）の組で数え、表で外していない組が ⟨0⟩ 件なら失敗する。外した組は、理由が空・",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "を組み合わせた乱数の設定で、約束の ⟨2⟩ つを直接確かめる（ のある",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "が出た設定（ ）が ⟨1⟩ つでもあれば失敗。全件で、取り除いて比",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "を確かめた設定が ⟨0⟩ 件でも失敗。全件では、仕様（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "の一覧と照らす（一覧の条件が ⟨0⟩ 件でも、一覧にない条件が出ても失敗。仕",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "） | は ⟨100⟩ 件に 1 件の抜き出し（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "は 100 件に ⟨1⟩ 件の抜き出し（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "（ で ⟨4⟩ つに分ける）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "棚卸しの設定で、31 番の文から作った ⟨3⟩ つの主張を確かめる（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "専用（ 。⟨10⟩ の分）。 では",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "では動かさない（全件で約 ⟨50⟩ 分の CPU 時間がかかり、抜き出しを",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "PU 時間がかかり、抜き出しを入れると ⟨1⟩ コアの時間の上限に近づくため）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "| 公開の手順の ⟨4⟩ と、リリースのワークフロー（ステージの",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "を足すとき」の 5）を理由に減らさない。⟨1⟩ ジョブ 10 分を超えるときは、ジョブ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "の 5）を理由に減らさない。1 ジョブ ⟨10⟩ 分を超えるときは、ジョブを分ける。減ら",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "次元の表にない次元（基準のカレンダーの ⟨2⟩ 段より深い入れ子、毎年の月日の有効期間",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "、UTC のほかのタイムゾーン、⟨3⟩ つ以上の提供元など）だけで起きる誤りは",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "の題名は、関数の仕様（TSDoc）の ⟨1⟩ つの文にする（英語）。既存のテスト（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "行。行の文と、届かない理由を事実で書く。⟨1⟩ 行に 1 件）と、 （そ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "と、届かない理由を事実で書く。1 行に ⟨1⟩ 件）と、 （その関数だけ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "トを書けない関数。理由を事実で書く）の ⟨2⟩ つの場合だけ。 （これ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨2⟩. 最適化した判定には、素朴な定義のオラ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨3⟩. 通常のテストでは再現できない例外経路",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨4⟩. 新しい品質の仕組みは、目的（何を防ぐ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "）の ⟨1⟩ 行に書いてから入れ、続く理由は「品質の",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨6⟩. CI の全件を動かすジョブは、ジョブ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "じジョブ（分けたジョブは同じ分）の直近 ⟨3⟩ 回の main の成功した実行の中央値 #2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "main の成功した実行の中央値と比べ、⟨1.5⟩ 倍を超えたら Job Summary #2",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "ない）。比べる値が取れないとき（実行が ⟨3⟩ 回に満たない、取得に失敗した）は、比べ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "に出す。各ジョブの中央値は時間の上限の ⟨6⟩ 割以下に保ち、超えたら分ける数を見直す",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "割以下に保ち、超えたら分ける数を見直す（⟨6⟩ 割以下なら、1.5 倍の注意が時間の上",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "えたら分ける数を見直す（6 割以下なら、⟨1.5⟩ 倍の注意が時間の上限より先に出る。分け",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "の重さを変えた直後は、変えた後の実行が ⟨3⟩ 回そろってから判断する）。注意が出たら",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "ら判断する）。注意が出たら、注意の出た ⟨1⟩ つのジョブ（分けたジョブはその 1 つ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "た 1 つのジョブ（分けたジョブはその ⟨1⟩ つの分）だけを、手元で前のバージョンと",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "）だけを、手元で前のバージョンと交互に ⟨3⟩ 回ずつ測り（A B A B A B）、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "更を確かめる。時間の上限を超えるときは ⟨5⟩ に進む",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨8⟩. テスト・検査は、守る対象に誤りを 1",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "8. テスト・検査は、守る対象に誤りを ⟨1⟩ つ入れて、失敗することを確かめてから入",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "から入れる。コードは、比べ方・境界の ±⟨1⟩・真偽・数値・文の 1 つを変える。メッ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "比べ方・境界の ±1・真偽・数値・文の ⟨1⟩ つを変える。メッセージは、文の 1 文",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "の 1 つを変える。メッセージは、文の ⟨1⟩ 文字と、埋め込む値を変える。文書は、名",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "と、埋め込む値を変える。文書は、名前の ⟨1⟩ 文字と、事実の数字を変える。取り込みの",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "いことを確かめた入力と結果を書く（今の ⟨3⟩ つの表の「理由」と同じ扱い。表を変える",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "。道具が変えるところのない文（変え方が ⟨1⟩ つも当たらない文）の数も出すので、その",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "- タイムゾーンを変えたテストを ⟨4⟩ ゾーンから 2 ゾーン（UTC より遅",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "ゾーンを変えたテストを 4 ゾーンから ⟨2⟩ ゾーン（UTC より遅い Americ",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "UTC との差の向きで変わるので、両側 ⟨1⟩ つずつで足ります（UTC は既定の実行",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "### 規則を ⟨1⟩ か所に書く",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "- **同じ規則を ⟨2⟩ か所に書きません。** バージョンの区",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "メントからは節名または番号で参照します。⟨2⟩ か所に書くと、片方だけが直って食い違う",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "同じ理由で、乱数のテストの生成器は目録 ⟨1⟩ つにまとめ、公開の型と突き合わせます",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "- 退けた案: リリースの前に ⟨1⟩ 回、規模を大きくして比べる。見本の数は",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "されることを確かめている。それでも上の ⟨50⟩ か所は通った）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "の全部を毎回測る（この数の測りに、⟨2⟩ コアで数十時間かかる。変えた行だけなら",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "コアで数十時間かかる。変えた行だけなら、⟨100⟩ 行で約 20 分）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "かる。変えた行だけなら、100 行で約 ⟨20⟩ 分）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "- 地の文の数字は、数え言葉（「⟨1⟩ つ」「第 3 水曜」）と、事実の数字（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "の文の数字は、数え言葉（「1 つ」「第 ⟨3⟩ 水曜」）と、事実の数字（年、上限、既定",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨1⟩. の",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨2⟩. の",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨3⟩. が通ること",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨4⟩. タグを付ける前に、文章の主張と CI",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "が終了コード ⟨0⟩ であること（確かめていないことの表に、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨6⟩. ワークフローが、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨7⟩. npm のパッケージページの **S",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "RELEASING.md",
+      "at": "⟨8⟩.",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/development-log.md",
+      "at": "更（公開物の変わらない変更）の記録です。⟨1⟩ 項目 1 行で、何を足した・やめた・変",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/development-log.md",
+      "at": "の変わらない変更）の記録です。1 項目 ⟨1⟩ 行で、何を足した・やめた・変えたかと、",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/development-log.md",
+      "at": "・ ・ を ⟨1⟩ 回ずつ読む関数（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/development-log.md",
+      "at": "に ⟨4⟩ 行を足して固定した）。",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/development-log.md",
+      "at": "になる）。 は ⟨1⟩ 回読み、確かめた値をメッセージにも使う",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/development-log.md",
+      "at": "・ は変えない（⟨2⟩ 回目に読んだ値を",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/development-log.md",
+      "at": "則の : 配列を ⟨1⟩ 回写し、写しを確かめて集合を作る。規則",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/development-log.md",
+      "at": "を探す前に ⟨1⟩ 回写し、探すのも集合を作るのも同じ写し",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/development-log.md",
+      "at": "ジェクトでないときの空の設定を作る行の ⟨1⟩ 行を消した（",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/development-log.md",
+      "at": "うにして、その行がなくなった。表の行は ⟨28⟩ → 27）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/development-log.md",
+      "at": "その行がなくなった。表の行は 28 → ⟨27⟩）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/development-log.md",
+      "at": "足した（瞬間の形の入力を渡す。再実行は ⟨15⟩ から 16 ファイル）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    },
+    {
+      "file": "docs/development-log.md",
+      "at": "の形の入力を渡す。再実行は 15 から ⟨16⟩ ファイル）",
+      "problem": "理由の形に合わない",
+      "cause": "K-g",
+      "in035": "remove"
+    }
+  ]
+}

@@ -109,8 +109,8 @@ jobs:
       - run: pnpm build
       - name: Install workerd
         env:
-          WORKERD_VERSION: "1.20261209.1"
-          WORKERD_SHA256: "1955358c18e2b0580c827981aa2880ccfe0dad9730b43f3436478fb2f04f9d6c"
+          WORKERD_VERSION: "1.20261214.1"
+          WORKERD_SHA256: "065e22905f5a8ab872fdedf3386bc21a5ee0e301ffd84a83f53e9b422895983e"
         run: |
           curl -fsSL -o "${RUNNER_TEMP}/workerd.gz" \
             "https://github.com/cloudflare/workerd/releases/download/v${WORKERD_VERSION}/workerd-linux-64.gz"
@@ -376,6 +376,23 @@ jobs:
       - name: Check that every catch clause in src/core is reached
         run: |
           node scripts/check-catch-coverage.ts | tee -a "${GITHUB_STEP_SUMMARY}"
+          test "${PIPESTATUS[0]}" -eq 0
+
+  expressions:
+    # 利用者のオブジェクトが届く src の式を、写しに記録の関数を入れて流して集め、etc/expressions.json と比べる（scripts/expression-inventory.ts。
+    # 検査の道具の T-3）。手元の 2 コアで 23〜27 秒（Node.js 26.15.0 で 23 秒、22.24.0 で 26〜27 秒）かかり、pnpm check の 1 コアの時間の上限に余りがないので、pnpm check には入れない
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-toolchain
+        with:
+          node-version: "26.15.0"
+      - name: Check the expressions an object of the caller reaches
+        run: |
+          node scripts/expression-inventory.ts | tee -a "${GITHUB_STEP_SUMMARY}"
           test "${PIPESTATUS[0]}" -eq 0
 
   diagnose-consistency:

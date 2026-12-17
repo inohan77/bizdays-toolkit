@@ -37,6 +37,8 @@ import {
 } from "./doc-check-parts.ts";
 
 const TABLE = "etc/doc-numbers.json";
+/** The rows of the kind "record" whose form does not fit their reason (T-4) */
+const FORMS_LIST = "etc/doc-number-forms.json";
 type Kind = "fact" | "count" | "example" | "record";
 /** One row of the table: the text around the number, its kind, and the fact or the reason */
 export interface NumberRow {
@@ -688,12 +690,28 @@ export function statesFact(fact: string, text: string): boolean {
 export function documentNumbers(
   read: (file: string) => string = (f) => readFileSync(f, "utf8"),
 ): Map<string, [string, string][]> {
-  const out = new Map<string, [string, string][]>();
+  return new Map(
+    [...documentNumberLines(read)].map(([file, list]) => [
+      file,
+      list.map(([at, text]) => [at, text]),
+    ]),
+  );
+}
+
+/**
+ * The numbers of the documents with the line of prose each is in (documentNumbers, with the line).
+ * @param read - Reads a file.
+ * @returns File → [key, number text, line][].
+ */
+export function documentNumberLines(
+  read: (file: string) => string = (f) => readFileSync(f, "utf8"),
+): Map<string, [string, string, string][]> {
+  const out = new Map<string, [string, string, string][]>();
   for (const file of PROSE_DOCUMENTS) {
     const raw = read(file);
     const text = HISTORY_DOCUMENTS.has(file) ? currentPart(raw, version) : raw;
     const seen = new Map<string, number>();
-    const list: [string, string][] = [];
+    const list: [string, string, string][] = [];
     for (const { line, text: l } of proseLines(text)) {
       // The heading of a version in the CHANGELOG ("## [0.32.10] - 2026-11-30"): its date is set on the day of the
       // release (RELEASING.md), so it is not a number of the prose to keep in the table
@@ -701,10 +719,80 @@ export function documentNumbers(
       for (const n of proseNumbers(l, line)) {
         const k = seen.get(n.context) ?? 0;
         seen.set(n.context, k + 1);
-        list.push([k === 0 ? n.context : `${n.context} #${k + 1}`, n.text]);
+        list.push([k === 0 ? n.context : `${n.context} #${k + 1}`, n.text, l]);
       }
     }
     out.set(file, list);
+  }
+  return out;
+}
+
+/**
+ * The reasons a row of the kind "record" may have, each with the form its number must have (T-4 of the design of
+ * the inspection tools): a version is written as a version; a recorded value (a count or a time measured or
+ * decided at a time) is written in a line with the date or the version it belongs to; a number of a standard follows
+ * the name of the standard; a size is in KB; a time has its unit; a year of a document is a year; a day is a date.
+ * The description of an outside source or runtime has no form of its own.
+ */
+export const RECORD_FORMS: Readonly<Record<string, (number: string, line: string) => boolean>> = {
+  "バージョンの名前（変更の記録・参照）": (n) => /^\d+\.\d+(?:\.\d+)?(?:-[\w.]+)?$/.test(n),
+  "記録の値（決めたとき・測ったときの数・時間・件数。比べる相手がない）": (n, line) =>
+    // The number itself is taken out where it stands alone (not inside a date or a version)
+    line
+      .replace(new RegExp(`(?<![\\d.,:-])${n.replace(/[.]/g, "\\.")}(?![\\d.,:])`, "g"), " ")
+      .match(/\d{4}-\d\d-\d\d|(?<![\d.])\d+\.\d+\.\d+(?![\d.])|(?<![\d.])0\.\d+(?![\d.])/) !== null,
+  "規格の番号（ISO 8601・RFC 3339・BCP 47・ISO 3166 の名前の一部）": (n, line) =>
+    new RegExp(`(?:ISO|RFC|BCP)[\\s-]*(?:\\d+[\\s-]*)*${n.replace(/[.]/g, "\\.")}`).test(line),
+  "外部の資料・実行環境の説明（data.gouv.fr の公開の範囲、官報の公表の月、夏時間の切り替え、地方平均時の時代）。実装やデータの値ではない":
+    () => true,
+  "測った値（min+gzip のサイズの目安。測り方が check-size と違うので比べない）": (n, line) =>
+    new RegExp(`${n.replace(".", "\\.")}\\s*KB`).test(line),
+  "資料の説明の年（法令・告示の年）": (n) => /^\d{4}$/.test(n),
+  "測った値の目安（実行時間）": (n, line) =>
+    new RegExp(`${n.replace(".", "\\.")}\\s*(?:秒|ms|分|ミリ秒|seconds?|minutes?)`).test(line),
+  "決めた日（メンテナーの決定の日。記録）": (n) => /^\d{4}-\d\d-\d\d$/.test(n),
+};
+
+/** A row of the kind "record" whose number does not have the form of its reason, or that states a fact */
+export interface FormProblem {
+  readonly file: string;
+  readonly at: string;
+  readonly problem: string;
+}
+
+/**
+ * The rows of the kind "record" whose reason is not one of RECORD_FORMS, whose number does not have the form of the
+ * reason, or whose number equals the value of a fact of 100 or more that is not a year (a value of the implementation
+ * is a fact; K-g of the 0.35.0 design).
+ * @param lines - Result of {@link documentNumberLines}.
+ * @param table - File → rows.
+ * @param facts - The facts (name → value).
+ * @returns The problems, in the order of the documents.
+ */
+export function recordFormProblems(
+  lines: ReadonlyMap<string, [string, string, string][]>,
+  table: Readonly<Record<string, readonly NumberRow[]>>,
+  facts: Readonly<Record<string, number | string>> = FACTS,
+): FormProblem[] {
+  const factValues = new Map<number, string>();
+  for (const [name, v] of Object.entries(facts))
+    // A year (1000-2999) of a fact is left out: a year in a record is most often the year of the record itself
+    if (typeof v === "number" && v >= 100 && !(v >= 1000 && v <= 2999) && !factValues.has(v))
+      factValues.set(v, name);
+  const out: FormProblem[] = [];
+  for (const [file, list] of lines) {
+    const rows = new Map((table[file] ?? []).map((r) => [r.at, r]));
+    for (const [at, text, line] of list) {
+      const row = rows.get(at);
+      if (row?.kind !== "record") continue;
+      const form = RECORD_FORMS[row.reason ?? ""];
+      if (form === undefined) out.push({ file, at, problem: "理由が決まった分類にない" });
+      else if (!form(text, line)) out.push({ file, at, problem: "理由の形に合わない" });
+      const fact = /^[\d,]+$/.test(text)
+        ? factValues.get(Number(text.replaceAll(",", "")))
+        : undefined;
+      if (fact !== undefined) out.push({ file, at, problem: `事実（${fact}）と同じ値` });
+    }
   }
   return out;
 }
@@ -756,7 +844,27 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(0);
   }
   const table = JSON.parse(readFileSync(TABLE, "utf8")) as Record<string, NumberRow[]>;
+  const lines = documentNumberLines();
   const { problems, counts } = numbersProblems(documentNumbers(), table);
+  // The forms of the rows of the kind "record": the rows that do not fit are recorded (etc/doc-number-forms.json;
+  // 0.35.0 fixes them), and the record must equal what is found
+  const forms = recordFormProblems(lines, table);
+  const recorded = JSON.parse(readFileSync(FORMS_LIST, "utf8")) as {
+    rows: { file: string; at: string; problem: string }[];
+  };
+  const key = (r: { file: string; at: string; problem: string }): string =>
+    `${r.file} ${r.at} ${r.problem}`;
+  const found = new Set(forms.map(key));
+  const listed = new Set(recorded.rows.map(key));
+  for (const f of forms)
+    if (!listed.has(key(f)))
+      problems.push(`${f.file}: ${f.at}: ${f.problem} (not in ${FORMS_LIST})`);
+  for (const r of recorded.rows)
+    if (!found.has(key(r))) problems.push(`${FORMS_LIST}: a stale row: ${key(r)}`);
+  if (process.argv.includes("--print-forms")) {
+    console.log(JSON.stringify(forms, null, 2));
+    process.exit(0);
+  }
   if (problems.length > 0) {
     for (const p of problems.slice(0, 50)) console.error(`NG   ${p}`);
     console.error(`FAILED ${problems.length} problem(s)`);
@@ -764,6 +872,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   console.log(
-    `OK   doc numbers: ${total} numbers in ${PROSE_DOCUMENTS.length} files (fact ${counts["fact"] ?? 0}, count ${counts["count"] ?? 0}, example ${counts["example"] ?? 0}, record ${counts["record"] ?? 0})`,
+    `OK   doc numbers: ${total} numbers in ${PROSE_DOCUMENTS.length} files (fact ${counts["fact"] ?? 0}, count ${counts["count"] ?? 0}, example ${counts["example"] ?? 0}, record ${counts["record"] ?? 0}); records whose form does not fit, as in ${FORMS_LIST}: ${forms.length}`,
   );
 }

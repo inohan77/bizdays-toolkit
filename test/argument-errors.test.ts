@@ -4,144 +4,14 @@
 // robustness check, which starts from the codes known to occur, this starts from the inputs and can find errors
 // without a code (a bare TypeError, ...).
 // The targets are enumerated at run time. A new function or method fails for lack of a sample of a correct call
-// (SAMPLES)
+// (SAMPLES; the samples and the targets are in test/support/public-calls.ts, shared with the other checks)
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import * as root from "../src/index.ts";
-import * as provider from "../src/provider/index.ts";
 import * as diagnose from "../src/diagnose/index.ts";
-import * as jpModule from "../src/jp/index.ts";
 import { jp } from "../src/jp/index.ts";
-import { england } from "../src/uk/index.ts";
-import { sg } from "../src/sg/index.ts";
-import { metropole } from "../src/fr/index.ts";
-
-type Fn = (...args: unknown[]) => unknown;
-
-/** Wrong values (one per kind) */
-const WRONG: readonly [string, () => unknown][] = [
-  ["null", () => null],
-  ["数", () => 0],
-  ["文字列", () => "x"],
-  ["空のオブジェクト", () => ({})],
-  ["配列", () => []],
-  ["関数", () => () => true],
-  ["Symbol", () => Symbol("s")],
-  ["BigInt", () => 1n],
-  // A value for which JSON.stringify throws while the message is built (goes through the catch of describeValue
-  // in errors.ts)
-  ["JSON にできないオブジェクト", () => ({ n: 1n })],
-];
-
-const D = "2026-11-20";
-const DT = "2026-11-20T10:00";
-const calendar = root.createCalendar({ holidayProvider: jp, closedWeekdays: [0, 6] });
-const schedule = root.createSchedule({
-  holidayProvider: jp,
-  weekdayValues: ["c", "o", "o", "o", "o", "o", "c"],
-});
-const fromSchedule = root.createCalendarFromSchedule(schedule, (v) => v === "o");
-const combined = root.combineCalendars([calendar, fromSchedule], { open: "all" });
-
-/** Samples of correct calls (optional arguments are written too, up to the position that is checked) */
-const SAMPLES: Readonly<Record<string, () => unknown[]>> = {
-  // Root
-  addDays: () => [D, 1],
-  diffDays: () => [D, "2026-11-30"],
-  isValidDate: () => [D],
-  weekdayOf: () => [D],
-  monthOf: () => [D],
-  // closingMonth and closingPeriod of the root and the calendar methods have different arguments (the sample
-  // names differ)
-  closingMonth: () => [D, 20],
-  closingPeriod: () => ["2026-11", 20],
-  "calendar.closingMonth": () => [D, 20, { convention: "following" }],
-  "calendar.closingPeriod": () => ["2026-11", 20, { convention: "following" }],
-  isBizdaysError: () => [new Error()],
-  toDateString: () => [DT, "Asia/Tokyo"],
-  toDateTimeParts: () => [DT, "Asia/Tokyo"],
-  toInstant: () => [D, "10:00", "Asia/Tokyo"],
-  createCalendar: () => [{ holidayProvider: jp }],
-  createSchedule: () => [{ weekdayValues: [1, 1, 1, 1, 1, 1, 1] }],
-  combineCalendars: () => [[calendar, fromSchedule], { open: "all" }],
-  createCalendarFromSchedule: () => [schedule, (v: unknown) => v === "o", {}],
-  // bizdays-toolkit/provider
-  daysInMonth: () => [2026, 2],
-  lengthOfMonth: () => [2026, 2],
-  isLeapYear: () => [2024],
-  easterSunday: () => [2026],
-  nthWeekdayOfMonth: () => [2026, 11, 1, 2],
-  substituteDays: () => [
-    [{ date: "2026-11-22", name: "x", nameEn: "x", kind: "public", confirmed: true }],
-    { directions: { 0: "next" }, kind: "substitute" },
-  ],
-  withSubstituteDays: () => [
-    [{ date: "2026-11-22", name: "x", nameEn: "x", kind: "public", confirmed: true }],
-    { directions: { 0: "next" }, kind: "substitute" },
-  ],
-  // bizdays-toolkit/diagnose
-  diagnoseCalendar: () => [{ holidayProvider: jp }, { asOf: D }],
-  diagnoseSchedule: () => [{ weekdayValues: [1, 1, 1, 1, 1, 1, 1] }, { asOf: D }],
-  migrateCalendarOptions: () => [{ holidayProvider: jp }],
-  migrateScheduleOptions: () => [{ weekdayValues: [1, 1, 1, 1, 1, 1, 1] }],
-  // bizdays-toolkit/jp
-  getHoliday: () => [D],
-  holidayOn: () => [D],
-  holidaysBetween: () => [D, "2026-12-31"],
-  holidaysInYear: () => [2026],
-  isHoliday: () => [D],
-  toJapanDate: () => [DT],
-  toJapanDateTime: () => [DT],
-  // Methods of calendars and schedules
-  dateOf: () => [DT],
-  civilOf: () => [DT],
-  instantOf: () => [D, "10:00"],
-  today: () => [new Date()],
-  dayInfoOn: () => [D],
-  dayInfo: () => [D],
-  daysBetween: () => [D, "2026-11-30"],
-  isBusinessDay: () => [D],
-  nextBusinessDay: () => [D],
-  previousBusinessDay: () => [D],
-  nextClosedDay: () => [D],
-  previousClosedDay: () => [D],
-  businessDayOnOrAfter: () => [DT, { cutoff: "14:00" }],
-  businessDayOnOrBefore: () => [D],
-  addBusinessDays: () => [D, 3],
-  diffBusinessDays: () => [D, "2026-11-30"],
-  businessDatesBetween: () => [D, "2026-11-30"],
-  businessDaysBetween: () => [D, "2026-11-30"],
-  listBusinessDays: () => [D, "2026-11-30"],
-  adjust: () => [D, { convention: "following" }],
-  nthBusinessDayOfMonth: () => ["2026-11", 3],
-  firstBusinessDayOfMonth: () => ["2026-11"],
-  lastBusinessDayOfMonth: () => ["2026-11"],
-  dueDate: () => ["2026-11", { dayOfMonth: 25, convention: "following" }],
-  valueOn: () => [D],
-};
-
-/** The target functions and methods: [display name, sample name, function] */
-function targets(): [string, string, Fn][] {
-  const out: [string, string, Fn][] = [];
-  const add = (owner: string, obj: object): void => {
-    for (const [name, v] of Object.entries(obj)) {
-      if (typeof v !== "function") continue;
-      const method = owner !== "root" && (name === "closingMonth" || name === "closingPeriod");
-      out.push([`${owner}.${name}`, method ? `calendar.${name}` : name, v as Fn]);
-    }
-  };
-  add("root", root);
-  add("provider", provider);
-  add("diagnose", diagnose);
-  add("jp", jpModule);
-  for (const [owner, p] of Object.entries({ jp, england, sg, metropole })) add(owner, p);
-  add("calendar", calendar);
-  add("combined", combined);
-  add("fromSchedule", fromSchedule);
-  add("schedule", schedule);
-  return out;
-}
+import { calendar, D, fromSchedule, SAMPLES, targets, WRONG } from "./support/public-calls.ts";
 
 const describeError = (e: unknown): string =>
   e instanceof Error

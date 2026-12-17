@@ -1,0 +1,2804 @@
+{
+  "note": "1 回の公開の呼び出しで、利用者の値の同じ場所を 2 回以上読む所（test/read-once.test.ts。検査の道具の T-2）。0.34.2 の今の姿を記録し、0.35.0 の境界で、\"in035\": \"remove\" の行を消す。行を足すときは理由を設計書に書く（減る向きにしか変えない。scripts/check-record-lists.ts）",
+  "rows": [
+    {
+      "entry": "Calendar.addBusinessDays",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.addBusinessDays",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.addBusinessDays",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.addBusinessDays",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.adjust",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.adjust",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.adjust",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.adjust",
+      "place": "arg2.convention",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "withoutUndefined が写すときと、消すかを決めるときに読む（写しの値を使う）"
+    },
+    {
+      "entry": "Calendar.adjust",
+      "place": "arg2.n",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "withoutUndefined が写すときと、消すかを決めるときに読む（メソッドのオプションの知らないキー）"
+    },
+    {
+      "entry": "Calendar.adjust",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.businessDatesBetween",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.businessDatesBetween",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.businessDatesBetween",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.businessDatesBetween",
+      "place": "arg2.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.businessDatesBetween",
+      "place": "arg2.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.businessDatesBetween",
+      "place": "arg2.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.businessDatesBetween",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.businessDayOnOrAfter",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.businessDayOnOrAfter",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.businessDayOnOrAfter",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.businessDayOnOrAfter",
+      "place": "arg2.cutoff",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "withoutUndefined が写すときと、消すかを決めるときに読む（写しの値を使う）"
+    },
+    {
+      "entry": "Calendar.businessDayOnOrAfter",
+      "place": "arg2.n",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "withoutUndefined が写すときと、消すかを決めるときに読む（メソッドのオプションの知らないキー）"
+    },
+    {
+      "entry": "Calendar.businessDayOnOrAfter",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.businessDayOnOrBefore",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.businessDayOnOrBefore",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.businessDayOnOrBefore",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.businessDayOnOrBefore",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.closingMonth",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.closingMonth",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.closingMonth",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.closingMonth",
+      "place": "arg3.convention",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "withoutUndefined が写すときと、消すかを決めるときに読む（写しの値を使う）"
+    },
+    {
+      "entry": "Calendar.closingMonth",
+      "place": "arg3.n",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "withoutUndefined が写すときと、消すかを決めるときに読む（メソッドのオプションの知らないキー）"
+    },
+    {
+      "entry": "Calendar.closingMonth",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.closingPeriod",
+      "place": "arg3.convention",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "withoutUndefined が写すときと、消すかを決めるときに読む（写しの値を使う）"
+    },
+    {
+      "entry": "Calendar.closingPeriod",
+      "place": "arg3.n",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "withoutUndefined が写すときと、消すかを決めるときに読む（メソッドのオプションの知らないキー）"
+    },
+    {
+      "entry": "Calendar.closingPeriod",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.dayInfoOn",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.dayInfoOn",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.dayInfoOn",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.dayInfoOn",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.daysBetween",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.daysBetween",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.daysBetween",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.daysBetween",
+      "place": "arg2.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.daysBetween",
+      "place": "arg2.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.daysBetween",
+      "place": "arg2.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.daysBetween",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.diffBusinessDays",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.diffBusinessDays",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.diffBusinessDays",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.diffBusinessDays",
+      "place": "arg2.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.diffBusinessDays",
+      "place": "arg2.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.diffBusinessDays",
+      "place": "arg2.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.diffBusinessDays",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.dueDate",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.firstBusinessDayOfMonth",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.isBusinessDay",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.isBusinessDay",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.isBusinessDay",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.isBusinessDay",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.lastBusinessDayOfMonth",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.nextBusinessDay",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.nextBusinessDay",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.nextBusinessDay",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.nextBusinessDay",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.nextClosedDay",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.nextClosedDay",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.nextClosedDay",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.nextClosedDay",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.nthBusinessDayOfMonth",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.previousBusinessDay",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.previousBusinessDay",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.previousBusinessDay",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.previousBusinessDay",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Calendar.previousClosedDay",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Calendar.previousClosedDay",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.previousClosedDay",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Calendar.previousClosedDay",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "HolidayLookup.civilOf",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "HolidayLookup.civilOf",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "HolidayLookup.civilOf",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "HolidayLookup.dateOf",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "HolidayLookup.dateOf",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "HolidayLookup.dateOf",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "HolidayLookup.holidayOn",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "HolidayLookup.holidayOn",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "HolidayLookup.holidayOn",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "HolidayLookup.holidayOn",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "HolidayLookup.holidaysBetween",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "HolidayLookup.holidaysBetween",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "HolidayLookup.holidaysBetween",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "HolidayLookup.holidaysBetween",
+      "place": "arg2.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "HolidayLookup.holidaysBetween",
+      "place": "arg2.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "HolidayLookup.holidaysBetween",
+      "place": "arg2.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "HolidayLookup.holidaysBetween",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "HolidayLookup.holidaysInYear",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "HolidayLookup.isHoliday",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "HolidayLookup.isHoliday",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "HolidayLookup.isHoliday",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "HolidayLookup.isHoliday",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Schedule.dayInfoOn",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Schedule.dayInfoOn",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Schedule.dayInfoOn",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Schedule.dayInfoOn",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Schedule.daysBetween",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Schedule.daysBetween",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Schedule.daysBetween",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Schedule.daysBetween",
+      "place": "arg2.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Schedule.daysBetween",
+      "place": "arg2.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Schedule.daysBetween",
+      "place": "arg2.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Schedule.daysBetween",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "Schedule.valueOn",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "Schedule.valueOn",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Schedule.valueOn",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "Schedule.valueOn",
+      "place": "provider.holidaysInYear().length",
+      "operation": "get",
+      "count": 19,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "combineCalendars",
+      "place": "arg1.length",
+      "operation": "get",
+      "count": 4,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedAnnualDates.length",
+      "operation": "get",
+      "count": 4,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedAnnualDates[].date",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedAnnualDates[].effectiveFrom",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "毎年の月日の有効期間: 1 回目を確かめて使う"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedAnnualDates[].effectiveTo",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "毎年の月日の有効期間: 1 回目を確かめて使う"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedAnnualDates[].from",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedAnnualDates[].name",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の name: 要素を読む段ごとに読み直す"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedAnnualDates[].to",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedDates.length",
+      "operation": "get",
+      "count": 5,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedDates[].date",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedDates[].from",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedDates[].name",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の name: 要素を読む段ごとに読み直す"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedDates[].to",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedRecurringRules.length",
+      "operation": "get",
+      "count": 5,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedRecurringRules[].businessDayOfMonth.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedRecurringRules[].dayOfMonth.length",
+      "operation": "get",
+      "count": 5,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedRecurringRules[].keys.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedRecurringRules[].kinds.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedRecurringRules[].months.length",
+      "operation": "get",
+      "count": 6,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedRecurringRules[].nth.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedRecurringRules[].positions.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedRecurringRules[].skipWeekdays.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedRecurringRules[].weekdays.length",
+      "operation": "get",
+      "count": 4,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.closedWeekdays.length",
+      "operation": "get",
+      "count": 6,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.holidayProvider.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.openDates.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.openDates[].date",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.openDates[].from",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.openDates[].name",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の name: 要素を読む段ごとに読み直す"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.openDates[].to",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.openRecurringRules.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.openRecurringRules[].businessDayOfWeek.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.openRecurringRules[].dayOfMonth.length",
+      "operation": "get",
+      "count": 5,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.openRecurringRules[].kinds.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.openRecurringRules[].months.length",
+      "operation": "get",
+      "count": 4,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.openRecurringRules[].positions.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createCalendar",
+      "place": "arg1.openRecurringRules[].weekdays.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.annualDates.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.annualDates[].date",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.annualDates[].value",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "スケジュールの個別の日付・毎年の月日の値: 1 回目を使う"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.dates.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.dates[].date",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.dates[].from",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.dates[].name",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の name: 要素を読む段ごとに読み直す"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.dates[].to",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.dates[].value",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "スケジュールの個別の日付・毎年の月日の値: 1 回目を使う"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.holidayPolicy.sameAs",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "holidayPolicy.sameAs: 2 回目を確かめて使う"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.recurringRules.length",
+      "operation": "get",
+      "count": 5,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.recurringRules[].businessDayOfMonth.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.recurringRules[].businessDayOfWeek.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.recurringRules[].dayOfMonth.length",
+      "operation": "get",
+      "count": 6,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.recurringRules[].keys.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.recurringRules[].kinds.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.recurringRules[].months.length",
+      "operation": "get",
+      "count": 6,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.recurringRules[].positions.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.recurringRules[].skipWeekdays.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.recurringRules[].weekdays.length",
+      "operation": "get",
+      "count": 6,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "createSchedule",
+      "place": "arg1.weekdayValues.length",
+      "operation": "get",
+      "count": 9,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedAnnualDates.length",
+      "operation": "get",
+      "count": 4,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedAnnualDates[].date",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedAnnualDates[].effectiveFrom",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "毎年の月日の有効期間: 1 回目を確かめて使う"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedAnnualDates[].effectiveTo",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "毎年の月日の有効期間: 1 回目を確かめて使う"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedAnnualDates[].from",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedAnnualDates[].to",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedDates.length",
+      "operation": "get",
+      "count": 5,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedDates[].from",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedDates[].to",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedRecurringRules.length",
+      "operation": "get",
+      "count": 5,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedRecurringRules[].businessDayOfMonth.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedRecurringRules[].dayOfMonth.length",
+      "operation": "get",
+      "count": 5,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedRecurringRules[].keys.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedRecurringRules[].kinds.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedRecurringRules[].months.length",
+      "operation": "get",
+      "count": 6,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedRecurringRules[].nth.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedRecurringRules[].positions.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedRecurringRules[].skipWeekdays.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedRecurringRules[].weekdays.length",
+      "operation": "get",
+      "count": 4,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.closedWeekdays.length",
+      "operation": "get",
+      "count": 6,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.holidayProvider.holidaysInYear().length",
+      "operation": "get",
+      "count": 22,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.openDates.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.openDates[].from",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.openDates[].to",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.openRecurringRules.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.openRecurringRules[].businessDayOfWeek.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.openRecurringRules[].dayOfMonth.length",
+      "operation": "get",
+      "count": 5,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.openRecurringRules[].kinds.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.openRecurringRules[].months.length",
+      "operation": "get",
+      "count": 4,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.openRecurringRules[].positions.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseCalendar",
+      "place": "arg1.openRecurringRules[].weekdays.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.annualDates.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.annualDates[].date",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.annualDates[].value",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "スケジュールの個別の日付・毎年の月日の値: 1 回目を使う"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.dates.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.dates[].date",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.dates[].from",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.dates[].to",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "個別の日付・毎年の月日の期間: 3 回目を確かめて使う"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.dates[].value",
+      "operation": "get",
+      "count": 3,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "スケジュールの個別の日付・毎年の月日の値: 1 回目を使う"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.holidayPolicy.sameAs",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "holidayPolicy.sameAs: 2 回目を確かめて使う"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.holidayProvider.holidaysInYear().length",
+      "operation": "get",
+      "count": 22,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "提供元が返した配列を Array.from などの反復で写し、要素ごとに length を読み直す"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.recurringRules.length",
+      "operation": "get",
+      "count": 5,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.recurringRules[].businessDayOfMonth.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.recurringRules[].businessDayOfWeek.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.recurringRules[].dayOfMonth.length",
+      "operation": "get",
+      "count": 6,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.recurringRules[].keys.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.recurringRules[].kinds.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.recurringRules[].months.length",
+      "operation": "get",
+      "count": 6,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.recurringRules[].positions.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.recurringRules[].skipWeekdays.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.recurringRules[].weekdays.length",
+      "operation": "get",
+      "count": 6,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/diagnoseSchedule",
+      "place": "arg1.weekdayValues.length",
+      "operation": "get",
+      "count": 9,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedAnnualDates.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedAnnualDates[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedDates.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedDates[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].businessDayOfMonth.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].businessDayOfMonth[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].dayOfMonth.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].dayOfMonth[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].keys.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].keys[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].kinds.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].kinds[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].months.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].months[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].nth.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].nth[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].positions.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].positions[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].skipWeekdays.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].skipWeekdays[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].weekdays.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedRecurringRules[].weekdays[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedWeekdays.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.closedWeekdays[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openDates.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openDates[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openRecurringRules.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openRecurringRules[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openRecurringRules[].businessDayOfWeek.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openRecurringRules[].businessDayOfWeek[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openRecurringRules[].dayOfMonth.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openRecurringRules[].dayOfMonth[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openRecurringRules[].kinds.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openRecurringRules[].kinds[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openRecurringRules[].months.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openRecurringRules[].months[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openRecurringRules[].positions.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openRecurringRules[].positions[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openRecurringRules[].weekdays.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateCalendarOptions",
+      "place": "arg1.openRecurringRules[].weekdays[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.annualDates.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.annualDates[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.dates.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.dates[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].businessDayOfMonth.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].businessDayOfMonth[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].businessDayOfWeek.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].businessDayOfWeek[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].dayOfMonth.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].dayOfMonth[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].keys.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].keys[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].kinds.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].kinds[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].months.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].months[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].positions.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].positions[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].skipWeekdays.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].skipWeekdays[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].weekdays.length",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.recurringRules[].weekdays[]",
+      "operation": "get",
+      "count": 2,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "diagnose/migrateScheduleOptions",
+      "place": "arg1.weekdayValues.length",
+      "operation": "get",
+      "count": 8,
+      "cause": "K-h(6)",
+      "in035": "remove",
+      "note": "移行の関数が配列を slice で写してから forEach で要素を読み直す（要素と length）"
+    },
+    {
+      "entry": "jp/holidayOn",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "jp/holidayOn",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "jp/holidayOn",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "jp/holidaysBetween",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "jp/holidaysBetween",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "jp/holidaysBetween",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "jp/holidaysBetween",
+      "place": "arg2.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "jp/holidaysBetween",
+      "place": "arg2.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "jp/holidaysBetween",
+      "place": "arg2.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "jp/isHoliday",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "jp/isHoliday",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "jp/isHoliday",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "provider/withSubstituteDays",
+      "place": "arg1.length",
+      "operation": "get",
+      "count": 3,
+      "cause": "L-1",
+      "in035": "remove",
+      "note": "配列を Array.from などの反復で写し、要素ごとに length を読み直す（写す前の確かめでも読む）"
+    },
+    {
+      "entry": "toDateString",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "toDateString",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "toDateString",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "toDateTimeParts",
+      "place": "arg1.epochMilliseconds",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "瞬間の形の日付の入力: 1 回目で数かを確かめ、2 回目を instantToCivil が確かめて使う（K-h の (7)）"
+    },
+    {
+      "entry": "toDateTimeParts",
+      "place": "arg1.hour",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    },
+    {
+      "entry": "toDateTimeParts",
+      "place": "arg1.minute",
+      "operation": "get",
+      "count": 2,
+      "cause": "P1",
+      "in035": "remove",
+      "note": "年月日の形の時刻: 2 回目を wallTime が確かめて使う"
+    }
+  ]
+}

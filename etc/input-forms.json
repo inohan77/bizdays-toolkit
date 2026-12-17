@@ -1,0 +1,1461 @@
+{
+  "note": "入力の読み方の記録（test/input-forms.test.ts。検査の道具の T-6）。rules は、段（移行の関数は別）と渡し方ごとに、多くのキーが取る扱い。mismatches は、その扱いと違う行。0.34.2 の今の姿を記録し、0.35.0 で rules を「知っているキーはどの渡し方でも効く・知らないキーは誤り」に書き換え、\"in035\": \"remove\" の行を消す",
+  "rules": {
+    "カレンダーの設定": {
+      "継承した項目": "黙って無視",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "黙って無視",
+      "列挙できない項目": "黙って無視",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "配列: 穴": "誤り(invalid-option)",
+      "配列: length の大きい配列": "誤り(invalid-weekday)",
+      "配列: length が数でない Proxy": "効く",
+      "配列: 自前の Symbol.iterator": "空の配列と同じ",
+      "配列: Symbol.species の派生クラス": "効く",
+      "配列: 自分のメソッド": "効く",
+      "配列: 別の実行環境の配列": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "カレンダーの設定（移行の関数）": {
+      "継承した項目": "黙って無視",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "黙って無視",
+      "列挙できない項目": "黙って無視",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "配列: 穴": "ほかの結果",
+      "配列: length の大きい配列": "ほかの結果",
+      "配列: length が数でない Proxy": "効く",
+      "配列: 自前の Symbol.iterator": "効く",
+      "配列: Symbol.species の派生クラス": "ほかの結果",
+      "配列: 自分のメソッド": "空の配列と同じ",
+      "配列: 別の実行環境の配列": "効く",
+      "知らないキー": "ほかの結果",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "スケジュールの設定": {
+      "継承した項目": "黙って無視",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "黙って無視",
+      "列挙できない項目": "黙って無視",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "配列: 穴": "誤り(invalid-option)",
+      "配列: length の大きい配列": "誤り(invalid-option)",
+      "配列: length が数でない Proxy": "効く",
+      "配列: 自前の Symbol.iterator": "空の配列と同じ",
+      "配列: Symbol.species の派生クラス": "効く",
+      "配列: 自分のメソッド": "効く",
+      "配列: 別の実行環境の配列": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "スケジュールの設定（移行の関数）": {
+      "継承した項目": "黙って無視",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "黙って無視",
+      "列挙できない項目": "黙って無視",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "配列: 穴": "ほかの結果",
+      "配列: length の大きい配列": "ほかの結果",
+      "配列: length が数でない Proxy": "効く",
+      "配列: 自前の Symbol.iterator": "効く",
+      "配列: Symbol.species の派生クラス": "ほかの結果",
+      "配列: 自分のメソッド": "空の配列と同じ",
+      "配列: 別の実行環境の配列": "効く",
+      "知らないキー": "ほかの結果",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "個別の日付": {
+      "継承した項目": "誤り(invalid-option)",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "誤り(invalid-option)",
+      "列挙できない項目": "誤り(invalid-option)",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "個別の期間": {
+      "継承した項目": "誤り(invalid-option)",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "誤り(invalid-option)",
+      "列挙できない項目": "誤り(invalid-option)",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "毎年の月日": {
+      "継承した項目": "効く",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "効く",
+      "列挙できない項目": "効く",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "繰り返しの規則": {
+      "継承した項目": "黙って無視",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "黙って無視",
+      "列挙できない項目": "黙って無視",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "配列: 穴": "誤り(invalid-option)",
+      "配列: length の大きい配列": "誤り(invalid-option)",
+      "配列: length が数でない Proxy": "効く",
+      "配列: 自前の Symbol.iterator": "誤り(invalid-option)",
+      "配列: Symbol.species の派生クラス": "効く",
+      "配列: 自分のメソッド": "効く",
+      "配列: 別の実行環境の配列": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "holidayPolicy（sameAs）": {
+      "継承した項目": "効く",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "効く",
+      "列挙できない項目": "効く",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "holidayPolicy（value）": {
+      "継承した項目": "効く",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "効く",
+      "列挙できない項目": "効く",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "メソッドのオプション（dueDate）": {
+      "継承した項目": "誤り(invalid-argument)",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "誤り(invalid-argument)",
+      "列挙できない項目": "誤り(invalid-argument)",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "メソッドのオプション（businessDayOnOrAfter）": {
+      "継承した項目": "黙って無視",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "黙って無視",
+      "列挙できない項目": "黙って無視",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "メソッドのオプション（adjust）": {
+      "継承した項目": "誤り(invalid-argument)",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "誤り(invalid-argument)",
+      "列挙できない項目": "誤り(invalid-argument)",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "合成のオプション": {
+      "継承した項目": "誤り(invalid-option)",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "誤り(invalid-option)",
+      "列挙できない項目": "誤り(invalid-option)",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "createCalendarFromSchedule のオプション": {
+      "継承した項目": "黙って無視",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "黙って無視",
+      "列挙できない項目": "黙って無視",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "withSubstituteDays のオプション": {
+      "継承した項目": "誤り(invalid-argument)",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "誤り(invalid-argument)",
+      "列挙できない項目": "誤り(invalid-argument)",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "directions": {
+      "継承した項目": "黙って無視",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "黙って無視",
+      "列挙できない項目": "黙って無視",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "誤り(invalid-weekday)",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "診断の第 2 引数": {
+      "継承した項目": "効く",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "効く",
+      "列挙できない項目": "効く",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "提供元が返す祝日": {
+      "継承した項目": "効く",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "効く",
+      "列挙できない項目": "効く",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "祝日の names": {
+      "継承した項目": "誤り(invalid-provider-data)",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "誤り(invalid-provider-data)",
+      "列挙できない項目": "黙って無視",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "誤り(invalid-provider-data)",
+      "知らないキー（undefined）": "誤り(invalid-provider-data)"
+    },
+    "withSubstituteDays に渡す祝日": {
+      "継承した項目": "効く",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "効く",
+      "列挙できない項目": "効く",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "renameSubstitute の戻り値": {
+      "継承した項目": "効く",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "効く",
+      "列挙できない項目": "効く",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "日付の入力（年月日と時刻）": {
+      "継承した項目": "効く",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "効く",
+      "列挙できない項目": "効く",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視",
+      "知らないキー（undefined）": "黙って無視",
+      "minute の代わりの打ち間違い": "時刻 15:00",
+      "hour だけ": "時刻 15:00",
+      "minute だけ": "時刻 なし"
+    },
+    "日付の入力（暦）": {
+      "継承した項目": "黙って無視",
+      "自分の getter": "誤り(invalid-input)",
+      "プロトタイプの getter": "黙って無視",
+      "列挙できない項目": "黙って無視",
+      "別の実行環境": "誤り(invalid-input)",
+      "Proxy": "誤り(invalid-input)",
+      "知らないキー": "誤り(invalid-input)",
+      "知らないキー（undefined）": "誤り(invalid-input)"
+    },
+    "日付の入力（瞬間）": {
+      "継承した項目": "効く",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "効く",
+      "列挙できない項目": "効く",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視",
+      "知らないキー（undefined）": "黙って無視"
+    },
+    "スケジュールの個別の日付": {
+      "継承した項目": "効く",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "効く",
+      "列挙できない項目": "効く",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "スケジュールの個別の期間": {
+      "継承した項目": "誤り(invalid-option)",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "誤り(invalid-option)",
+      "列挙できない項目": "誤り(invalid-option)",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "スケジュールの毎年の月日": {
+      "継承した項目": "効く",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "効く",
+      "列挙できない項目": "効く",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "スケジュールの毎年の期間": {
+      "継承した項目": "効く",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "効く",
+      "列挙できない項目": "効く",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "スケジュールの繰り返しの規則": {
+      "継承した項目": "黙って無視",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "黙って無視",
+      "列挙できない項目": "黙って無視",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "配列: 穴": "誤り(invalid-option)",
+      "配列: length の大きい配列": "誤り(invalid-option)",
+      "配列: length が数でない Proxy": "効く",
+      "配列: 自前の Symbol.iterator": "誤り(invalid-option)",
+      "配列: Symbol.species の派生クラス": "効く",
+      "配列: 自分のメソッド": "効く",
+      "配列: 別の実行環境の配列": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "スケジュールの月の営業日の規則": {
+      "継承した項目": "誤り(invalid-option)",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "誤り(invalid-option)",
+      "列挙できない項目": "誤り(invalid-option)",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "配列: 穴": "誤り(invalid-option)",
+      "配列: length の大きい配列": "誤り(invalid-option)",
+      "配列: length が数でない Proxy": "効く",
+      "配列: 自前の Symbol.iterator": "誤り(invalid-option)",
+      "配列: Symbol.species の派生クラス": "効く",
+      "配列: 自分のメソッド": "効く",
+      "配列: 別の実行環境の配列": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "毎年の期間": {
+      "継承した項目": "効く",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "効く",
+      "列挙できない項目": "効く",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "周期の規則": {
+      "継承した項目": "誤り(invalid-option)",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "誤り(invalid-option)",
+      "列挙できない項目": "誤り(invalid-option)",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "配列: 穴": "誤り(invalid-option)",
+      "配列: length の大きい配列": "誤り(invalid-option)",
+      "配列: length が数でない Proxy": "効く",
+      "配列: 自前の Symbol.iterator": "誤り(invalid-option)",
+      "配列: Symbol.species の派生クラス": "効く",
+      "配列: 自分のメソッド": "効く",
+      "配列: 別の実行環境の配列": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "月の日の規則": {
+      "継承した項目": "誤り(invalid-option)",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "誤り(invalid-option)",
+      "列挙できない項目": "誤り(invalid-option)",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "配列: 穴": "誤り(invalid-option)",
+      "配列: length の大きい配列": "誤り(invalid-option)",
+      "配列: length が数でない Proxy": "効く",
+      "配列: 自前の Symbol.iterator": "誤り(invalid-option)",
+      "配列: Symbol.species の派生クラス": "効く",
+      "配列: 自分のメソッド": "効く",
+      "配列: 別の実行環境の配列": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "月の営業日の規則": {
+      "継承した項目": "誤り(invalid-option)",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "誤り(invalid-option)",
+      "列挙できない項目": "誤り(invalid-option)",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "配列: 穴": "誤り(invalid-option)",
+      "配列: length の大きい配列": "誤り(invalid-option)",
+      "配列: length が数でない Proxy": "効く",
+      "配列: 自前の Symbol.iterator": "誤り(invalid-option)",
+      "配列: Symbol.species の派生クラス": "効く",
+      "配列: 自分のメソッド": "効く",
+      "配列: 別の実行環境の配列": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "週の営業日の規則": {
+      "継承した項目": "誤り(invalid-option)",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "誤り(invalid-option)",
+      "列挙できない項目": "誤り(invalid-option)",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "配列: 穴": "誤り(invalid-option)",
+      "配列: length の大きい配列": "誤り(invalid-option)",
+      "配列: length が数でない Proxy": "効く",
+      "配列: 自前の Symbol.iterator": "誤り(invalid-option)",
+      "配列: Symbol.species の派生クラス": "効く",
+      "配列: 自分のメソッド": "効く",
+      "配列: 別の実行環境の配列": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "祝日の規則": {
+      "継承した項目": "黙って無視",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "黙って無視",
+      "列挙できない項目": "黙って無視",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "配列: 穴": "誤り(invalid-option)",
+      "配列: length の大きい配列": "誤り(invalid-option)",
+      "配列: length が数でない Proxy": "効く",
+      "配列: 自前の Symbol.iterator": "誤り(invalid-option)",
+      "配列: Symbol.species の派生クラス": "効く",
+      "配列: 自分のメソッド": "効く",
+      "配列: 別の実行環境の配列": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "祝日の翌日の規則": {
+      "継承した項目": "黙って無視",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "黙って無視",
+      "列挙できない項目": "黙って無視",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "配列: 穴": "誤り(invalid-option)",
+      "配列: length の大きい配列": "誤り(invalid-option)",
+      "配列: length が数でない Proxy": "効く",
+      "配列: 自前の Symbol.iterator": "誤り(invalid-option)",
+      "配列: Symbol.species の派生クラス": "効く",
+      "配列: 自分のメソッド": "効く",
+      "配列: 別の実行環境の配列": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    },
+    "祝日の前日の規則": {
+      "継承した項目": "黙って無視",
+      "自分の getter": "効く",
+      "プロトタイプの getter": "黙って無視",
+      "列挙できない項目": "黙って無視",
+      "別の実行環境": "効く",
+      "Proxy": "効く",
+      "配列: 穴": "誤り(invalid-option)",
+      "配列: length の大きい配列": "誤り(invalid-option)",
+      "配列: length が数でない Proxy": "効く",
+      "配列: 自前の Symbol.iterator": "誤り(invalid-option)",
+      "配列: Symbol.species の派生クラス": "効く",
+      "配列: 自分のメソッド": "効く",
+      "配列: 別の実行環境の配列": "効く",
+      "知らないキー": "黙って無視（診断が知らせる）",
+      "知らないキー（undefined）": "黙って無視（診断が知らせる）"
+    }
+  },
+  "mismatches": [
+    {
+      "entry": "createCalendar",
+      "level": "カレンダーの設定",
+      "key": "holidayProvider",
+      "form": "継承した項目",
+      "treatment": "黙って無視（診断が知らせる）",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "カレンダーの設定",
+      "key": "holidayProvider",
+      "form": "プロトタイプの getter",
+      "treatment": "黙って無視（診断が知らせる）",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "カレンダーの設定",
+      "key": "holidayProvider",
+      "form": "列挙できない項目",
+      "treatment": "黙って無視（診断が知らせる）",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "カレンダーの設定",
+      "key": "closedWeekdays",
+      "form": "継承した項目",
+      "treatment": "黙って無視（診断が知らせる）",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "カレンダーの設定",
+      "key": "closedWeekdays",
+      "form": "プロトタイプの getter",
+      "treatment": "黙って無視（診断が知らせる）",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "カレンダーの設定",
+      "key": "closedWeekdays",
+      "form": "列挙できない項目",
+      "treatment": "黙って無視（診断が知らせる）",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "カレンダーの設定",
+      "key": "closedWeekdays",
+      "form": "配列: 穴",
+      "treatment": "誤り(invalid-weekday)",
+      "cause": "R1",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "カレンダーの設定",
+      "key": "openDates",
+      "form": "継承した項目",
+      "treatment": "黙って無視（診断が知らせる）",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "カレンダーの設定",
+      "key": "openDates",
+      "form": "プロトタイプの getter",
+      "treatment": "黙って無視（診断が知らせる）",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "カレンダーの設定",
+      "key": "openDates",
+      "form": "列挙できない項目",
+      "treatment": "黙って無視（診断が知らせる）",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "カレンダーの設定",
+      "key": "holidayPolicy",
+      "form": "継承した項目",
+      "treatment": "黙って無視（診断が知らせる）",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "カレンダーの設定",
+      "key": "holidayPolicy",
+      "form": "プロトタイプの getter",
+      "treatment": "黙って無視（診断が知らせる）",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "カレンダーの設定",
+      "key": "holidayPolicy",
+      "form": "列挙できない項目",
+      "treatment": "黙って無視（診断が知らせる）",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの設定",
+      "key": "weekdayValues",
+      "form": "継承した項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの設定",
+      "key": "weekdayValues",
+      "form": "プロトタイプの getter",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの設定",
+      "key": "weekdayValues",
+      "form": "列挙できない項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの設定",
+      "key": "weekdayValues",
+      "form": "配列: length が数でない Proxy",
+      "treatment": "誤り(invalid-option)",
+      "cause": "L-1",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの設定",
+      "key": "weekdayValues",
+      "form": "配列: 自前の Symbol.iterator",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R1",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの設定",
+      "key": "holidayPolicy",
+      "form": "継承した項目",
+      "treatment": "黙って無視（診断が知らせる）",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの設定",
+      "key": "holidayPolicy",
+      "form": "プロトタイプの getter",
+      "treatment": "黙って無視（診断が知らせる）",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの設定",
+      "key": "holidayPolicy",
+      "form": "列挙できない項目",
+      "treatment": "黙って無視（診断が知らせる）",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "migrateScheduleOptions",
+      "level": "スケジュールの設定",
+      "key": "weekdayValues",
+      "form": "配列: 自前の Symbol.iterator",
+      "treatment": "空の配列と同じ",
+      "cause": "K-h(6)",
+      "in035": "remove"
+    },
+    {
+      "entry": "migrateScheduleOptions",
+      "level": "スケジュールの設定",
+      "key": "weekdayValues",
+      "form": "配列: Symbol.species の派生クラス",
+      "treatment": "効く",
+      "cause": "K-h(6)",
+      "in035": "remove"
+    },
+    {
+      "entry": "migrateScheduleOptions",
+      "level": "スケジュールの設定",
+      "key": "weekdayValues",
+      "form": "配列: 自分のメソッド",
+      "treatment": "効く",
+      "cause": "K-h(6)",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "個別の日付",
+      "key": "name",
+      "form": "継承した項目",
+      "treatment": "効く",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "個別の日付",
+      "key": "name",
+      "form": "プロトタイプの getter",
+      "treatment": "効く",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "個別の日付",
+      "key": "name",
+      "form": "列挙できない項目",
+      "treatment": "効く",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "個別の期間",
+      "key": "name",
+      "form": "継承した項目",
+      "treatment": "効く",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "個別の期間",
+      "key": "name",
+      "form": "プロトタイプの getter",
+      "treatment": "効く",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "個別の期間",
+      "key": "name",
+      "form": "列挙できない項目",
+      "treatment": "効く",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "毎年の月日",
+      "key": "date",
+      "form": "継承した項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "毎年の月日",
+      "key": "date",
+      "form": "プロトタイプの getter",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "毎年の月日",
+      "key": "date",
+      "form": "列挙できない項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "繰り返しの規則",
+      "key": "weekday",
+      "form": "継承した項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "繰り返しの規則",
+      "key": "weekday",
+      "form": "プロトタイプの getter",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "繰り返しの規則",
+      "key": "weekday",
+      "form": "列挙できない項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "combineCalendars",
+      "level": "合成のオプション",
+      "key": "searchDayLimit",
+      "form": "継承した項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "combineCalendars",
+      "level": "合成のオプション",
+      "key": "searchDayLimit",
+      "form": "プロトタイプの getter",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "combineCalendars",
+      "level": "合成のオプション",
+      "key": "searchDayLimit",
+      "form": "列挙できない項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "withSubstituteDays",
+      "level": "withSubstituteDays のオプション",
+      "key": "renameSubstitute",
+      "form": "継承した項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "withSubstituteDays",
+      "level": "withSubstituteDays のオプション",
+      "key": "renameSubstitute",
+      "form": "プロトタイプの getter",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "withSubstituteDays",
+      "level": "withSubstituteDays のオプション",
+      "key": "renameSubstitute",
+      "form": "列挙できない項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "withSubstituteDays",
+      "level": "withSubstituteDays のオプション",
+      "key": "originalPolicy",
+      "form": "継承した項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "withSubstituteDays",
+      "level": "withSubstituteDays のオプション",
+      "key": "originalPolicy",
+      "form": "プロトタイプの getter",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "withSubstituteDays",
+      "level": "withSubstituteDays のオプション",
+      "key": "originalPolicy",
+      "form": "列挙できない項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの個別の日付",
+      "key": "date",
+      "form": "継承した項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの個別の日付",
+      "key": "date",
+      "form": "プロトタイプの getter",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの個別の日付",
+      "key": "date",
+      "form": "列挙できない項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの個別の期間",
+      "key": "value",
+      "form": "継承した項目",
+      "treatment": "効く",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの個別の期間",
+      "key": "value",
+      "form": "プロトタイプの getter",
+      "treatment": "効く",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの個別の期間",
+      "key": "value",
+      "form": "列挙できない項目",
+      "treatment": "効く",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの個別の期間",
+      "key": "name",
+      "form": "継承した項目",
+      "treatment": "効く",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの個別の期間",
+      "key": "name",
+      "form": "プロトタイプの getter",
+      "treatment": "効く",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの個別の期間",
+      "key": "name",
+      "form": "列挙できない項目",
+      "treatment": "効く",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの毎年の月日",
+      "key": "date",
+      "form": "継承した項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの毎年の月日",
+      "key": "date",
+      "form": "プロトタイプの getter",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの毎年の月日",
+      "key": "date",
+      "form": "列挙できない項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの毎年の期間",
+      "key": "from",
+      "form": "継承した項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの毎年の期間",
+      "key": "from",
+      "form": "プロトタイプの getter",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの毎年の期間",
+      "key": "from",
+      "form": "列挙できない項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの毎年の期間",
+      "key": "to",
+      "form": "継承した項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの毎年の期間",
+      "key": "to",
+      "form": "プロトタイプの getter",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの毎年の期間",
+      "key": "to",
+      "form": "列挙できない項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの繰り返しの規則",
+      "key": "weekday",
+      "form": "継承した項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの繰り返しの規則",
+      "key": "weekday",
+      "form": "プロトタイプの getter",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの繰り返しの規則",
+      "key": "weekday",
+      "form": "列挙できない項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの繰り返しの規則",
+      "key": "value",
+      "form": "継承した項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの繰り返しの規則",
+      "key": "value",
+      "form": "プロトタイプの getter",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの繰り返しの規則",
+      "key": "value",
+      "form": "列挙できない項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの月の営業日の規則",
+      "key": "months",
+      "form": "継承した項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの月の営業日の規則",
+      "key": "months",
+      "form": "プロトタイプの getter",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの月の営業日の規則",
+      "key": "months",
+      "form": "列挙できない項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの月の営業日の規則",
+      "key": "name",
+      "form": "継承した項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの月の営業日の規則",
+      "key": "name",
+      "form": "プロトタイプの getter",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createSchedule",
+      "level": "スケジュールの月の営業日の規則",
+      "key": "name",
+      "form": "列挙できない項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "毎年の期間",
+      "key": "from",
+      "form": "継承した項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "毎年の期間",
+      "key": "from",
+      "form": "プロトタイプの getter",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "毎年の期間",
+      "key": "from",
+      "form": "列挙できない項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "毎年の期間",
+      "key": "to",
+      "form": "継承した項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "毎年の期間",
+      "key": "to",
+      "form": "プロトタイプの getter",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "毎年の期間",
+      "key": "to",
+      "form": "列挙できない項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "周期の規則",
+      "key": "months",
+      "form": "継承した項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "周期の規則",
+      "key": "months",
+      "form": "プロトタイプの getter",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "周期の規則",
+      "key": "months",
+      "form": "列挙できない項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "月の日の規則",
+      "key": "months",
+      "form": "継承した項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "月の日の規則",
+      "key": "months",
+      "form": "プロトタイプの getter",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "月の日の規則",
+      "key": "months",
+      "form": "列挙できない項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "月の営業日の規則",
+      "key": "months",
+      "form": "継承した項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "月の営業日の規則",
+      "key": "months",
+      "form": "プロトタイプの getter",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "月の営業日の規則",
+      "key": "months",
+      "form": "列挙できない項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "週の営業日の規則",
+      "key": "months",
+      "form": "継承した項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "週の営業日の規則",
+      "key": "months",
+      "form": "プロトタイプの getter",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "週の営業日の規則",
+      "key": "months",
+      "form": "列挙できない項目",
+      "treatment": "黙って無視",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "祝日の規則",
+      "key": "holiday",
+      "form": "継承した項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "祝日の規則",
+      "key": "holiday",
+      "form": "プロトタイプの getter",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "祝日の規則",
+      "key": "holiday",
+      "form": "列挙できない項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "祝日の規則",
+      "key": "weekdays",
+      "form": "配列: 穴",
+      "treatment": "誤り(invalid-weekday)",
+      "cause": "R1",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "祝日の翌日の規則",
+      "key": "dayAfterHoliday",
+      "form": "継承した項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "祝日の翌日の規則",
+      "key": "dayAfterHoliday",
+      "form": "プロトタイプの getter",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "祝日の翌日の規則",
+      "key": "dayAfterHoliday",
+      "form": "列挙できない項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "祝日の翌日の規則",
+      "key": "weekdays",
+      "form": "配列: 穴",
+      "treatment": "誤り(invalid-weekday)",
+      "cause": "R1",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "祝日の翌日の規則",
+      "key": "skipWeekdays",
+      "form": "配列: 穴",
+      "treatment": "誤り(invalid-weekday)",
+      "cause": "R1",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "祝日の前日の規則",
+      "key": "dayBeforeHoliday",
+      "form": "継承した項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "祝日の前日の規則",
+      "key": "dayBeforeHoliday",
+      "form": "プロトタイプの getter",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "祝日の前日の規則",
+      "key": "dayBeforeHoliday",
+      "form": "列挙できない項目",
+      "treatment": "誤り(invalid-option)",
+      "cause": "R2",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "祝日の前日の規則",
+      "key": "weekdays",
+      "form": "配列: 穴",
+      "treatment": "誤り(invalid-weekday)",
+      "cause": "R1",
+      "in035": "remove"
+    },
+    {
+      "entry": "createCalendar",
+      "level": "祝日の前日の規則",
+      "key": "skipWeekdays",
+      "form": "配列: 穴",
+      "treatment": "誤り(invalid-weekday)",
+      "cause": "R1",
+      "in035": "remove"
+    }
+  ]
+}

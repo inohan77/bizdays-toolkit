@@ -1,0 +1,14 @@
+{
+  "note": "src の式（テンプレート文字列の ${…}、< > <= >= の両辺、文字列の + の項、String(・Number( の引数、.join( の受け手）のうち、利用者のオブジェクトが届いたもの（scripts/expression-inventory.ts。検査の道具の T-3）。キーは関数の名前と式の文。0.35.0 の後も残してよいのは「設計どおり」の行だけ",
+  "rows": [
+    {
+      "function": "describeValue",
+      "expression": "value",
+      "kind": "String",
+      "file": "src/core/errors.ts",
+      "cause": "設計どおり",
+      "in035": "keep",
+      "reason": "誤りのメッセージに、受け付けなかった値を書く所（JSON にできない値は String で書き、その例外は伝えない。決定 3 番）"
+    }
+  ]
+}

@@ -1,0 +1,353 @@
+{
+  "note": "公開の関数・メソッドに誤った値を渡して投げた code のうち、説明の @throws（as {@link …}・errors of {@link …} の先を含む）にないもの（test/throws-documented.test.ts。検査の道具の T-1）。0.34.2 の今の姿を記録し、0.35.0 の @throws の説明の直しで行を消す",
+  "rows": [
+    {
+      "entry": "Calendar.addBusinessDays",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.addBusinessDays",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.addBusinessDays",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.adjust",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.adjust",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.adjust",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.businessDatesBetween",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.businessDatesBetween",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.businessDatesBetween",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.businessDatesBetween",
+      "code": "out-of-range",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.businessDayOnOrAfter",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.businessDayOnOrAfter",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.businessDayOnOrBefore",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.businessDayOnOrBefore",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.businessDayOnOrBefore",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.closingMonth",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.closingMonth",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.closingMonth",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.closingPeriod",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.dayInfoOn",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.dayInfoOn",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.dayInfoOn",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.daysBetween",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.daysBetween",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.daysBetween",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.diffBusinessDays",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.diffBusinessDays",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.diffBusinessDays",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.diffBusinessDays",
+      "code": "out-of-range",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.firstBusinessDayOfMonth",
+      "code": "invalid-month",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.isBusinessDay",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.isBusinessDay",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.isBusinessDay",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.lastBusinessDayOfMonth",
+      "code": "invalid-month",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.nextBusinessDay",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.nextBusinessDay",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.nextBusinessDay",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.nextClosedDay",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.nextClosedDay",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.nextClosedDay",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.previousBusinessDay",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.previousBusinessDay",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.previousBusinessDay",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.previousClosedDay",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.previousClosedDay",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "Calendar.previousClosedDay",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "HolidayLookup.holidaysBetween",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "HolidayLookup.holidaysBetween",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "HolidayLookup.holidaysBetween",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "jp/holidayOn",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "jp/holidayOn",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "jp/holidayOn",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "jp/holidaysBetween",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "jp/holidaysBetween",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "jp/holidaysBetween",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "jp/isHoliday",
+      "code": "invalid-date",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "jp/isHoliday",
+      "code": "invalid-input",
+      "cause": "A-2",
+      "in035": "remove"
+    },
+    {
+      "entry": "jp/isHoliday",
+      "code": "invalid-time",
+      "cause": "A-2",
+      "in035": "remove"
+    }
+  ]
+}
