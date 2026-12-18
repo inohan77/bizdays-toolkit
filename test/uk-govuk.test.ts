@@ -4,8 +4,7 @@ import { test } from "node:test";
 import type { HolidayProvider } from "../src/index.ts";
 import { england, northernIreland, scotland, wales, type UkHolidayKind } from "../src/uk/index.ts";
 
-// The provider's property is used (the same value for every UK provider; the module constant confirmedThrough is
-// deprecated)
+// The provider's property (the same value for every UK provider)
 const confirmedThrough = england.confirmedThrough!;
 
 interface Event {

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { RENAMED_KEYS } from "../../src/core/renamed.ts";
+import { RENAMED_KEYS } from "../../src/core/migrate.ts";
 import {
   COMMON_RULE_KEYS,
   EXCLUDED_KEYS,
@@ -169,11 +169,6 @@ function excludedShapes(ctx: (typeof CONTEXT_USES)[number]["ctx"]): Map<string, 
   for (const s of SHAPES) {
     if (s.holiday && !ctx.holidays)
       out.set(s.pattern, "提供元のない設定では作らない（祝日に従属する形は提供元が要る）");
-    else if (s.sinceRename && !ctx.newShapes)
-      out.set(
-        s.pattern,
-        "改名の前のバージョン（0.22.2）にない形なので、そのバージョンと比べる設定では作らない",
-      );
   }
   return out;
 }
@@ -239,22 +234,16 @@ test("意図した入力の誤りの印（result-compare が作成の失敗を�
   // forms of mistakes (invalid= of test/support/features.ts)
   const problems: string[] = [];
   let marked = 0;
-  for (const newShapes of [true, false])
-    for (const c of [...fixedCases(), ...generateCases(20261030, 1, newShapes)])
-      for (const one of c.partner ? [c, c.partner] : [c]) {
-        const hasMark = ["closedRecurringRules", "openRecurringRules", "recurringRules"].some(
-          (k) =>
-            Array.isArray(one.options[k]) && (one.options[k] as unknown[]).some(isIntendedInvalid),
-        );
-        const invalid = [...featuresOf(one.options, one.kind)].some((f) =>
-          f.startsWith("invalid="),
-        );
-        if (hasMark) marked++;
-        if (hasMark !== invalid)
-          problems.push(
-            `${one.id}（${newShapes ? "new" : "0.22.2"}）: 印 ${hasMark}・誤りの形 ${invalid}`,
-          );
-      }
+  for (const c of [...fixedCases(), ...generateCases(20261030, 1)])
+    for (const one of c.partner ? [c, c.partner] : [c]) {
+      const hasMark = ["closedRecurringRules", "openRecurringRules", "recurringRules"].some(
+        (k) =>
+          Array.isArray(one.options[k]) && (one.options[k] as unknown[]).some(isIntendedInvalid),
+      );
+      const invalid = [...featuresOf(one.options, one.kind)].some((f) => f.startsWith("invalid="));
+      if (hasMark) marked++;
+      if (hasMark !== invalid) problems.push(`${one.id}: 印 ${hasMark}・誤りの形 ${invalid}`);
+    }
   assert.deepEqual(problems, []);
   assert.ok(marked > 0, "印のある設定が 1 件もない（空振り）");
 });

@@ -407,14 +407,10 @@ const hasIntendedInvalid = (options: Obj): boolean =>
   );
 
 test("整合 6: 旧名で書いた設定を移行すると元の新しい名前の設定に戻り、移行を 2 回かけても変わらない", () => {
-  // When the migrated options equal the original ones, "the migrated options have no deprecated-option left"
-  // (options written with new names only) and "the results are the same before and after migration" (old-name
-  // and new-name options give the same results) reduce to the relation checked by transformation 1 of
-  // metamorphic.
-  // Equality is stronger than comparing results (it finds a migration that produces options written another
-  // way even when the results are the same). The results and diagnostics of old-name options are checked by
-  // transformation 1 for the same rule shapes of the catalog (with a generator that includes the Japanese
-  // provider). The rewrite to old names uses the same helper as transformation 1 (test/support/old-names.ts)
+  // The migration functions are the only way to read options written with the old names (0.35.0 does not read
+  // the old names elsewhere). Equality with the original options is stronger than comparing results (it finds a
+  // migration that produces options written another way). The rewrite to old names uses
+  // test/support/old-names.ts
   const rand = random(20261110);
   for (let run = 0; run < RUNS.migrate; run++) {
     for (const kind of ["calendar", "schedule"] as const) {

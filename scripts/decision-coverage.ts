@@ -29,7 +29,7 @@
  * name exists on several types.
  */
 
-import { RENAMED_KEYS } from "../src/core/renamed.ts";
+import { RENAMED_KEYS } from "../src/core/migrate.ts";
 
 /** A property of a type (read from the interfaces of etc/api.md, the record of the public API) */
 interface Member {

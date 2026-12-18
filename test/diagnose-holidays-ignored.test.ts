@@ -38,20 +38,12 @@ test("holidays-ignored: 提供元を渡して holidayPolicy を書かず、祝�
     ),
     [IGNORED],
   );
-  // Old names of other keys do not count as holidayPolicy (weekly is the old name of weekdayValues; outOfRange
-  // that of outOfRangePolicy)
-  assert.ok(
-    brief(
-      diagnoseSchedule({ holidayProvider: jp, weekly: WEEK, outOfRange: "throw" } as never),
-    ).includes(IGNORED),
-  );
 });
 
-test("holidays-ignored: holidayPolicy を書いた設定（ignore・旧名・値）、祝日を使う規則がある設定、提供元のない設定、営業日カレンダーには出さない", () => {
+test("holidays-ignored: holidayPolicy を書いた設定（ignore・値）、祝日を使う規則がある設定、提供元のない設定、営業日カレンダーには出さない", () => {
   const cases: [string, Record<string, unknown>][] = [
     ['holidayPolicy: "ignore"', { holidayPolicy: "ignore" }],
     ["holidayPolicy: { value }", { holidayPolicy: { value: "closed" } }],
-    ["旧名 holiday", { holiday: "weekday" }],
     ["祝日の規則", { recurringRules: [{ holiday: true, value: "closed" }] }],
     ["祝日の翌日の規則", { recurringRules: [{ dayAfterHoliday: true, value: "closed" }] }],
     [

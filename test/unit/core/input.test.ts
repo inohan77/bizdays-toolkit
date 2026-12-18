@@ -5,12 +5,11 @@ import { describe, test } from "node:test";
 import { runInNewContext } from "node:vm";
 import {
   civilToInstant,
-  dateFieldsOf,
+  DATE_INPUT_KEYS,
   distinctTimeZones,
   formatterFor,
   instantToCivil,
   isDate,
-  isInstantLike,
   parseString,
   parseTimeOfDaySeconds,
   sameTimeZone,
@@ -405,18 +404,6 @@ describe("parseString", () => {
   });
 });
 
-describe("isInstantLike", () => {
-  test("true for an object with a numeric epochMilliseconds", () => {
-    assert.equal(isInstantLike({ epochMilliseconds: 0 }), true);
-    assert.equal(isInstantLike({ epochMilliseconds: Number.NaN }), true);
-  });
-  test("false otherwise", () => {
-    assert.equal(isInstantLike({}), false);
-    assert.equal(isInstantLike({ epochMilliseconds: "0" }), false);
-    assert.equal(isInstantLike({ epochMilliseconds: 0n }), false);
-  });
-});
-
 /** An object whose property `key` returns `first` on the first read and `later` from the second; `counter.reads` counts the reads */
 function changing(base: object, key: string, first: unknown, later: unknown) {
   const counter = { reads: 0 };
@@ -426,36 +413,6 @@ function changing(base: object, key: string, first: unknown, later: unknown) {
   });
   return { value: base, counter };
 }
-
-describe("dateFieldsOf", () => {
-  test("the numbers for an object with numeric year, month and day", () => {
-    assert.deepEqual(dateFieldsOf({ year: 2026, month: 1, day: 5 }), {
-      year: 2026,
-      month: 1,
-      day: 5,
-    });
-  });
-  test("undefined when one of them is missing or not a number", () => {
-    assert.equal(dateFieldsOf({ year: 2026, month: 1 }), undefined);
-    assert.equal(dateFieldsOf({ year: "2026", month: 1, day: 5 }), undefined);
-    assert.equal(dateFieldsOf({ year: 2026, month: null, day: 5 }), undefined);
-    assert.equal(dateFieldsOf({}), undefined);
-  });
-  test("each is read once: the values returned are the values checked", () => {
-    for (const key of ["year", "month", "day"] as const) {
-      const fields = { year: 2026, month: 5, day: 4 };
-      const { value, counter } = changing({ ...fields }, key, fields[key], "x");
-      assert.deepEqual(dateFieldsOf(value), fields);
-      assert.equal(counter.reads, 1);
-    }
-  });
-  test("a key after one that is not a number is not read", () => {
-    const { value, counter } = changing({ year: "2026" }, "month", 5, 5);
-    Object.defineProperty(value, "day", { get: () => assert.fail("day was read") });
-    assert.equal(dateFieldsOf(value), undefined);
-    assert.equal(counter.reads, 0);
-  });
-});
 
 describe("isDate", () => {
   test("true for a Date, also an invalid one and one of another realm", () => {
@@ -477,6 +434,64 @@ describe("isDate", () => {
 });
 
 describe("toCivil", () => {
+  test("an object: each key is read once and the values checked are the values used", () => {
+    for (const key of ["year", "month", "day", "hour", "minute"] as const) {
+      const fields = { year: 2026, month: 5, day: 4, hour: 10, minute: 30 };
+      const { value, counter } = changing({ ...fields }, key, fields[key], "x");
+      assert.deepEqual(toCivil(value as never, "UTC"), { date: "2026-05-04", minutes: 630 });
+      assert.equal(counter.reads, 1, key);
+    }
+    const { value, counter } = changing({}, "epochMilliseconds", 0, "x");
+    assert.deepEqual(toCivil(value as never, "UTC"), { date: "1970-01-01", minutes: 0 });
+    assert.equal(counter.reads, 1);
+  });
+  test("an object: a key after one that is not a number is not read", () => {
+    const { value, counter } = changing({ year: "2026" }, "month", 5, 5);
+    Object.defineProperty(value, "day", { get: () => assert.fail("day was read") });
+    assert.throws(() => toCivil(value as never, "UTC"), { code: "invalid-input" });
+    assert.equal(counter.reads, 0);
+  });
+  test("an object: an unknown key is invalid-input before any value is read; parts below the minute are not read", () => {
+    const value = { year: 2026, month: 5, day: 4, timeZone: "UTC" };
+    Object.defineProperty(value, "year", {
+      enumerable: true,
+      get: () => assert.fail("year was read"),
+    });
+    assert.throws(() => toCivil(value as never, "UTC"), {
+      name: "TypeError",
+      code: "invalid-input",
+      message: /"timeZone" is not a key of a date input/,
+    });
+    // The message names every key of a date input (the parts below the minute too, which are accepted)
+    let message = "";
+    try {
+      toCivil({ x: 1 } as never, "UTC");
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    for (const key of DATE_INPUT_KEYS) assert.match(message, new RegExp(`\\b${key}\\b`), key);
+    const seconds = { year: 2026, month: 5, day: 4, hour: 1 };
+    for (const key of ["second", "millisecond", "microsecond", "nanosecond"])
+      Object.defineProperty(seconds, key, {
+        enumerable: true,
+        get: () => assert.fail(`${key} was read`),
+      });
+    assert.deepEqual(toCivil(seconds as never, "UTC"), { date: "2026-05-04", minutes: 60 });
+  });
+  test("an object: inherited keys are read (an ordinary read)", () => {
+    const value = Object.assign(Object.create({ hour: 2 }), { year: 2026, month: 5, day: 4 });
+    assert.deepEqual(toCivil(value, "UTC"), { date: "2026-05-04", minutes: 120 });
+  });
+  test("an object: an hour or a minute alone is a time, the other being 0", () => {
+    assert.deepEqual(toCivil({ year: 2026, month: 5, day: 4, minute: 5 } as never, "UTC"), {
+      date: "2026-05-04",
+      minutes: 5,
+    });
+    assert.deepEqual(toCivil({ year: 2026, month: 5, day: 4, hour: 5 }, "UTC"), {
+      date: "2026-05-04",
+      minutes: 300,
+    });
+  });
   test("a string is parsed as by parseString", () => {
     assert.deepEqual(toCivil("2026-01-05", TOKYO), { date: "2026-01-05", minutes: null });
     assert.deepEqual(toCivil("2026-01-05T00:30Z", TOKYO), { date: "2026-01-05", minutes: 570 });
@@ -512,12 +527,6 @@ describe("toCivil", () => {
       minutes: 540,
     });
     assert.deepEqual(toCivil({ year: 2026, month: 1, day: 5, calendarId: "iso8601" }, TOKYO), {
-      date: "2026-01-05",
-      minutes: null,
-    });
-  });
-  test("a date-like object with a minute but no hour is a date", () => {
-    assert.deepEqual(toCivil({ year: 2026, month: 1, day: 5, minute: 30 }, TOKYO), {
       date: "2026-01-05",
       minutes: null,
     });

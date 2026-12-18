@@ -17,14 +17,18 @@ import "./strict-warnings.ts";
  * Exit code: 0 = pass, 1 = a problem.
  */
 
+import { copyArray, MAX_ARRAY_LENGTH } from "../src/core/boundary.ts";
+import { IssueCollector } from "../src/core/errors.ts";
+import { toCivil } from "../src/core/input.ts";
+import { loadProviderYear, MAX_HOLIDAYS_IN_YEAR, validateProvider } from "../src/core/schedule.ts";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { CONVENTIONS } from "../src/core/calendar.ts";
 import { DIAGNOSTIC_YEARS } from "../src/core/diagnose.ts";
 import { diagnoseCalendar } from "../src/diagnose/index.ts";
-import { addDays, createCalendar, isValidDate } from "../src/index.ts";
+import { addDays, closingMonth, createCalendar, isValidDate } from "../src/index.ts";
 import { holidayOn, jp } from "../src/jp/index.ts";
-import { england, scotland } from "../src/uk/index.ts";
+import { england, northernIreland, scotland, wales } from "../src/uk/index.ts";
 import { sg } from "../src/sg/index.ts";
 import { alsaceMoselle, metropole } from "../src/fr/index.ts";
 import { easterSunday, withSubstituteDays } from "../src/provider/index.ts";
@@ -35,6 +39,7 @@ import {
   proseNumbers,
   PROSE_DOCUMENTS,
 } from "./doc-check-parts.ts";
+import { markProblems } from "../test/support/record-lists.ts";
 
 const TABLE = "etc/doc-numbers.json";
 /** The rows of the kind "record" whose form does not fit their reason (T-4) */
@@ -383,12 +388,126 @@ const ukShiftTimes =
     : "";
 
 /** The facts the documents may state, with their values from the implementation and the data */
-export const FACTS: Readonly<Record<string, number | string>> = {
+const inputSource = readFileSync("src/core/input.ts", "utf8");
+const jobTimeParts = readFileSync("scripts/job-time-parts.ts", "utf8");
+const checkSize = readFileSync("scripts/check-size.ts", "utf8");
+/** The number of values of a matrix key of a job of ci.yml (`part: ["1", ..., "10"]` → 10) */
+const matrixLength = (job: string, key: string): number => {
+  const start = ci.indexOf(`\n  ${job}:\n`);
+  const next = /\n {2}[a-z][\w-]*:\n/g;
+  next.lastIndex = start + 1;
+  const end = start < 0 ? -1 : (next.exec(ci)?.index ?? ci.length);
+  const m = new RegExp(`^\\s+${key}: \\[([^\\]]*)\\]`, "m").exec(
+    start < 0 ? "" : ci.slice(start, end),
+  );
+  if (!m) throw new Error(`a fact could not be read: the ${key} of ${job} in ci.yml`);
+  return m[1]!.split(",").length;
+};
+/** The fraction digits of the seconds a date-time string accepts (by trying the lengths 0-12) */
+const fractionDigits = (() => {
+  const calendar = createCalendar({ timeZone: "UTC" });
+  const accepted = (n: number): boolean => {
+    try {
+      calendar.isBusinessDay(`2026-01-05T00:00:00${n === 0 ? "." : "." + "1".repeat(n)}`);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const lengths = Array.from({ length: 13 }, (_, n) => n).filter(accepted);
+  const most = Math.max(...lengths);
+  return {
+    fewest: Math.min(...lengths),
+    most,
+    rejectedFrom: accepted(most + 1) ? Number.NaN : most + 1,
+  };
+})();
+/** Whether `closingMonth` accepts a closing day */
+const acceptsClosingDay = (day: number): boolean => {
+  try {
+    closingMonth("2026-01-10", day);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const smallestClosingDay = acceptsClosingDay(1) && !acceptsClosingDay(0) ? 1 : Number.NaN;
+const largestClosingDay = acceptsClosingDay(31) && !acceptsClosingDay(32) ? 31 : Number.NaN;
+/** The last day is written as -1: -1 is accepted and -2 is not (the number after the sign) */
+const lastClosingDay = acceptsClosingDay(-1) && !acceptsClosingDay(-2) ? 1 : Number.NaN;
+
+export /** An array of `n` holes (cheap to make and to copy) */
+function sparse(n: number): unknown[] {
+  const list: unknown[] = [];
+  list.length = n;
+  return list;
+}
+
+/**
+ * The longest array the input boundary copies (a sparse array of that length is copied, one longer is an error)
+ * @returns The length.
+ */
+function longestArray(): number {
+  const accepts = (n: number): boolean =>
+    copyArray(new IssueCollector(), "", sparse(n), "invalid-option") !== undefined;
+  const n = MAX_ARRAY_LENGTH;
+  if (!accepts(n) || accepts(n + 1)) throw new Error("the longest array is not MAX_ARRAY_LENGTH");
+  return n;
+}
+
+/**
+ * The most holidays a provider may return for a year (a list of that length is read, one longer is an error)
+ * @returns The number.
+ */
+function mostHolidays(): number {
+  const problem = (n: number): boolean => {
+    const record = validateProvider<string>(new IssueCollector(), "", {
+      id: "X",
+      timeZone: "UTC",
+      supportedYears: { from: 2000, to: 2001 },
+      dataVersion: "1",
+      holidaysInYear: () => sparse(n),
+    });
+    const read = loadProviderYear(record!, 2000);
+    return !Array.isArray(read) && /at most/.test(read.message);
+  };
+  const n = MAX_HOLIDAYS_IN_YEAR;
+  if (problem(n) || !problem(n + 1))
+    throw new Error("the most holidays is not MAX_HOLIDAYS_IN_YEAR");
+  return n;
+}
+
+/**
+ * The value of the missing one of `hour` and `minute` in a date input that has only the other (0)
+ * @returns The value.
+ */
+function missingTimeField(): number {
+  // Written as JSON: the key `day` of a date input is also an old option name that check-names looks for in scripts
+  const day = JSON.parse(`{ "year": 2026, "month": 1, "day": 5 }`) as Record<
+    "year" | "month" | "day",
+    number
+  >;
+  const minuteOnly = toCivil({ ...day, minute: 30 }, "UTC").minutes;
+  const hourOnly = toCivil({ ...day, hour: 9 }, "UTC").minutes;
+  if (
+    minuteOnly === undefined ||
+    minuteOnly === null ||
+    hourOnly === undefined ||
+    hourOnly === null
+  )
+    throw new Error("a date input with hour or minute has no time");
+  return minuteOnly - 30 === hourOnly - 9 * 60 ? minuteOnly - 30 : Number.NaN;
+}
+
+const FACTS: Readonly<Record<string, number | string>> = {
   "diagnostic range: first year": DIAGNOSTIC_YEARS.from,
   "diagnostic range: last year": DIAGNOSTIC_YEARS.to,
   "calendar range: first year":
     isValidDate("1000-01-01") && !isValidDate("0999-12-31") ? 1000 : Number.NaN,
   "calendar range: last year": isValidDate("9999-12-31") ? 9999 : Number.NaN,
+  "calendar range: first day":
+    isValidDate("1000-01-01") && !isValidDate("0999-12-31") ? "1000-01-01" : "",
+  "calendar range: last day": isValidDate("9999-12-31") ? "9999-12-31" : "",
   "scan range without a provider: first year": numberIn(patternLabel, /checked (\d+)-/),
   "scan range without a provider: last year": numberIn(patternLabel, /checked \d+-(\d+)/),
   "scan range without a provider: years":
@@ -652,6 +771,85 @@ export const FACTS: Readonly<Record<string, number | string>> = {
   "file-retry: tries": numberIn(fileRetry, /^export const WRITE_ATTEMPTS = (\d+);$/m),
   "file-retry: wait (ms)": numberIn(fileRetry, /^export const WRITE_WAIT_MS = (\d+);$/m),
   "data-watch: time of the schedule (Japan time)": dataWatchTime,
+  // K-g of the 0.35.0 design: values of the implementation and of the scripts that the documents state
+  "date-time fraction digits: fewest": fractionDigits.fewest,
+  "date-time fraction digits: most": fractionDigits.most,
+  "date-time fraction digits: rejected from": fractionDigits.rejectedFrom,
+  "date-time fraction digits: read": numberIn(inputSource, /padEnd\((\d+), "0"\)\.slice\(0, \1\)/),
+  "closing day: first": smallestClosingDay,
+  "closing day: largest": largestClosingDay,
+  "closing day: the last day, -N": lastClosingDay,
+  "diagnostics: removal passes, at most candidates +": numberIn(
+    diagnoseSource,
+    /const maxPasses = candidates\.length \+ dates\.length \+ (\d+);/,
+  ),
+  "UK: providers": [england, wales, scotland, northernIreland].length,
+  "input boundary: longest array": longestArray(),
+  "provider: holidays in a year, at most": mostHolidays(),
+  "date input: the missing one of hour and minute": missingTimeField(),
+  "job-time: notice above the median ×": numberIn(
+    jobTimeParts,
+    /^export const NOTICE_RATIO = ([\d.]+);$/m,
+  ),
+  "job-time: recent runs": numberIn(jobTimeParts, /^export const RECENT_RUNS = (\d+);$/m),
+  "job-time: wait before the retry (s)":
+    Number(
+      (/^export const RETRY_WAIT_MS = ([\d_]+);$/m.exec(jobTimeParts)?.[1] ?? "").replaceAll(
+        "_",
+        "",
+      ),
+    ) / 1000,
+  "check-size: headroom, measurement above the limit ×":
+    1 - numberIn(checkSize, /^const HEADROOM = ([\d.]+);$/m),
+  "check-size: raise, the measurement ×": numberIn(checkSize, /^const RAISE = ([\d.]+);$/m),
+  "check-size: raise, rounded up to (bytes)": numberIn(
+    checkSize,
+    /^const raisedLimitFor = \(size: number\): number => Math\.ceil\(\(size \* RAISE\) \/ (\d+)\) \* \1;$/m,
+  ),
+  "CI: promise-inventory shards": matrixLength("promise-inventory", "shard"),
+  "CI: promise-claims parts": matrixLength("promise-claims", "part"),
+  "CI: promise-coverage-part parts": matrixLength("promise-coverage-part", "part"),
+  "pnpm check: promise inventory, one in": numberIn(
+    readFileSync("package.json", "utf8"),
+    /promise-inventory\.ts --every (\d+)/,
+  ),
+  "check-size: headroom (%)": numberIn(checkSize, /^const HEADROOM = ([\d.]+);$/m) * 100,
+  "measure-bundle: gzip level": numberIn(
+    readFileSync("scripts/measure-bundle.ts", "utf8"),
+    /gzipSync\(out, \{ level: (\d+) \}\)/,
+  ),
+  "bench-compare: fails above the base ×": numberIn(
+    readFileSync("scripts/bench-compare.ts", "utf8"),
+    /argValue\("--ratio", "(\d+)"\)/,
+  ),
+  "result-compare-wide: default scale": numberIn(
+    readFileSync(".github/workflows/result-compare-wide.yml", "utf8"),
+    /scale="\$\{SCALE_INPUT:-(\d+)\}"/,
+  ),
+  "time zone names kept, at most": numberIn(
+    inputSource,
+    /if \(zoneNames\.size >= (\d+)\) zoneNames\.clear\(\);/,
+  ),
+  "searchDayLimit: smallest": (() => {
+    const ok = (n: number): boolean => {
+      try {
+        createCalendar({ searchDayLimit: n });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    return ok(1) && !ok(0) && !ok(0.5) ? 1 : Number.NaN;
+  })(),
+  "scan range without a provider: the year after": numberIn(patternLabel, /checked \d+-(\d+)/) + 1,
+  "scan range without a provider: the year before": numberIn(patternLabel, /checked (\d+)-/) - 1,
+  "remainder + cycle: largest":
+    2 * largestFar(5, (n) => ({ cycle: n, anchor: "2026-01-05", positions: [1] })),
+  "test:tz: zones": (
+    readFileSync("scripts/test-tz.ts", "utf8").match(/^const ZONES = \[([\s\S]*?)^\];/m)?.[1] ?? ""
+  )
+    .split("\n")
+    .filter((l) => /^\s+"/.test(l)).length,
   "pnpm check kept trials: T5": keptOf(removalEdgesTest, "T5_KEPT"),
   "pnpm check kept trials: diagnostics properties": keptOf(propertiesTest, "PROPERTY_KEPT"),
   "pnpm check kept trials: diagnostics properties of 0.32.8 (wide)": keptOf(
@@ -746,10 +944,12 @@ export const RECORD_FORMS: Readonly<Record<string, (number: string, line: string
   "外部の資料・実行環境の説明（data.gouv.fr の公開の範囲、官報の公表の月、夏時間の切り替え、地方平均時の時代）。実装やデータの値ではない":
     () => true,
   "測った値（min+gzip のサイズの目安。測り方が check-size と違うので比べない）": (n, line) =>
-    new RegExp(`${n.replace(".", "\\.")}\\s*KB`).test(line),
+    new RegExp(`${n.replace(/[.]/g, "\\.")}\\s*KB`).test(line),
   "資料の説明の年（法令・告示の年）": (n) => /^\d{4}$/.test(n),
-  "測った値の目安（実行時間）": (n, line) =>
-    new RegExp(`${n.replace(".", "\\.")}\\s*(?:秒|ms|分|ミリ秒|seconds?|minutes?)`).test(line),
+  "測った値の目安（実行時間と、その比）": (n, line) =>
+    new RegExp(`${n.replace(/[.]/g, "\\.")}\\s*(?:秒|ms|分|ミリ秒|seconds?|minutes?|倍)`).test(
+      line,
+    ),
   "決めた日（メンテナーの決定の日。記録）": (n) => /^\d{4}-\d\d-\d\d$/.test(n),
 };
 
@@ -850,7 +1050,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // 0.35.0 fixes them), and the record must equal what is found
   const forms = recordFormProblems(lines, table);
   const recorded = JSON.parse(readFileSync(FORMS_LIST, "utf8")) as {
-    rows: { file: string; at: string; problem: string }[];
+    rows: {
+      file: string;
+      at: string;
+      problem: string;
+      cause?: string;
+      in035?: string;
+      reason?: string;
+    }[];
   };
   const key = (r: { file: string; at: string; problem: string }): string =>
     `${r.file} ${r.at} ${r.problem}`;
@@ -861,6 +1068,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       problems.push(`${f.file}: ${f.at}: ${f.problem} (not in ${FORMS_LIST})`);
   for (const r of recorded.rows)
     if (!found.has(key(r))) problems.push(`${FORMS_LIST}: a stale row: ${key(r)}`);
+  problems.push(...markProblems(FORMS_LIST, recorded.rows, key));
   if (process.argv.includes("--print-forms")) {
     console.log(JSON.stringify(forms, null, 2));
     process.exit(0);

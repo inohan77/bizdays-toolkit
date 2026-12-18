@@ -191,15 +191,15 @@ shipping.dayInfoOn("2027-01-01");
 shipping.daysBetween("2026-12-30", "2027-01-04").map((d) => d.open); // [true, false, false, false, false, true]
 ```
 
-1.0.0 までは、結果に非推奨の `businessDay`（`open` と同じ）と `rulePath`（`optionPath` と同じ）も付きます。このガイドの例では省いています。結果のオブジェクト全体ではなく、使う項目を比べてください。
-
 `cutoff` は `"HH:mm"` と `"HH:mm:ss"` を受け付けます。入力の時刻は分の精度（秒を切り捨てた分）で、その分の始まりと比べます。`cutoff: "14:00:30"` なら 14:00 の入力は締めの前、14:01 の入力は締めの後です。`"14:00"`・`"14:00:00"` なら 14:00 の入力は締めの後です。
 
 `daysBetween(from, to)` は、期間のすべての日の `dayInfoOn` を返します（両端を含む）。 `businessDatesBetween`・`holidaysBetween` も両端を含みます。`diffBusinessDays(from, to)` だけは `from` 以上 `to` 未満の営業日の数で、`diffBusinessDays(a, b) + diffBusinessDays(b, c)` が `diffBusinessDays(a, c)` と等しくなり、`a` が営業日なら `diffBusinessDays(a, addBusinessDays(a, n))` が `n` になります（`addBusinessDays` の逆算）。起点が休業日のときは、`addBusinessDays` は翌営業日を 1 と数える（`n = 0` は `businessDayOnOrAfter` と同じなので `+0` と `+1` が同じ日）一方、`diffBusinessDays` は休業日の起点を数えないので、1 だけずれます。
 
 `createCalendar`・`createSchedule` は作る時点で設定を検証するので、作ったものを使い回すのが基本です。作成も軽く（日本の祝日を使う営業日カレンダー・スケジュールとも 1 ミリ秒を大きく下回る）、呼び出しのたびに作っても実用上の問題はありません。
 
-値を `undefined` と書いた項目は、どの段（設定・規則・個別の日付・毎年の月日、`dueDate` などのメソッドと `combineCalendars` のオプション）でも書かなかったのと同じです。`skipWeekdays: shop.skipsWeekend ? [0, 6] : undefined` のように条件で組み立てられます。例外はスケジュールの `value` で、`value: undefined` は値 `undefined` です。値が `undefined` でも、知らないキーは `unknown-option`、改名の前の旧名は `deprecated-option` で、診断が知らせます。
+値を `undefined` と書いた項目は、どの段（設定・規則・個別の日付・毎年の月日、`dueDate` などのメソッドと `combineCalendars` のオプション）でも書かなかったのと同じです。`skipWeekdays: shop.skipsWeekend ? [0, 6] : undefined` のように条件で組み立てられます。例外はスケジュールの `value` で、`value: undefined` は値 `undefined` です。ライブラリの知らないキーは、値が `undefined` でも誤りです（下記）。
+
+ライブラリは、知っているキーを普通の読み取りで 1 回ずつ読みます。プロトタイプにあるキー（そこの getter も）と列挙できないキーも、自分のキーと同じに効きます。それ以外の列挙できる自分のキーは誤りで、値は読みません。営業日カレンダー・スケジュールの設定とその中のオブジェクト、`combineCalendars`・`createCalendarFromSchedule` のオプションでは `invalid-option`、メソッドのオプション、`withSubstituteDays` のオプションと診断の第 2 引数では `invalid-argument` です。打ち間違えたキーは、後で失敗せずに違う答えになるので、ここで止めます。独自の項目（メモ・ID など）は取り除いてから渡し、メソッドにはそれぞれのオプションを渡してください（`dueDate` のオプションを `adjust` に渡さない）。祝日の提供元・カレンダー・スケジュールを設定として渡した呼び出し（`createCalendar(jp)`）は `invalid-option` です。提供元は `holidayProvider` に渡します。配列は添字で 1 回ずつ読みます（配列の自前の `Symbol.iterator` やメソッドは使いません）。`length` が 0 以上の整数でない配列と、3,287,182 個より長い配列は、その場所の誤りです。ライブラリの知っているキーが `Object.prototype` に足された環境では、そのキーは、どの設定にも書いたのと同じに効きます（組み込みのオブジェクトへのそうした変更には備えていません）。
 
 1 日の判定は次の優先順位で行います（上が優先）。
 
@@ -636,7 +636,7 @@ const hours = storeHours.valueOn(date);
 const isOpen = hours !== null && hours.open <= time && time < hours.close;
 ```
 
-時刻を必ず持つ入力（`Date`、Temporal の `Instant`・`ZonedDateTime`・`PlainDateTime`、`"YYYY-MM-DDTHH:mm"` の文字列）では、`time` の型が `string` になるので、`null` の確認は要りません。`civilOf` は営業日カレンダーにもあり、ルートの `toDateTimeParts(input, timeZone)` でも同じ変換ができます（`bizdays-toolkit/jp` の `toJapanDate`・`toJapanDateTime` は 0.10.0 で非推奨です。`toDateString(input, "Asia/Tokyo")`・`toDateTimeParts(input, "Asia/Tokyo")`、またはカレンダーの `dateOf`・`civilOf` に移行してください。1.0.0 で削除します）。
+時刻を必ず持つ入力（`Date`、Temporal の `Instant`・`ZonedDateTime`・`PlainDateTime`、`"YYYY-MM-DDTHH:mm"` の文字列）では、`time` の型が `string` になるので、`null` の確認は要りません。`civilOf` は営業日カレンダーにもあり、ルートの `toDateTimeParts(input, timeZone)` でも同じ変換ができます。
 
 ## スケジュールから営業日カレンダーを作る
 
@@ -687,7 +687,7 @@ calendar.dayInfoOn("2027-01-04");
 | Temporal の `PlainDate`・`PlainDateTime`             | 暦日・日時（Temporal への依存はありません）    |
 | Temporal の `Instant`・`ZonedDateTime`               | 瞬間                                           |
 
-日時の文字列の時差は `Z`（`z`）・±HH:MM・±HHMM だけで、±HH は `invalid-time` です（`timeZone` の設定では受け付けます）。日付と時刻の区切りは `T` か `t` だけです（ISO 8601・RFC 3339 の区切り）。型 `DateTimeInput` が表すのは大文字の `T` だけなので、小文字の `t` では `civilOf` が返す `time` の型が `string | null` になります。空白で区切った文字列（`"2026-11-23 10:00"`）は `invalid-time` の例外になります。Temporal のオブジェクトは形で判別するので、Temporal には依存しません。CI では、Temporal を備えた実行環境で、本物の Temporal のオブジェクトでも確かめています（どの環境に Temporal があったかは CI のログに出ます）。
+日時の文字列の時差は `Z`（`z`）・±HH:MM・±HHMM だけで、±HH は `invalid-time` です（`timeZone` の設定では受け付けます）。日付と時刻の区切りは `T` か `t` だけです（ISO 8601・RFC 3339 の区切り）。型 `DateTimeInput` が表すのは大文字の `T` だけなので、小文字の `t` では `civilOf` が返す `time` の型が `string | null` になります。空白で区切った文字列（`"2026-11-23 10:00"`）は `invalid-time` の例外になります。Temporal のオブジェクトは形で判別するので、Temporal には依存しません。日付として渡すオブジェクトが持てるのは、`year`・`month`・`day`・`hour`・`minute`・`calendarId`・`epochMilliseconds` と、切り捨てる分より下の項目（`second`・`millisecond`・`microsecond`・`nanosecond`）だけで、ほかの自分のキー（`timeZone` など）は `invalid-input` です（Temporal のオブジェクトは自分のキーを持ちません）。`hour` か `minute` の片方だけなら、もう片方は 0 です。CI では、Temporal を備えた実行環境で、本物の Temporal のオブジェクトでも確かめています（どの環境に Temporal があったかは CI のログに出ます）。
 
 カレンダーのタイムゾーンは、`timeZone` オプション、祝日の提供元のタイムゾーン、`"UTC"` の順に決まります。`calendar.timeZone`（`schedule.timeZone` も同じ）が返すのは、実行環境の `Intl` がそのタイムゾーンに返す名前です。設定に書いた綴りと違うことがあり、実行環境によっても違います（`"Asia/Kolkata"` は、Node.js では `"Asia/Calcutta"`、Bun では `"Asia/Kolkata"` で返ります）。2 つのタイムゾーンが同じかどうか（合成するカレンダーどうし、1 つの設定の祝日の提供元どうし、スケジュールと第 n 営業日の規則の基準のカレンダー）は、次のように決めます。名前が同じなら同じタイムゾーンです。名前が違えば、実行環境に `Temporal` があれば Temporal の比較で決めます。そのため、同じタイムゾーンの別名どうし（`"UTC"` と `"Etc/UTC"`、`"Asia/Kolkata"` と `"Asia/Calcutta"`、`"Japan"` と `"Asia/Tokyo"`）は、Temporal のある実行環境ではどこでも同じタイムゾーンです。Temporal のない実行環境では、名前が違えば別のタイムゾーンなので、別名どうしが同じになるのは `Intl` が 1 つの名前に直す実行環境だけです（Node.js と Cloudflare Workers は直します。Temporal のない Safari は直さないので、別名どうしは `time-zone-conflict` になります）。タイムゾーンが同じでなければならないところに同じ綴りを書けば、どの実行環境でも通ります（`jp` を使うカレンダーと合成するカレンダーなら、提供元と同じ `"Asia/Tokyo"`）。`timeZone` が返す名前は表示のための値で、タイムゾーンを比べるための値ではありません。UTC からの時差（`"+09:00"`・`"+0900"`・`"+09"`）もタイムゾーンとして書け、`"+09:00"` の形で返ります。`"UTC+9"` のような形は `invalid-time-zone` で、時差と名前のタイムゾーンは別のタイムゾーンです（`"+09:00"` と `"Asia/Tokyo"` は `time-zone-conflict`）。
 
@@ -774,7 +774,7 @@ try {
 }
 ```
 
-営業日カレンダー・スケジュールの設定（作る関数が検証するオブジェクト。オブジェクトでないことも含み、`Date`・`Map`・配列はオブジェクトとして受けません）の誤りは `invalid-option` で、設定の診断も同じコードを返します。それ以外の引数の誤りは、メソッドのオプションの誤りも含めて `invalid-argument` です。ただし、0.30.0 で改名したキーを旧名と新しい名前の両方で書いた誤りだけは、書いた場所によらず `invalid-option` です（`dueDate` と `withSubstituteDays` のオプションを含みます）。保存した設定を検証せずに書き換える関数は、読めない値を引数の誤りとして扱います。
+営業日カレンダー・スケジュールの設定（作る関数が検証するオブジェクト。オブジェクトでないことも含み、`Date`・`Map`・配列はオブジェクトとして受けません）の誤りは `invalid-option` で、設定の診断も同じコードを返します。それ以外の引数の誤りは、メソッドのオプションの誤りも含めて `invalid-argument` です。保存した設定を検証せずに書き換える関数は、読めない値を引数の誤りとして扱います。
 
 設定や引数を読む間に利用者のコード（getter や Proxy）が投げた例外は、そのまま伝わります（診断でも同じ）。`code` がなく、`name` が `"BizdaysInternalError"`（型は `InternalErrorName`）の `Error` は、ライブラリの作りの誤りです（判定でも診断でも同じ）。報告してください。スタックあふれ（呼び出し側のスタックがすでに深いとき）のような実行環境の例外は、そのまま伝わります。ただし、入力が正しいかを実行環境に聞いている間（`Intl`・Temporal でのタイムゾーン、`Date`、祝日の名前の言語タグ）の例外は、誤った入力と見分けられないので、その入力の誤り（`invalid-time-zone` など）になります。見つけた誤りのメッセージに `JSON.stringify` で値を書く間の、実行環境の例外や値の `toJSON`・getter の例外は、メッセージの値の書き方を簡単な形にするだけです（メッセージの文は約束に含めません）。その前に値の種類を読む間に投げた例外（`Symbol.toStringTag` の getter や Proxy）は、そのまま伝わります。
 
@@ -797,10 +797,30 @@ diagnoseCalendar({
     { weekday: 0, name: "日曜休み" }, // 定休日の曜日と同じ
   ],
   closedDates: ["2100-01-05"], // 日本の祝日の対応年（1955〜2099 年）の外
-  closeAnnual: ["12-31"], // 打ち間違い
+  closeAnnualDates: ["12-31"], // 打ち間違い
 });
 // [
-//   { severity: "warning", code: "unknown-option", path: "closeAnnual", message: '… (did you mean "closedAnnualDates"?)' },
+//   { severity: "error", code: "invalid-option", path: "closeAnnualDates", message: '… (did you mean "closedAnnualDates"?)' },
+// ]
+```
+
+誤りがあれば、誤りだけを返します。打ち間違いがなければ、同じ設定は次を返します:
+
+```ts
+import { diagnoseCalendar } from "bizdays-toolkit/diagnose";
+import { jp } from "bizdays-toolkit/jp";
+
+diagnoseCalendar({
+  holidayProvider: jp,
+  closedWeekdays: [0],
+  closedRecurringRules: [
+    { weekday: 3, nth: 3, name: "第 3 水曜定休" },
+    { weekday: 3, nth: 3, months: [8], name: "8 月の第 3 水曜" }, // 先の規則に含まれる
+    { weekday: 0, name: "日曜休み" }, // 定休日の曜日と同じ
+  ],
+  closedDates: ["2100-01-05"], // 日本の祝日の対応年（1955〜2099 年）の外
+});
+// [
 //   { severity: "warning", code: "out-of-range", path: "closedDates[0]", relatedPath: "holidayProvider", message: "…" },
 //   { severity: "warning", code: "shadowed", path: "closedRecurringRules[1]", relatedPath: "closedRecurringRules[0]", message: "…" },
 //   { severity: "info", code: "redundant", path: "closedRecurringRules[2]", message: "…" },
@@ -809,10 +829,8 @@ diagnoseCalendar({
 
 | 重さ（`severity`） | `code`                  | 内容                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `error`            | 例外と同じコード        | `createCalendar`・`createSchedule` で例外になる誤り。作成時は最初の 1 件で止まりますが、診断ではすべて返します                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `error`            | 例外と同じコード        | `createCalendar`・`createSchedule` で例外になる誤り。知らないキーも含みます（`invalid-option`。近い既知のキーがあれば `message` に候補を挙げます）。作成時は最初の 1 件で止まりますが、診断ではすべて返します                                                                                                                                                                                                                                                                                                                                                |
 | `error`            | `invalid-provider-data` | 祝日の提供元が返したデータの誤り。作成では提供元を呼ばず、その年を初めて使う判定のときに調べます。診断では、対応年のうち診断の範囲（下記）に入るすべての年を調べます                                                                                                                                                                                                                                                                                                                                                                                         |
-| `warning`          | `unknown-option`        | 知らないキー（作成時は無視されます）。近い既知のキーがあれば `message` に候補を挙げます                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `warning`          | `deprecated-option`     | 0.30.0 で改名した旧名のキー・値（1.0.0 までは新しい名前と同じに扱います。このコードは 1.0.0 で削除します。移行ガイドを参照）。`path` は旧名を書いた位置で、`message` に新しい名前を挙げます。保存した設定は `migrateCalendarOptions`・`migrateScheduleOptions` で書き換えられます                                                                                                                                                                                                                                                                            |
 | `warning`          | `shadowed`              | 同じ種類の先の規則（`relatedPath`）に完全に含まれ、決して使われない規則                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `warning`          | `never-matches`         | 当てはまる日がない繰り返しの規則（`{ dayOfMonth: 30, months: [2] }`、有効期間の中に第 5 水曜日がない、提供元のない設定の `dayAfterHoliday`、など）                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `warning`          | `out-of-range`          | 個別の日付、または規則の有効期間が、祝日の提供元（`relatedPath`）の対応年の外。または、診断の範囲（下記）に日が 1 日もない（`relatedPath` なし）。`path` が `holidayProvider` のものは、`outOfRangePolicy: "throw"` で、祝日の提供元どうしの対応年に共通の年がなく、どの日の判定も例外になる設定です。そのときは規則と個別の日付の診断を行いません（同じ code・path の `error` は、判定の途中で提供元が投げたもの）                                                                                                                                          |
@@ -840,11 +858,10 @@ diagnoseCalendar({
 
 **信頼の低い者が書いた設定**: 判定の時間は、設定の大きさ（規則と個別の日付の数）と、範囲・探しのメソッドが調べる日数（`searchDayLimit`、範囲の長さ、`addBusinessDays` の `n`）に比例します。店舗の利用者など、信頼の低い者が書いた設定を、ほかの利用者にも応えるプロセスで扱うときは、次のようにしてください。
 
-- 受け取った設定は、まず `migrateCalendarOptions`・`migrateScheduleOptions`（`bizdays-toolkit/diagnose` から読み込む）に通し、`changes` が空でなければ受け取らないでください。0.30.0 で名前を変えたキー（`maxSearchDays` など）は 1.0.0 まで読まれるので、現在の名前の値だけを確かめると、上限を抜けられます（入れ子の古い名前も `changes` に載ります）。移行の関数が扱うのはカレンダーとスケジュールの設定だけで、`combineCalendars`・`createCalendarFromSchedule` に渡すオプションの古い名前（`maxSearchDays`）は扱いません。これらのオプションは、受け付けるキーを現在の名前だけに限るか、コードで組み立ててください
 - 設定の大きさ（JSON のバイト数や配列の長さ）に上限を設け、`searchDayLimit` と、受け付ける範囲の長さ・`n` にも小さい値を使ってください（既定の 3,660 日でも、規則が 20,000 件あると 1 回の探しが 1 秒を超えます）。範囲のメソッドは、日数に比例するメモリも使います（`daysBetween` は 1 日に 1 つのオブジェクトを返します）
 - 時間は設定の形でも変わります。個別の日付が日を共有してつながる設定（1 つの長い期間が多くの日付を覆う形や、短い期間が鎖のようにつながる形）では、範囲のメソッドが「日数 × つながった日付の数」に比例します
 - 診断は、大きさの上限では守れません。設定の形によって、小さな設定でも時間が大きく延びます（測った例: 重なる年の期間 125 件・約 5 KB で約 1 秒、外すと前が外せる鎖の形の個別の日付 1,600 件・約 83 KB で約 10 秒、値が 1,000 要素の配列で規則が 8 つの設定で約 2.6 秒）。信頼の低い設定を診断にかけるときは、別のプロセスで、時間の上限を付けて行ってください
-- 診断は誤った設定に気付くための助けで、防ぎにはなりません（7 曜日すべてを休みにした設定は `no-business-day` になりますが、遠い日を 1 日開ければ出ず、探しの時間は変わりません）。本体の判定の防ぎは、移行の確かめと、大きさ・`searchDayLimit` の上限です
+- 診断は誤った設定に気付くための助けで、防ぎにはなりません（7 曜日すべてを休みにした設定は `no-business-day` になりますが、遠い日を 1 日開ければ出ず、探しの時間は変わりません）。本体の判定の防ぎは、大きさと `searchDayLimit` の上限です
 
 **終わった規則を見つける**（`asOf`）: 店舗ごとの設定を JSON で持つ多店舗のサービスなどでは、設定が年を追って溜まります。第 2 引数に `{ asOf: "YYYY-MM-DD" }` を渡すと、`effectiveTo` がその日より前の規則と、その日より前に終わる個別の日付・期間を、`info` の `expired` で返します（`redundant` とは独立です。過去には効いていた規則なので）。`holidayOverlapPolicy: "after-holiday"` の規則は、`effectiveTo` の後の日にも振り替わって効くことがある（月曜日の祝日で終わる月曜の規則は、翌日の火曜日に振り替わる）ので、振替が届きうる最も遠い日である `effectiveTo` の 31 日後を過ぎてから `expired` になります（31 日より長い祝日の続きの後の日は判定が例外になるので、`effectiveTo` 以前に始まるそのような続きが基準日の前日まで続く間は出しません）。同じように、第 n 営業日の規則が自分の営業日を数えるときは、個別の日付・毎年の月日がその数え方を変えるので、終わりの日の属する月の末日（`businessDayOfMonth`）か、終わりの日の 6 日後（`businessDayOfWeek`）を過ぎてから `expired` になります。有効期間がまだ終わっていなくても、基準日からその終わりまでに当たる日がない規則（`effectiveTo: "2027-12-31"` の 2 月 29 日を、`asOf: "2026-03-01"` で）は、`info` の `no-more-matches` で返します。調べるのは診断の範囲の中で終わる規則だけで、祝日に従う規則と第 n 営業日の規則は、その終わりの年まで祝日が確定しているときだけです。`"after-holiday"` の規則は、振り替える前の日で、基準日の前の祝日の続きの初日から調べます。`asOf` を渡さなければ `expired` も `no-more-matches` も返さないので、`assert.deepEqual(diagnoseCalendar(options), [])` のようなテストが日付で変わることはありません。`asOf` は暦日の文字列だけを受け付けます（`Date` だとタイムゾーンが要るため）。それ以外の値は `invalid-date`、第 2 引数がオブジェクトでなければ `invalid-argument` の例外になり、知らないキーは無視します。
 
@@ -880,7 +897,7 @@ test("出荷カレンダーの設定に問題がない", () => {
 
 ### 0.30.0 より前に保存した設定
 
-0.30.0 で、キーと値の名前を 1 つの規則に合わせて改めました（`closedAnnual` → `closedAnnualDates`、`holidays` → `holidayProvider`、規則の `day` → `dayOfMonth` など。すべては移行ガイドにあります）。1.0.0 までは旧名も受け付け、診断は旧名を書いた位置で `deprecated-option` を返します。`migrateCalendarOptions`・`migrateScheduleOptions` は、保存した設定を検証せずに新しい名前に書き換え、書き換えたものを元の位置で返します。
+0.30.0 で、キーと値の名前を 1 つの規則に合わせて改めました（`closedAnnual` → `closedAnnualDates`、`holidays` → `holidayProvider`、規則の `day` → `dayOfMonth` など。すべては移行ガイドにあります）。0.35.0 からは、旧名はほかの知らないキーと同じ誤りで、旧名で保存した設定を読む道は `migrateCalendarOptions`・`migrateScheduleOptions` だけです。この 2 つは、保存した設定を検証せずに新しい名前に書き換え、書き換えたものを元の位置で返します。
 
 ```ts
 import { migrateCalendarOptions } from "bizdays-toolkit/diagnose";
@@ -907,7 +924,7 @@ const { holidayProvider, ...toSave } = migrated.options; // 保存の前に提�
 toSave; // { closedRecurringRules: [{ holiday: true, kinds: ["regular"] }] }
 ```
 
-書き換えなかった旧名は、書き換えた設定を診断にかけると `deprecated-option` で見つかります。保存した設定を一括で移行するときは、書き換えた後に診断を実行し、`deprecated-option` が残っていないことを確かめてください。ほかの提供元と合わせた設定の `"national"` は、手で書き換える必要があります:
+書き換えなかった旧名は、書き換えた設定を診断にかけると誤り（`error`）で見つかります。保存した設定を一括で移行するときは、書き換えた後に診断を実行し、誤りが残っていないことを確かめてください。ID `"JP"` の提供元とほかの提供元を合わせた設定の `"national"` は、手で書き換える必要があります:
 
 ```ts
 import { diagnoseCalendar, migrateCalendarOptions } from "bizdays-toolkit/diagnose";
@@ -920,5 +937,5 @@ const { options } = migrateCalendarOptions({
   holidayPolicy: "open",
   closedRecurring: [{ holiday: true, kinds: ["national"] }],
 });
-diagnoseCalendar(options).map((d) => `${d.code} ${d.path}`); // ["deprecated-option closedRecurringRules[0].kinds[0]"]
+diagnoseCalendar(options).map((d) => `${d.code} ${d.path}`); // ["invalid-option closedRecurringRules[0].kinds[0]"]
 ```

@@ -33,8 +33,7 @@ import type { Holiday } from "../src/core/types.ts";
 import { england, northernIreland, scotland, wales } from "../src/uk/index.ts";
 import { reportLine, reportLines } from "./verify-parts.ts";
 
-// The provider's property is used (the same value for every UK provider; the module constant confirmedThrough is
-// deprecated)
+// The provider's property (the same value for every UK provider)
 const confirmedThrough = england.confirmedThrough!;
 
 const JSON_URL = "https://www.gov.uk/bank-holidays.json";

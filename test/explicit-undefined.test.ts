@@ -15,7 +15,7 @@ import {
 } from "../src/index.ts";
 import { diagnoseCalendar, diagnoseSchedule } from "../src/diagnose/index.ts";
 import { withSubstituteDays } from "../src/provider/index.ts";
-import { RENAMED_KEYS, type RenamedPlace } from "../src/core/renamed.ts";
+import { RENAMED_KEYS, type RenamedPlace } from "../src/core/migrate.ts";
 import { jp } from "../src/jp/index.ts";
 
 type Obj = Record<string, unknown>;
@@ -42,17 +42,19 @@ const opensOf = (c: { daysBetween(a: string, b: string): readonly { open: boolea
 const holidays = [
   { date: "2026-01-04", name: "X", nameEn: "X", kind: "regular", confirmed: true },
 ] as const;
-const rename = () => ({ name: "振替", nameEn: "Substitute" });
 
-/** Per option type: the call, the ways of writing tried (including old names), and the place of the old names */
+/**
+ * Per option type: the call, the ways of writing tried, and the place of the old names (written undefined, an old
+ * name is an unknown key and an error from 0.35.0)
+ */
 const CASES: readonly {
   readonly type: string;
   readonly places: readonly RenamedPlace[];
   readonly bases: readonly Obj[];
   readonly call: (options: Obj) => unknown;
   /**
-   * A type with neither an optional property nor an old name (listed only for the completeness of the table; it
-   * is checked that nothing can be added)
+   * A type without an optional property (listed only for the completeness of the table; it is checked that nothing
+   * can be added)
    */
   readonly nothingToAdd?: true;
 }[] = [
@@ -76,13 +78,13 @@ const CASES: readonly {
   {
     type: "CalendarFromScheduleOptions",
     places: ["fromSchedule"],
-    bases: [{}, { searchDayLimit: 30 }, { maxSearchDays: 30 }],
+    bases: [{}],
     call: (o) => opensOf(createCalendarFromSchedule(schedule, (v) => v === "open", o as never)),
   },
   {
     type: "CombineCalendarsOptions",
     places: ["combine"],
-    bases: [{ open: "all" }, { open: "any", searchDayLimit: 30 }, { businessDay: "all" }],
+    bases: [{ open: "all" }],
     call: (o) => opensOf(combineCalendars([calendar, other], o as never)),
   },
   {
@@ -97,25 +99,14 @@ const CASES: readonly {
   {
     type: "DueDateOptions",
     places: ["dueDate"],
-    bases: [
-      { dayOfMonth: 31, convention: "preceding" },
-      { day: 31, convention: "preceding" },
-    ],
+    nothingToAdd: true,
+    bases: [{ dayOfMonth: 31, convention: "preceding" }],
     call: (o) => calendar.dueDate("2027-01", o as never),
   },
   {
     type: "WithSubstituteDaysOptions",
     places: ["substitute"],
-    bases: [
-      { directions: { 0: "next" }, kind: "substitute" },
-      {
-        directions: { 0: "next" },
-        kind: "substitute",
-        renameSubstitute: rename,
-        originalPolicy: "drop",
-      },
-      { rules: { 0: "next" }, kind: "substitute", name: rename, original: "drop" },
-    ],
+    bases: [{ directions: { 0: "next" }, kind: "substitute" }],
     call: (o) => withSubstituteDays([...holidays], o as never),
   },
 ];
@@ -144,14 +135,12 @@ test("明示的な undefined: メソッド・関数のオプションの表は�
   );
 });
 
-test("明示的な undefined: メソッド・関数のオプションに書いていない項目（旧名を含む）を undefined で書いても、結果が同じ", () => {
+test("明示的な undefined: メソッド・関数のオプションに書いていない項目を undefined で書いても、結果が同じ（旧名は、0.35.0 から知らないキーとして誤り）", () => {
   const types = optionTypes();
   let tried = 0;
   for (const c of CASES) {
-    const keys = [
-      ...(types.get(c.type) ?? []),
-      ...RENAMED_KEYS.filter((r) => c.places.includes(r.place)).map((r) => r.from),
-    ];
+    const keys = types.get(c.type) ?? [];
+    const oldNames = RENAMED_KEYS.filter((r) => c.places.includes(r.place)).map((r) => r.from);
     assert.ok(keys.length > 0, `${c.type}: 項目が読めない`);
     for (const base of c.bases) {
       const filled: Obj = { ...base };
@@ -167,6 +156,12 @@ test("明示的な undefined: メソッド・関数のオプションに書い�
         outcome(() => c.call(base)),
         `${c.type} ${JSON.stringify(base)}: 結果が変わった`,
       );
+      for (const old of oldNames)
+        assert.match(
+          outcome(() => c.call({ ...base, [old]: undefined })),
+          /^error invalid-(option|argument)$/,
+          `${c.type} ${old}: undefined の旧名が誤りにならない`,
+        );
       tried++;
     }
   }

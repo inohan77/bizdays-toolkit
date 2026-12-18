@@ -10,27 +10,11 @@
       "summary": "第 n 営業日を数える規則がある設定で、数え方を変える個別の日付・毎年の月日を redundant としていた誤りを直す"
     },
     {
-      "trait": "kinds-national-in-union-with-jp",
-      "targets": ["calendar", "combine", "schedule", "from-schedule", "diagnose"],
-      "affectedSince": "0.30.0",
-      "introducedIn": "0.30.1",
-      "source": "CHANGELOG.md",
-      "summary": "日本の提供元とほかの提供元を合わせた設定の kinds の旧名 \"national\" を、0.22.x と同じく日本の毎年の祝日だけに当てる（0.30.0 の退行の修正）"
-    },
-    {
       "trait": "kinds-regular-with-jp",
       "targets": ["calendar", "combine", "schedule", "from-schedule", "diagnose"],
       "introducedIn": "0.30.0",
       "source": "docs/migration.md",
       "summary": "日本の祝日の種別を \"regular\" に改めたので、日本の提供元を含む設定の kinds の \"regular\" は日本の国民の祝日にも当たる"
-    },
-    {
-      "trait": "kinds-national-and-regular-with-jp-only",
-      "targets": ["diagnose"],
-      "affectedSince": "0.30.1",
-      "introducedIn": "0.30.2",
-      "source": "CHANGELOG.md",
-      "summary": "日本の提供元だけの設定で、\"regular\" と旧名の \"national\" の同じ規則を shadowed で見つける（0.30.1 で失われた結果を戻す）"
     },
     {
       "trait": "schedule-counting-basis-narrower-than-scan",

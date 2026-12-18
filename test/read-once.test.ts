@@ -1,6 +1,6 @@
 // The places of the caller's values that one public call reads (gets) twice or more (T-2 of the design of the
 // inspection tools; basic design, chapter 6 (a)-(h)).
-// Every public function and method of etc/api.md (the deprecated ones excepted: 0.35.0 removes them) is called with
+// Every public function and method of etc/api.md (the deprecated ones excepted: they are on their way out) is called with
 // its inputs (test/support/public-calls.ts: the sample, the sample with dates of other forms, the rich samples, the
 // calendars and schedules made from the caller's provider, options of the catalog, and the paths of the errors),
 // wrapped by test/support/read-count.ts. A place read twice or more must be a row of etc/read-twice.json, with its

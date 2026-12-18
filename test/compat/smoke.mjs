@@ -44,7 +44,7 @@ export function smoke({ root, jp, uk, sg, fr, diagnose, provider }) {
   });
   check("日時文字列: 小文字の t とオフセット", () => {
     equal(
-      jp.toJapanDateTime("2026-11-22t23:59:59.999999999-09:00"),
+      root.toDateTimeParts("2026-11-22t23:59:59.999999999-09:00", "Asia/Tokyo"),
       { date: "2026-11-23", time: "17:59" },
       "lowercase t with offset",
     );

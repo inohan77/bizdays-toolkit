@@ -31,12 +31,10 @@ test("skipWeekdays: 創立記念日（6 月 15 日。土日祝なら翌営業日
     date: "2030-06-17",
     weekday: 1,
     open: false,
-    businessDay: false,
     reason: "closed-recurring",
     name: "創立記念日",
     shiftedFrom: "2030-06-15",
     optionPath: "closedRecurringRules[0]",
-    rulePath: "closedRecurringRules[0]",
   });
   assert.equal(
     company.dayInfoOn("2030-06-15").reason,
@@ -82,12 +80,10 @@ test("skipWeekdays: 月曜定休で、月曜が祝日なら翌平日（土曜日
     date: "2026-11-24",
     weekday: 2,
     open: false,
-    businessDay: false,
     reason: "closed-recurring",
     name: "定休日",
     shiftedFrom: "2026-11-23",
     optionPath: "closedRecurringRules[0]",
-    rulePath: "closedRecurringRules[0]",
   });
   // No week has holidays from Monday to Friday (the option that prevents landing on a Saturday rarely matters),
   // so it is checked with an artificial provider

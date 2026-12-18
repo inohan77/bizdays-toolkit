@@ -2,7 +2,7 @@ import "./strict-warnings.ts";
 /**
  * Checks those claims of the prose that a machine can verify (T7 of the test expansion plan).
  *
- *   node scripts/check-claims.ts                 ... checks a and b (pnpm check)
+ *   node scripts/check-claims.ts                 ... checks a, e, f and g (pnpm check)
  *   node scripts/check-claims.ts --decisions --since v<previous version>
  *                                                ... also prints the table of decision references of c and marks
  *                                                  the references on lines changed since the previous tag (a
@@ -15,9 +15,8 @@ import "./strict-warnings.ts";
  *    except those listed with a reason in HISTORY_TEXTS) or the source (src) has a word pointing at a series
  *    older than the current version ("0.29.x", "v0.29.x", "0.29.X", "0.29 series" and the Japanese form; after
  *    1.0.0 also "1.2.x")
- * b. The rename table and the migration guide: fails when an old name of src/core/renamed.ts in a place the
- *    diagnostics do not cover (combining, calendars made from schedules, due dates, substitution) is missing
- *    from the search-and-rewrite guidance of the migration guide (the omission of `name:` in 0.30.1)
+ * b. (removed in 0.35.0: the search guidance of the migration guide for old names the diagnostics did not
+ *    report; 0.35.0 reads no old name, so every old name stops creation with an error)
  * c. Decision references (semi-automatic): tabulates the references to numbered decisions of decisions.md (also
  *    several numbers in one reference) next to the headings they point to. Scope and form equal the check that
  *    the references exist (check-package; scripts/decision-references.ts). For the CHANGELOG only the sections
@@ -53,7 +52,6 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { skipWhen } from "../test/support/skip.ts";
-import { RENAMED_KEYS, type RenamedPlace } from "../src/core/renamed.ts";
 import { decisionCoverage } from "./decision-coverage.ts";
 import {
   DECISION_REFERENCE,
@@ -129,19 +127,22 @@ const HISTORY_TEXTS: Readonly<Record<string, string>> = {
  */
 const markdown = ((): string[] | undefined => {
   try {
-    return execFileSync(
-      "git",
-      ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "*.md"],
-      // Make git's messages English (for the "not a git repository" test below)
-      {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-        env: { ...process.env, LC_ALL: "C", LANGUAGE: "C" },
-      },
-    )
-      .split("\0")
-      .filter((f) => f !== "" && !f.startsWith("node_modules/"))
-      .sort();
+    return (
+      execFileSync(
+        "git",
+        ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "*.md"],
+        // Make git's messages English (for the "not a git repository" test below)
+        {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+          env: { ...process.env, LC_ALL: "C", LANGUAGE: "C" },
+        },
+      )
+        .split("\0")
+        // A file deleted from the work tree but not yet from the index (an import before its commit) is not read
+        .filter((f) => f !== "" && !f.startsWith("node_modules/") && existsSync(f))
+        .sort()
+    );
   } catch (error) {
     // Only outside a git work tree is it passed over (the intended skip no-git; skipWhen fails in CI). Without git, or
     // on any other failure, it stops
@@ -183,41 +184,6 @@ for (const file of CURRENT_TEXTS) {
           );
       }
     });
-}
-
-// ---------------------------------------------------------------------------
-// b. The rename table and the migration guide
-// ---------------------------------------------------------------------------
-
-/**
- * Places where the diagnostics (deprecated-option) report an old name. Old names of other places are listed in
- * the search guidance of the migration guide
- */
-const DIAGNOSED: readonly RenamedPlace[] = ["source", "calendar", "schedule", "rule"];
-const NOT_DIAGNOSED: readonly RenamedPlace[] = ["combine", "fromSchedule", "dueDate", "substitute"];
-const migration = read("docs/migration.md");
-const searchSentence =
-  migration.split("\n").find((l) => l.includes("診断の対象外") && l.includes("検索して")) ?? "";
-if (searchSentence === "")
-  failures.push(
-    'docs/migration.md: the sentence that asks to search for renamed keys ("診断の対象外 … 検索して") is missing',
-  );
-const searchNeeded = new Set<string>();
-for (const r of RENAMED_KEYS) {
-  if (DIAGNOSED.includes(r.place)) continue;
-  if (!NOT_DIAGNOSED.includes(r.place)) {
-    failures.push(
-      `src/core/renamed.ts: the place "${r.place}" of "${r.from}" is neither diagnosed nor listed as not diagnosed (classify it in scripts/check-claims.ts)`,
-    );
-    continue;
-  }
-  searchNeeded.add(r.from);
-}
-for (const from of searchNeeded) {
-  if (!new RegExp("`" + from + "[:`]").test(searchSentence))
-    failures.push(
-      `docs/migration.md: the renamed key "${from}" is not diagnosed, but the search guidance (the sentence with "診断の対象外") does not list it`,
-    );
 }
 
 // ---------------------------------------------------------------------------
@@ -606,7 +572,7 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(
-  `OK   claims: no earlier minor series in ${seriesChecked} files; ${searchNeeded.size} renamed keys outside the diagnostics are in the migration guide's search guidance; work for 1.0.0 points to its section in ${oneZeroChecked} files; no \u7248 in ${hanChecked} files`,
+  `OK   claims: no earlier minor series in ${seriesChecked} files; work for 1.0.0 points to its section in ${oneZeroChecked} files; no \u7248 in ${hanChecked} files`,
 );
 console.log(
   `OK   decisions: ${coverage.optionKeys} option keys point to a decision that mentions them; ${coverage.names} public names are mentioned (${coverage.mentioned}) or listed with a reason (${coverage.names - coverage.mentioned})`,

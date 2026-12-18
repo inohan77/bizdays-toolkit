@@ -499,17 +499,16 @@ export function siteTrials(site: string): Trial[] {
       });
   } else if (site === "result-compare") {
     const seen = new Set<string>();
-    for (const newShapes of [true, false])
-      for (const c of [...fixedCases(), ...generateCases(20261030, 1, newShapes)])
-        for (const one of c.partner ? [c, c.partner] : [c]) {
-          if (seen.has(`${newShapes}:${one.id}`)) continue;
-          seen.add(`${newShapes}:${one.id}`);
-          out.push({
-            kind: one.kind,
-            options: one.options,
-            scan: { from: one.from, to: one.to, wide: true },
-          });
-        }
+    for (const c of [...fixedCases(), ...generateCases(20261030, 1)])
+      for (const one of c.partner ? [c, c.partner] : [c]) {
+        if (seen.has(one.id)) continue;
+        seen.add(one.id);
+        out.push({
+          kind: one.kind,
+          options: one.options,
+          scan: { from: one.from, to: one.to, wide: true },
+        });
+      }
   } else throw new Error(`unknown site ${site}`);
   return out;
 }
@@ -565,10 +564,8 @@ export const CONTEXT_USES: readonly ContextUse[] = [
     ctx: CONTEXTS["promise-inventory"],
     kinds: ["calendar", "schedule"],
   },
-  ...[true, false].flatMap((newShapes) =>
-    [true, false].map((withHolidays): ContextUse => {
-      const { name, ctx } = contextOf(withHolidays, newShapes);
-      return { site: "result-compare", name, ctx, kinds: ["calendar", "schedule"] };
-    }),
-  ),
+  ...[true, false].map((withHolidays): ContextUse => {
+    const { name, ctx } = contextOf(withHolidays);
+    return { site: "result-compare", name, ctx, kinds: ["calendar", "schedule"] };
+  }),
 ];

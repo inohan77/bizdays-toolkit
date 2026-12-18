@@ -267,26 +267,31 @@ test("確かめた値を使う: 2 つの年の祝日のメッセージ（checkHo
       );
 });
 
-test("renameSubstitute は、渡したオブジェクトをそのまま受け取る（契約にない項目も見える）", () => {
+test("renameSubstitute は、渡したオブジェクトをそのまま受け取る。契約にない項目は、0.35.0 から invalid-argument", () => {
   const given = {
     date: "2026-05-03",
     name: "憲法記念日",
     nameEn: "Constitution Memorial Day",
     kind: "regular",
     confirmed: true,
-    note: "not in the contract",
   };
   const seen: unknown[] = [];
-  const result = withSubstituteDays([given], {
+  withSubstituteDays([given], {
     directions: { 0: "next" },
     kind: "substitute",
     renameSubstitute: (h) => (seen.push(h), { name: "振替休日", nameEn: "Substitute Holiday" }),
   });
   assert.equal(seen.length, 1);
   assert.equal(seen[0], given);
-  assert.equal((seen[0] as typeof given).note, "not in the contract");
-  // The result holds only the contract's properties
-  assert.equal("note" in result[0]!, false);
+  // An item not in the contract is an error (0.34.x dropped it silently)
+  assert.throws(
+    () =>
+      withSubstituteDays([{ ...given, note: "not in the contract" } as never], {
+        directions: { 0: "next" },
+        kind: "substitute",
+      }),
+    { code: "invalid-argument", message: /holidays\[0\]\.note/ },
+  );
 });
 
 test("確かめた値を使う: invalid-range のメッセージ（個別の日付の from・to）", () => {
@@ -383,8 +388,8 @@ test("確かめた値を使う: diagnoseSchedule の holidayPolicy（写しに�
   assert.deepEqual(codes({ holidayProvider: jp, weekdayValues }), [
     "holidays-ignored holidayPolicy",
   ]);
-  // The new and the old name: the diagnostics of the key written as undefined, or as "bogus"
-  for (const key of ["holidayPolicy", "holiday"]) {
+  // The diagnostics of the key written as undefined, or as "bogus"
+  for (const key of ["holidayPolicy"]) {
     const first = codes({ holidayProvider: jp, weekdayValues, [key]: undefined });
     const second = codes({ holidayProvider: jp, weekdayValues, [key]: "bogus" });
     assert.ok(first.includes("holidays-ignored holidayPolicy"));
@@ -527,8 +532,9 @@ test("確かめた値を使う: 年月日の形の calendarId", () => {
   }
 });
 
-test('確かめた値を使う: kinds の "national"（旧い値の判定と規則の集合が同じ読み取りから）', () => {
-  // 2026-07-20 is a national holiday of Japan (Marine Day); kinds "regular" and "national" both match it
+test('確かめた値を使う: kinds の "national"（日本の提供元での誤りの判定と規則の集合が同じ読み取りから）', () => {
+  // 2026-07-20 is a national holiday of Japan (Marine Day); kinds "regular" matches it, "national" is an
+  // invalid-option with the Japanese provider (an error is an allowed outcome of check)
   const valueOn = (kinds: unknown) =>
     createSchedule({
       holidayProvider: jp,
@@ -537,7 +543,6 @@ test('確かめた値を使う: kinds の "national"（旧い値の判定と規�
       recurringRules: [{ holiday: true, kinds: kinds as never, value: 0 }],
     }).valueOn("2026-07-20");
   const regular = valueOn(["regular"]);
-  const national = valueOn(["national"]);
   for (const [first, second] of [
     ["regular", "national"],
     ["national", "regular"],
@@ -547,7 +552,6 @@ test('確かめた値を使う: kinds の "national"（旧い値の判定と規�
         `kinds[0] "${first}", then "${second}" after ${k} read(s)`,
         () => valueOn(changeAfter([first], 0, k, first, () => second)),
         regular,
-        national,
       );
 });
 
@@ -594,21 +598,19 @@ test("weekdayValues の length が数でない（Proxy の配列）: 0.34.1 と�
   }
 });
 
-test("diagnoseSchedule: 列挙されない holidayPolicy とプロトタイプの holidayPolicy は、作成と同じく書いていない扱い（0.34.2 から）", () => {
-  const base = { holidayProvider: jp, weekdayValues: [0, 1, 1, 1, 1, 1, 0] };
+test("diagnoseSchedule: 列挙されない holidayPolicy とプロトタイプの holidayPolicy は、作成と同じく書いた扱い（0.35.0 から）", () => {
+  const base = { holidayProvider: jp, weekdayValues: [0, 1, 1, 1, 1, 1, 0] as const };
   const hidden = Object.defineProperty({ ...base }, "holidayPolicy", {
     value: "ignore",
     enumerable: false,
   });
   const inherited = Object.assign(Object.create({ holidayPolicy: { value: 0 } }), base);
-  for (const options of [hidden, inherited]) {
-    assert.deepEqual(
-      diagnoseSchedule(options).map((d) => `${d.code} ${d.path}`),
-      ["holidays-ignored holidayPolicy"],
-    );
-    // createSchedule does not read it either: holidays get the value of their weekday
-    assert.equal(createSchedule(options).valueOn("2026-07-20"), 1);
-  }
+  // Written, so holidays-ignored is not reported (0.34.x read neither of them)
+  assert.deepEqual(diagnoseSchedule(hidden), []);
+  assert.deepEqual(diagnoseSchedule(inherited), []);
+  // 2026-07-20 is Marine Day (a Monday): "ignore" keeps the weekday's value, { value: 0 } gives the holiday 0
+  assert.equal(createSchedule(hidden).valueOn("2026-07-20"), 1);
+  assert.equal(createSchedule(inherited).valueOn("2026-07-20"), 0);
 });
 
 test("getter のない入力は、0.34.1 と同じ結果・code・クラス（年月日の形・瞬間の形・時刻）", () => {
@@ -655,9 +657,10 @@ test("getter のない入力は、0.34.1 と同じ結果・code・クラス（�
     date: "2026-05-04",
     time: "10:00",
   });
+  // A minute without an hour is a time at hour 0 (0.35.0; 0.34.x read it as a date without a time)
   assert.deepEqual(result({ year: 2026, month: 5, day: 4, minute: 0 }), {
     date: "2026-05-04",
-    time: null,
+    time: "00:00",
   });
   for (const second of [99, "x"])
     assert.deepEqual(result({ year: 2026, month: 5, day: 4, hour: 10, minute: 0, second }), {

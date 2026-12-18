@@ -97,7 +97,8 @@ export async function knownNames(): Promise<Set<string>> {
     encoding: "utf8",
   })
     .split("\n")
-    .filter(Boolean);
+    // A file deleted from the work tree but not yet from the index (an import before its commit) is not read
+    .filter((path) => path !== "" && existsSync(path));
   for (const path of tracked)
     for (const part of path.split("/")) {
       known.add(part);

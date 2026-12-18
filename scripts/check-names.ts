@@ -16,7 +16,7 @@ import "./strict-warnings.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
-import { RENAMED_KEYS } from "../src/core/renamed.ts";
+import { RENAMED_KEYS } from "../src/core/migrate.ts";
 
 // ---------------------------------------------------------------------------
 // Input
@@ -957,12 +957,12 @@ for (const name of exportedTypes.keys()) {
 /**
  * Whether an old name renamed in 0.30.0 is left in the files that describe the current state or in the TSDoc of
  * the type definitions (without @deprecated).
- * Old names work until 1.0.0, so running the code examples (RELEASING.md, reasons for the quality mechanisms,
- * "check documents against the implementation") does not find them. Files that record history (CHANGELOG,
+ * Old names in prose are not found by running the code examples (RELEASING.md, reasons for the quality mechanisms,
+ * "check documents against the implementation"). Files that record history (CHANGELOG,
  * decisions.md, migration.md) and sections whose heading is a version number (migration notes) are not examined
  * (RELEASING.md, reasons for the quality mechanisms, "write a rule in one place"). The old names come from the
- * rename table (the keys of src/core/renamed.ts), the table of the API to be removed and the parameter-name
- * table of migration.md; those spelled like a current public name are left out.
+ * rename table (the keys of src/core/migrate.ts), the tables of the API removed in 0.35.0 and to be removed, and the
+ * parameter-name table of migration.md; those spelled like a current public name are left out.
  * Values ("national", ...) also occur as English words, so a person checks them (the quality checks of
  * RELEASING.md)
  */
@@ -976,8 +976,14 @@ const currentProperties = new Set(names.filter((n) => n.kind === "property").map
 const oldKeys = [...new Set(RENAMED_KEYS.map((r) => r.from))].filter(
   (k) => !currentProperties.has(k),
 );
-/** Old names of functions, methods, types and returned properties. Searched at word boundaries */
-const oldWords = [...scheduledRemovals]
+/**
+ * Old names of functions, methods, types and returned properties: the table of the API removed in 0.35.0 and the
+ * table of the API to be removed. Searched at word boundaries
+ */
+const removedIn035 = tableUnder(migration, "0.35.0 で削除した API").flatMap((r) =>
+  code(r[0] ?? "").filter((n) => /^[A-Za-z]\w*(?:\.[A-Za-z]\w*)*$/.test(n)),
+);
+const oldWords = [...new Set([...removedIn035, ...scheduledRemovals])]
   .map((q) => q.split(".").pop()!)
   .filter((w, i, all) => all.indexOf(w) === i)
   .filter((w) => !currentNames.has(w) && !RENAMED_KEYS.some((r) => r.from === w));
@@ -1001,7 +1007,7 @@ const patterns: { name: string; re: RegExp; codeOnly?: RegExp }[] = [
   // `holidays` also occurs as an ordinary word (holidaysInYear, ...), so besides the key form only the form in
   // which a Japanese TSDoc writes it as a parameter name (between two particles) is added. This file is examined
   // too, so that form is not written here directly.
-  // Once `holidays` leaves the table of old names (RELEASING.md, work for 1.0.0), this form goes with it (the
+  // If `holidays` leaves the table of old names (src/core/migrate.ts), this form goes with it (the
   // check below stops)
   { name: "holidays（日本語の TSDoc の引数名）", re: new RegExp(`の ${"holidays"} に`) },
   ...oldWords.map((w) => ({ name: w, re: new RegExp(`\\b${escape(w)}\\b`) })),

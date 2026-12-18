@@ -350,10 +350,6 @@ function parse(text: string): unknown {
   const js = text.replaceAll("{…}", "__ANY__");
   return new Function("__ANY__", "return (" + js + ");")(ANY);
 }
-// Old-name properties returned only by versions before 1.0.0 (the result-type properties in the table of the API
-// to be removed in docs/migration.md). The examples write only the new names, so these are not compared
-// (RELEASING.md, work for 1.0.0, deletes this)
-const DEPRECATED_RESULT_KEYS: string[] = JSON.parse(process.env.README_DEPRECATED_KEYS ?? "[]");
 function match(actual: unknown, expected: unknown): boolean {
   if (expected === ANY) return true;
   if (typeof expected === "string" && expected.includes("…") && typeof actual === "string") {
@@ -370,10 +366,7 @@ function match(actual: unknown, expected: unknown): boolean {
   }
   if (expected !== null && typeof expected === "object") {
     if (actual === null || typeof actual !== "object" || Array.isArray(actual)) return false;
-    const keys = new Set([
-      ...Object.keys(expected),
-      ...Object.keys(actual).filter((k) => k in expected || !DEPRECATED_RESULT_KEYS.includes(k)),
-    ]);
+    const keys = new Set([...Object.keys(expected), ...Object.keys(actual)]);
     return [...keys].every((k) => match((actual as any)[k], (expected as any)[k]));
   }
   return Object.is(actual, expected);
@@ -407,15 +400,6 @@ function runnablePart(file: string, text: string): string {
   const versions = [...text.matchAll(/^## \d+\.\d+\.\d+\s*$/gm)];
   return versions.length < 2 ? text : text.slice(0, versions[1]!.index);
 }
-
-// The names of the result-type properties in the table of the API to be removed (docs/migration.md) (e.g.
-// businessDay of `DayInfo.businessDay`)
-const RESULT_TYPES = ["DayInfo", "ScheduleDayInfo", "HolidayLookup", "Calendar", "Schedule"];
-const deprecatedResultKeys = [
-  ...readFileSync("docs/migration.md", "utf8").matchAll(/`([A-Za-z]+)\.([A-Za-z]+)`/g),
-]
-  .filter((m) => RESULT_TYPES.includes(m[1]!))
-  .map((m) => m[2]!);
 
 const dir = mkdtempSync(join(ROOT, ".readme-examples-"));
 const failures: string[] = [];
@@ -483,7 +467,6 @@ try {
         env: {
           ...process.env,
           README_EXPECTED: JSON.stringify(prepared.checks.map((c) => c.expected)),
-          README_DEPRECATED_KEYS: JSON.stringify(deprecatedResultKeys),
           README_DIAGNOSE_CACHE: cacheDir,
           README_ALLOWED_DIAGNOSTICS: JSON.stringify(
             (notes.get("allow-diagnostics") ?? "").split(",").filter(Boolean),

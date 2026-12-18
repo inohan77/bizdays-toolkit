@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.35.0]
+
 - 開発用のツールを更新: pnpm 12.28.0 → 12.29.0（2026-12-10 の公開）、oxfmt 0.82.0 → 0.83.0、oxlint 1.97.0 → 1.98.0（どちらも 2026-12-14 の公開）。どれも公開から 48 時間以上たったもの。`setup-toolchain` の整合性の値 3 つ（pnpm、`@pnpm/exe.linux-x64`、`@pnpm/exe.darwin-arm64`）は `npm view <パッケージ>@12.29.0 dist.integrity` の値で、取得した tgz から計算した値とも一致した。`pnpm-lock.yaml` は pnpm 12.29.0 で作り直した（変わったのは oxfmt・oxlint とその実行ファイルのパッケージの行と、oxfmt の任意の peer 依存の範囲だけ）。整形は変わらず、lint の指摘はない。ビルドした `dist` は 0.34.2 と同じ
 - 0.35.0 のための検査の道具を足した（公開物は変えない）。どれも 0.34.2 の今の姿を記録の一覧（`etc/*.json`）に載せて合格する形で、各行に原因の印（R1・R2・R4・R6・P1・K-h(6)・L-1・A-2・K-g・設計どおり・範囲の外）と、0.35.0 で消すか（`in035`）を書く（`test/support/record-lists.ts`）。0.35.0 の直しで行を消す。一覧が減る向きにしか変わらないことを `scripts/check-record-lists.ts` が `origin/main`（読めなければ最新のタグ）と比べて確かめる（`pnpm check` で動かす）
 - 公開の関数・メソッドの見本（`SAMPLES`・`WRONG`）を `test/argument-errors.test.ts` から `test/support/public-calls.ts` に移した。入口は `etc/api.md` の関数と 4 つのインターフェースのメソッドから作り（`publicEntries`）、非推奨の入口は TSDoc の `@deprecated` で見分ける。見本を広げる豊かな見本（要素・規則・オプション・利用者の提供元）、日付の入力の 5 つの形、目録の設定、`invalid-range` の誤りの見本も置いた
@@ -15,6 +17,23 @@
 - 利用者のオブジェクトが届く式（`scripts/expression-inventory.ts`、子のプロセスは `scripts/expression-run.ts`、`pnpm check:expressions`）: `src` の写しの式（テンプレート文字列、比べ、文字列の `+`、`String(`・`Number(`、`.join(`）を記録の関数で包み、見本と、正しい見本の読む場所を 1 か所ずつ 1 回目・2 回目から利用者のオブジェクトに替える掃引を流して、届いた式を `etc/expressions.json` と比べる。子のプロセスの終了コードと、記録が空でないことを確かめる。時間がかかるので `pnpm check` には入れず、CI の `expressions` ジョブで動かす
 - 文書の数字の表（`scripts/check-doc-numbers.ts`）: 種類「記録」の行の理由を決まった分類（`RECORD_FORMS`）から選ぶ形にし、分類ごとの形（「記録の値」は同じ行に日付かバージョンがある、など）に合わない行と、年でない事実と同じ値の行を、`etc/doc-number-forms.json` と比べる
 - CI の確かめる実行環境: workerd 1.20261209.1 → 1.20261214.1。SHA-256 は公式のリリースの `workerd-linux-64.gz` から計算した。手元で workerd の確かめが合格し、出力は前のバージョンと同じ（待ち受けのポートの行だけが違う）
+- 0.35.0 の範囲は、0.35.0 の詳細設計の (C) 旧名の削除、(B)・(D) 入力の境界と知らないキー、(A) `@throws` の説明。作業の順は (C) → (B)(D) → (A) → 文書。その前に、文書の数字の表の「記録」の行の点検（K-g）を済ませた
+- 文書の数字の表（K-g）: 種類「記録」の行を、比べる実装がある数（事実）、数え言葉・決定の番号・箇条の番号（数）、例の値（例）に分け直した。事実の一覧（`FACTS`）に、日時の小数の秒の桁、締め日、診断の取り除きの回数、英国の提供元の数、ジョブの時間の注意の倍率・回数・再実行の待ち、`check-size` の余裕・上げ方の倍率、CI の分け方、`test:tz` のタイムゾーンの数などを足し、実装やワークフロー・スクリプトの値と比べる。理由の形に合わない記録の行の表（`etc/doc-number-forms.json`）は、文書の数字の行を見直して 596 → 5 行にし、0.35.0 の開発の記録の節が替わって 0 行になった
+- 記録の一覧の検査（`scripts/check-record-lists.ts`）: 基準（`origin/main`）にないファイルと、`git show` に失敗したファイルを分ける（失敗は NG）。`etc/expressions.json` と `etc/doc-number-forms.json` の行も、原因の印と理由を確かめる（`markProblems`）。`expression-inventory.ts` は、作業の写しを消す前に `node_modules` の接続（Windows のジャンクション）を外す
+- 入力の境界（`src/core/boundary.ts`）: 知っているキーの表を場所ごとに 1 つ置き、知らないキーの確かめ（`reportUnknownKeys`）、知っているキーを 1 回ずつ読む部品（`readKeys`・`readKnown`）、配列を写す部品（`copyArray`。上限 3287182 個）、設定の入口（`readOptions`。`holidaysInYear` を最初に読む）を作った。記録の一覧の行は、0.34.2 → 0.35.0 で、読む回数（`etc/read-twice.json`）311 → 0 行、`@throws` の説明の漏れ（`etc/throws-gaps.json`）58 → 0 行、入力の読み方（`etc/input-forms.json`）107 → 6 行（曜日の配列の穴が `invalid-weekday` になる行。設計どおり）
+- 入力の読み方の道具（`test/support/input-forms.ts`）: 日付の入力（暦）の段が、渡し方の形を展開（`{ ...o }`）で写していて、継承・プロトタイプの getter・列挙できない項目の `calendarId` が届いていなかった。形のオブジェクトに年月日を書き足す形に直した
+- 知っているキーの表と公開の型の突き合わせ（`test/key-tables.test.ts`）を足した。0.35.0 の CHANGELOG の各行のテスト（`test/removed-names.test.ts`・`test/changes-035.test.ts`）を足し、`test/deprecated.test.ts` を `test/removed-names.test.ts` に置き換えた
+- 前のバージョンとの結果の比べ（`scripts/result-compare.ts`）: 旧名の回と、改名の前（0.22.2）との比べをやめた（`ci.yml`・`result-compare-wide.yml` も）。前のバージョンが作れて今回のバージョンが作れない設定を別に数えて出し、意図して誤りを混ぜた設定のほかで 1 件でもあれば失敗にする。生成器は、日本の提供元を含む設定で `kinds` の `"national"` を作らない（旧名。0.35.0 は誤りにする）。`record-generator-features.ts` は、そのバージョンの `ci.yml` が 0.22.2 と比べていたときだけ、0.22.2 との比べを流す
+- 取り込みの確かめ: プロンプトの期待は、取り込みと同じ状態（前のコミットの上に ZIP を写し、消すファイルを `rm` した、コミットの前の状態）で `pnpm check` を流してから作る（`_2` は、コミットの後の木でしか流しておらず、消したファイルを検査が読んで止まった）
+- 文書の名前と主張の検査（`scripts/check-doc-names.ts`・`scripts/check-claims.ts`）: 作業ツリーから消したが、まだ索引に残るファイル（取り込みでコミットする前）を読まないようにした（読めずに止まっていた）
+- 文書の数字の検査（`scripts/check-doc-numbers.ts`）: 日付の入力で時と分の片方だけを書いたときのもう片方の値と、受け付ける日付の最初と最後の日を、実装から求める事実にした（理由の欄に決まりを書いていた行を、実装と比べる行にした）
+- 約束の棚卸し（`scripts/promise-inventory.ts`）: 日本の提供元を含む設定で、`kinds` の `"national"` を作らないようにした（今は誤りなので、作れない設定として飛ばしていた）。ほかの提供元の種類としての `"national"` は、今までどおり作る
+- 文章の主張の検査（`scripts/check-claims.ts`）の b（診断の対象外の旧名が、移行ガイドの検索の案内にあるか）をやめた。0.35.0 は旧名を読まないので、旧名はどこでも誤りで止まる。`tool-selftest.ts` の対応する誤りの注入も外した
+- 名前の検査（`scripts/check-names.ts`）の C14（今の文書に旧名が残っていない）は、移行ガイドの「0.35.0 で削除した API」の表の名前も探す
+- コード例の照合（`scripts/check-readme-examples.ts`）の、非推奨の返す項目の除外を外した
+- タイムゾーンを変えた再実行（`scripts/test-tz.ts`）に `test/changes-035.test.ts` を足し、`test/key-tables.test.ts` を除くものに足した（再実行は、0.34.2 の 17 から 0.35.0 の 18 ファイル）
+- 性能: CI の `bench` ジョブと同じ `scripts/bench.ts`・`scripts/bench-compare.ts` で、0.34.2 と交互に 3 回測った（実装者の作業環境。比率は 3 回の中央値）。どの計測も 2 倍の上限の内で、中央値の最大は「isBusinessDay（店舗・{ year, month, day } の形）」の 1.08 倍。速くなった主なものは「diagnoseCalendar（5,000 文字の未知のキー）」の 0.25 倍（知らないキーの値を読まない）と「createCalendar（店舗の設定）」の 0.67 倍。「createCalendar と 3 回の判定（日本の提供元・要求ごとに作る）」は、提供元が返す祝日のキーを読むたびに記録（`readKeys`）を作っていたため、3,000 回の平均の中央値で 0.34.2 の 1.83 倍になっていた。記録を作らずに 1 回ずつ読むようにして 0.96 倍に戻した（作成と最初の判定 1 回は 1.52 倍から 0.98 倍。15 回の交互の測り）。許可の行は要らない
+- サイズ（gzip。0.34.2 → 0.35.0）: `.` 23,123 → 22,798 バイト（旧名の削除で −1,338、境界で +1,013）、`./jp` 25,389 → 25,017 バイト（−1,394、+1,022）、`./diagnose` 38,459 → 38,457 バイト（−1,315、+1,313。うち診断の候補の直しで +148）、`./provider` 5,207 → 4,996 バイト（−864、+653）。旧名の削除の分は、旧名を消して境界を足す前の木で測った値との差
 
 ## [0.34.2]
 

@@ -337,7 +337,7 @@ test("provider: withSubstituteDays の入力の誤りは code 付きの例外", 
     "invalid-argument",
   );
   assert.equal(
-    code(() => withSubstituteDays([], { ...opts, name: "x" as never })),
+    code(() => withSubstituteDays([], { ...opts, name: "x" } as never)),
     "invalid-argument",
   );
   assert.deepEqual(withSubstituteDays([], opts), [], "空の入力は空");

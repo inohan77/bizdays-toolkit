@@ -9,7 +9,11 @@ import {
   toDateTimeParts,
   toInstant,
 } from "../src/index.ts";
-import { isHoliday, jp, toJapanDate } from "../src/jp/index.ts";
+import { isHoliday, jp } from "../src/jp/index.ts";
+
+/** The calendar date in Japan time (toJapanDate of 0.34.x, removed in 0.35.0) */
+const toJapanDate = (input: Parameters<typeof toDateString>[0]): string =>
+  toDateString(input, "Asia/Tokyo");
 
 test("瞬間は祝日の提供元のタイムゾーン（日本時間）で暦日にする", () => {
   // 11/22 in UTC, 11/23 (Labor Thanksgiving Day) in Japan time
@@ -642,7 +646,6 @@ test("無効な Date（new Date(NaN)）は、どの入口でも code が invalid
   for (const [name, call] of [
     ["toDateString", () => toDateString(invalid, "UTC")],
     ["toDateTimeParts", () => toDateTimeParts(invalid, "UTC")],
-    ["toJapanDate", () => toJapanDate(invalid)],
     ["isBusinessDay", () => calendar.isBusinessDay(invalid)],
     ["dayInfoOn", () => calendar.dayInfoOn(invalid)],
     ["nextBusinessDay", () => calendar.nextBusinessDay(invalid)],

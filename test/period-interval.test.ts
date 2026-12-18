@@ -28,11 +28,9 @@ test("有効期間: 定休日の曜日の変更を 1 つのカレンダーで表
     date: "2027-04-06",
     weekday: 2,
     open: false,
-    businessDay: false,
     reason: "closed-recurring",
     name: "火曜定休",
     optionPath: "closedRecurringRules[1]",
-    rulePath: "closedRecurringRules[1]",
   });
   // A calculation across the switch date is right with one calendar (3/31 Wed, 4/1 Thu, 4/2 Fri)
   assert.equal(shop.addBusinessDays("2027-03-30", 3), "2027-04-02");
@@ -278,9 +276,12 @@ test("入力の誤り: 有効期間・周期", () => {
       e.code === "invalid-date" &&
       /annualDates\[0\]\.effectiveTo/.test(e.message),
   );
-  // A specific date gets no effective period (ignored as an unknown key)
-  const cal = createCalendar({
-    closedDates: [{ date: "2026-10-19", effectiveTo: "2020-01-01" } as never],
-  });
-  assert.equal(cal.isBusinessDay("2026-10-19"), false);
+  // A specific date gets no effective period: the key is unknown there, an error (0.35.0; 0.34.x ignored it)
+  assert.throws(
+    () =>
+      createCalendar({
+        closedDates: [{ date: "2026-10-19", effectiveTo: "2020-01-01" } as never],
+      }),
+    { code: "invalid-option", message: /closedDates\[0\]\.effectiveTo/ },
+  );
 });

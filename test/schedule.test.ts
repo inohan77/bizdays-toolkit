@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createCalendar, createSchedule, toDateTimeParts } from "../src/index.ts";
-import { jp, toJapanDateTime } from "../src/jp/index.ts";
+import { jp } from "../src/jp/index.ts";
 import { random } from "./support/catalog.ts";
 
 type Hours = { open: string; close: string } | null;
@@ -104,7 +104,7 @@ test("重なる個別の日付は、始まりの早い日付ではなく、配�
   });
   const at = (date: string) => {
     const day = s.dayInfoOn(date);
-    return [day.value, day.name, day.rulePath];
+    return [day.value, day.name, day.optionPath];
   };
   assert.deepEqual(at("2026-03-05"), [2, "B", "dates[1]"]);
   assert.deepEqual(at("2026-03-15"), [1, "A", "dates[0]"]);
@@ -142,7 +142,7 @@ test("接する期間（重ならない）と、1 日だけ重なる期間", () 
       { from: "2026-06-10", to: "2026-06-20", value: 2, name: "後" },
     ],
   });
-  const at = (s: typeof touch, date: string) => [s.valueOn(date), s.dayInfoOn(date).rulePath];
+  const at = (s: typeof touch, date: string) => [s.valueOn(date), s.dayInfoOn(date).optionPath];
   assert.deepEqual(at(touch, "2026-05-31"), [0, undefined]);
   assert.deepEqual(at(touch, "2026-06-01"), [1, "dates[1]"]);
   assert.deepEqual(at(touch, "2026-06-10"), [1, "dates[1]"]);
@@ -199,7 +199,7 @@ test("乱数の個別の日付（重なる・接する・離れる）でも、�
       const i = entries.findIndex((e) => e.from <= t && t <= e.to);
       const day = s.dayInfoOn(iso(t));
       assert.deepEqual(
-        [day.value, day.rulePath],
+        [day.value, day.optionPath],
         i < 0 ? [0, undefined] : [entries[i]!.value, `dates[${i}]`],
         `設定 ${k} の ${iso(t)}`,
       );
@@ -258,7 +258,7 @@ test("civilOf: カレンダーのタイムゾーンでの暦日と時刻", () =>
   });
   const office = createCalendar({ holidayProvider: jp });
   assert.deepEqual(office.civilOf(instant), { date: "2026-10-14", time: "16:30" });
-  assert.deepEqual(toJapanDateTime(instant), { date: "2026-10-14", time: "16:30" });
+  assert.deepEqual(toDateTimeParts(instant, "Asia/Tokyo"), { date: "2026-10-14", time: "16:30" });
   assert.deepEqual(toDateTimeParts(instant, "America/New_York"), {
     date: "2026-10-14",
     time: "03:30",

@@ -59,7 +59,6 @@
     "provider: two: jp + 2000-2100",
     "result: a message with the years examined",
     "result: counting-basis",
-    "result: deprecated-option",
     "result: expired",
     "result: holiday-run-too-long",
     "result: holidays-ignored",

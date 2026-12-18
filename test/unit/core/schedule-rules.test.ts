@@ -726,21 +726,16 @@ describe("checkSkipWeekdays", () => {
 
 describe("compileRecurringRule", () => {
   const closed = () => ({ value: false });
-  const compile = (
-    entry: unknown,
-    context: "calendar" | "schedule" = "calendar",
-    written = "rules[0]",
-  ) => {
+  const compile = (entry: unknown, context: "calendar" | "schedule" = "calendar") => {
     const c = new IssueCollector();
     const rule = compileRecurringRule(
       c,
       "rules[0]",
-      written,
       entry,
       closed,
       RECURRING_RULE_KEYS,
       context,
-      "none",
+      false,
     );
     return { rule, issues: c.issues.map((i) => `${i.severity} ${i.code} ${i.path}`) };
   };
@@ -773,7 +768,6 @@ describe("compileRecurringRule", () => {
       dayBeforeHoliday: false,
       holiday: false,
       kinds: null,
-      nationalOfJp: false,
       keys: null,
       weekdays: null,
       months: new Set([1, 2]),
@@ -812,18 +806,13 @@ describe("compileRecurringRule", () => {
       issues: ["error invalid-option rules[0]"],
     });
   });
-  test("renamed keys are read with a warning at the written position; unknown keys get a warning", () => {
-    const { rule, issues: found } = compile(
-      { day: 20, onHolidayRule: "over-holiday", extra: 1 },
-      "calendar",
-      "old[0]",
-    );
+  test("the old names of 0.30.0 are unknown keys", () => {
+    const { rule, issues: found } = compile({ day: 20, weekday: 1, extra: 1 });
     assert.deepEqual(found, [
-      "warning deprecated-option old[0].day",
-      "warning deprecated-option old[0].onHolidayRule",
-      "warning unknown-option rules[0].extra",
+      "error invalid-option rules[0].day",
+      "error invalid-option rules[0].extra",
     ]);
-    assert.deepEqual([[...rule!.days!], rule!.holidayOverlapPolicy], [[20], "over-holiday"]);
+    assert.equal(rule!.days, null);
   });
   test("an explicit undefined is an omission", () => {
     const { rule, issues: found } = compile({
@@ -862,12 +851,11 @@ describe("compileRecurringRule", () => {
     const rule = compileRecurringRule(
       c,
       "r",
-      "r",
       { weekday: 3 },
       () => undefined,
       RECURRING_RULE_KEYS,
       "calendar",
-      "none",
+      false,
     );
     assert.equal(rule, undefined);
   });

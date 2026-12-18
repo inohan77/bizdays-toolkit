@@ -162,27 +162,6 @@ describe("checkOptions", () => {
     });
     assert.deepEqual(Object.keys(checked.directions), ["0", "6"]);
   });
-  test("the keys renamed in 0.30.0 are read", () => {
-    const rename = () => ({ name: "n", nameEn: "e" });
-    assert.deepEqual(
-      checkOptions({ rules: { 0: "next" }, kind: "k", name: rename, original: "keep" }),
-      {
-        directions: { 0: "next" },
-        kind: "k",
-        renameSubstitute: rename,
-        originalPolicy: "keep",
-      },
-    );
-  });
-  test("invalid-option when an old key and its new name are both given", () => {
-    assert.throws(
-      () => checkOptions({ rules: { 0: "next" }, directions: { 0: "next" }, kind: "k" }),
-      {
-        name: "RangeError",
-        code: "invalid-option",
-      },
-    );
-  });
   test("invalid-argument when options is not a plain object", () => {
     for (const options of [null, undefined, [], "x", new Map()])
       assert.throws(() => checkOptions(options), invalidArgument);
@@ -402,13 +381,17 @@ describe("withSubstituteDays", () => {
   });
   test("the result is a frozen array of frozen copies with only the contract's properties, sorted by date", () => {
     const names = { ja: "名" };
-    const input = [holiday("2026-12-25"), holiday("2026-01-01", { names, extra: 1 })];
+    const input = [holiday("2026-12-25"), holiday("2026-01-01", { names })];
     const out = withSubstituteDays(input, { directions: {}, kind: "s" });
     assert.ok(Object.isFrozen(out));
     assert.ok(out.every((h) => Object.isFrozen(h)));
     assert.deepEqual(dates(out), ["2026-01-01 regular", "2026-12-25 regular"]);
     assert.notEqual(out[0], input[1]);
-    assert.equal("extra" in out[0]!, false);
+    assert.throws(
+      () =>
+        withSubstituteDays([holiday("2026-01-01", { extra: 1 })], { directions: {}, kind: "s" }),
+      { code: "invalid-argument", message: 'holidays[0].extra: "extra" is not a known key' },
+    );
     assert.notEqual(out[0]!.names, names);
     assert.ok(Object.isFrozen(out[0]!.names));
     assert.equal("names" in out[1]!, false);

@@ -40,11 +40,9 @@ export interface Marked {
  * @param keyOf - The key of a row (for the messages; rows with the same key are a problem too).
  * @returns The problems (empty when every row is marked).
  */
-export function markProblems<T extends Partial<Marked>>(
-  list: string,
-  rows: readonly T[],
-  keyOf: (row: T) => string,
-): string[] {
+export function markProblems<
+  T extends { readonly cause?: string; readonly in035?: string; readonly reason?: string },
+>(list: string, rows: readonly T[], keyOf: (row: T) => string): string[] {
   const problems: string[] = [];
   const seen = new Set<string>();
   for (const row of rows) {

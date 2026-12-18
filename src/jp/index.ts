@@ -11,8 +11,7 @@
  * isHoliday("2026-11-23"); // true
  */
 
-import type { DateString } from "../core/date.ts";
-import type { CivilDateTimeParts, DateInput, DateTimeInput } from "../core/input.ts";
+import type { DateInput } from "../core/input.ts";
 import type { Holiday, HolidayProvider } from "../core/types.ts";
 import {
   CONFIRMED_THROUGH,
@@ -21,8 +20,6 @@ import {
   computeJapaneseHolidays,
   sharedCalendar,
   type JpHolidayKind,
-  type KnownJpHolidayKey,
-  type KnownJpHolidayKind,
 } from "./rules.ts";
 
 export type { JpHolidayKind, KnownJpHolidayKey, KnownJpHolidayKind } from "./rules.ts";
@@ -66,7 +63,8 @@ export const jp: HolidayProvider<JpHolidayKind> = Object.freeze({
  * Whether a day is a Japanese public holiday.
  * @param input - A date input; an instant (Date etc.) is read in Japan time.
  * @returns true for a holiday.
- * @throws RangeError `out-of-range` outside the supported years; the input errors of the date conversion.
+ * @throws RangeError `out-of-range` outside the supported years; `invalid-date`, `invalid-time`, TypeError
+ *   `invalid-input` for an invalid input.
  * @public
  */
 export function isHoliday(input: DateInput): boolean {
@@ -100,86 +98,10 @@ export function holidaysInYear(year: number): readonly JpHoliday[] {
  * @param from - First day.
  * @param to - Last day (inclusive).
  * @returns A frozen array sorted by date.
- * @throws RangeError `invalid-range` when `from` is after `to`; `out-of-range` outside the supported years.
+ * @throws RangeError `invalid-range` when `from` is after `to`; `out-of-range` outside the supported years;
+ *   `invalid-date`, `invalid-time`, TypeError `invalid-input` for an invalid input.
  * @public
  */
 export function holidaysBetween(from: DateInput, to: DateInput): readonly JpHoliday[] {
   return sharedCalendar(jp).holidaysBetween(from, to);
 }
-
-/**
- * The calendar date in Japan time.
- * @param input - A date input.
- * @returns "YYYY-MM-DD".
- * @deprecated Since 0.10.0. Use `toDateString(input, "Asia/Tokyo")` from the root, or `dateOf(input)` of a calendar
- *   or schedule (same conversion; see docs/migration.md). Removed in 1.0.0.
- * @public
- */
-export function toJapanDate(input: DateInput): DateString {
-  return sharedCalendar(jp).dateOf(input);
-}
-
-/**
- * The calendar date and time ("HH:mm"; null for a date-only input) in Japan time.
- * @param input - A date input.
- * @returns A frozen `{ date, time }`.
- * @deprecated Since 0.10.0. Use `toDateTimeParts(input, "Asia/Tokyo")` from the root, or `civilOf(input)` of a
- *   calendar or schedule (same conversion and types; see docs/migration.md). Removed in 1.0.0.
- * @public
- */
-export function toJapanDateTime(input: DateTimeInput): CivilDateTimeParts<string>;
-/**
- * @deprecated Deprecated in 0.10.0. Use toDateTimeParts(input, "Asia/Tokyo") or civilOf(input)
- * @public
- */
-export function toJapanDateTime(input: DateInput): CivilDateTimeParts;
-export function toJapanDateTime(input: DateInput): CivilDateTimeParts {
-  return sharedCalendar(jp).civilOf(input);
-}
-
-/**
- * Year and month of the reflected official gazette.
- * @deprecated Deprecated in 0.12.0. Use the provider's property jp.dataVersion (same value; docs/migration.md).
- *   Removed in 1.0.0
- * @public
- */
-export const dataVersion: string = DATA_VERSION;
-/**
- * The last year whose equinox days are confirmed by the official gazette.
- * @deprecated Deprecated in 0.12.0. Use the provider's property jp.confirmedThrough (same value;
- *   docs/migration.md). Removed in 1.0.0
- * @public
- */
-export const confirmedThrough: number = CONFIRMED_THROUGH;
-
-/**
- * @deprecated Renamed to `holidayOn` in 0.30.0 (same behaviour). Removed in 1.0.0.
- * @public
- */
-export function getHoliday(input: DateInput): JpHoliday | undefined {
-  return sharedCalendar(jp).holidayOn(input);
-}
-
-/**
- * @deprecated Renamed to JpHoliday in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type JapaneseHoliday = JpHoliday;
-
-/**
- * @deprecated Renamed to JpHolidayKind in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type JapaneseHolidayKind = JpHolidayKind;
-
-/**
- * @deprecated Renamed to KnownJpHolidayKind in 0.30.0 (the value "national" is "regular"). Removed in 1.0.0
- * @public
- */
-export type KnownJapaneseHolidayKind = KnownJpHolidayKind;
-
-/**
- * @deprecated Renamed to KnownJpHolidayKey in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type KnownJapaneseHolidayKey = KnownJpHolidayKey;

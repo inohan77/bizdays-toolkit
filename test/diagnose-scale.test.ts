@@ -23,11 +23,12 @@ function weekdays(year: number, count: number): string[] {
   return out;
 }
 
-test("大きな設定: 10 万文字の未知のキーは、候補のない unknown-option が 1 件", () => {
+test("大きな設定: 10 万文字の未知のキーは、候補のない invalid-option が 1 件", () => {
   const key = "x".repeat(100000);
   const items = diagnoseCalendar({ [key]: 1 } as never);
   assert.equal(items.length, 1);
-  assert.equal(items[0]!.code, "unknown-option");
+  assert.equal(items[0]!.code, "invalid-option");
+  assert.equal(items[0]!.severity, "error");
   assert.equal(items[0]!.path, key);
   assert.doesNotMatch(items[0]!.message, /did you mean/i);
 });

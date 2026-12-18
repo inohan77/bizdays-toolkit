@@ -299,13 +299,11 @@ test("別の実行環境（vm）で作られた Date も受け付ける", () => 
   assert.equal(isHoliday(foreign), true);
 });
 
-test("設定の知らないキーは、作成時は無視し、内部では警告として記録する", () => {
-  const calendar = createCalendar({ closedWeekday: [0] } as never);
-  assert.equal(
-    calendar.isBusinessDay("2026-10-11"),
-    true,
-    "打ち間違いのキーは効かない（無視される）",
-  );
+test("設定の知らないキーは誤り（作成は invalid-option で止まり、内部では誤りとして記録する。0.35.0 から）", () => {
+  assert.throws(() => createCalendar({ closedWeekday: [0] } as never), {
+    code: "invalid-option",
+    message: 'closedWeekday: "closedWeekday" is not a known key',
+  });
   const c = new IssueCollector();
   compileCalendarOptions(c, {
     closedWeekday: [0],
@@ -314,8 +312,8 @@ test("設定の知らないキーは、作成時は無視し、内部では警�
   assert.deepEqual(
     c.issues.map((i) => [i.severity, i.code, i.path]),
     [
-      ["warning", "unknown-option", "closedWeekday"],
-      ["warning", "unknown-option", "closedDates[0].nmae"],
+      ["error", "invalid-option", "closedWeekday"],
+      ["error", "invalid-option", "closedDates[0].nmae"],
     ],
   );
 });
@@ -376,13 +374,18 @@ test("祝日の提供元が返したデータを、年ごとに初めて使う�
   }
 });
 
-test("提供元が返した祝日は、契約の項目だけを持つ変更できないオブジェクトになる", () => {
-  const calendar = createCalendar({
-    holidayProvider: provider(() => [{ ...ok("2026-05-01"), extra: 1 }]),
-  });
+test("提供元が返した祝日は、契約の項目だけを持つ変更できないオブジェクトになる。契約にない項目は invalid-provider-data（0.35.0 から）", () => {
+  const calendar = createCalendar({ holidayProvider: provider(() => [ok("2026-05-01")]) });
   const h = calendar.holidayOn("2026-05-01");
   assert.deepEqual(h, ok("2026-05-01"));
   assert.ok(Object.isFrozen(h));
+  const extra = createCalendar({
+    holidayProvider: provider(() => [{ ...ok("2026-05-01"), extra: 1 }]),
+  });
+  assert.throws(() => extra.holidayOn("2026-05-01"), {
+    code: "invalid-provider-data",
+    message: /item 0 has an unknown key "extra"/,
+  });
   // With a provider out of order, the list is still in date order
   const unordered = createCalendar({
     holidayProvider: provider(() => [ok("2026-12-01"), ok("2026-01-01")]),

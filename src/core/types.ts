@@ -4,6 +4,12 @@ import type { DateString } from "./date.ts";
 export const HOLIDAY_KEY_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 
 /**
+ * @internal Known keys of a holiday that a provider returns, that withSubstituteDays takes, and of the result of
+ * renameSubstitute (name and nameEn); an unknown key is an error (basic design, principle 5)
+ */
+export const HOLIDAY_KEYS = ["date", "name", "nameEn", "kind", "confirmed", "names", "key"];
+
+/**
  * One holiday.
  * @public
  */

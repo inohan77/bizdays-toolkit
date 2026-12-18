@@ -38,18 +38,6 @@ export interface AnnualRange extends EffectivePeriod {
 }
 ```
 
-### AnnualRangeValue (@public, @deprecated)
-
-```ts
-export type AnnualRangeValue<Value> = ScheduleAnnualRange<Value>;
-```
-
-### AnnualValue (@public, @deprecated)
-
-```ts
-export type AnnualValue<Value> = ScheduleAnnualDate<Value>;
-```
-
 ### BusinessDayConvention (@public)
 
 ```ts
@@ -130,18 +118,11 @@ export interface BusinessDayOnOrAfterOptions {
 }
 ```
 
-### BusinessDayOptions (@public, @deprecated)
-
-```ts
-export type BusinessDayOptions = BusinessDayOnOrAfterOptions;
-```
-
 ### Calendar (@public)
 
 ```ts
 export interface Calendar<Kind extends string = string> extends HolidayLookup<Kind> {
     dayInfoOn(input: DateInput): DayInfo<Kind>;
-    dayInfo(input: DateInput): DayInfo<Kind>;
     daysBetween(from: DateInput, to: DateInput): readonly DayInfo<Kind>[];
     isBusinessDay(input: DateInput): boolean;
     nextBusinessDay(input: DateInput): DateString;
@@ -153,8 +134,6 @@ export interface Calendar<Kind extends string = string> extends HolidayLookup<Ki
     addBusinessDays(input: DateInput, n: number): DateString;
     diffBusinessDays(from: DateInput, to: DateInput): number;
     businessDatesBetween(from: DateInput, to: DateInput): readonly DateString[];
-    businessDaysBetween(from: DateInput, to: DateInput): number;
-    listBusinessDays(from: DateInput, to: DateInput): readonly DateString[];
     adjust(input: DateInput, options: AdjustOptions): DateString;
     nthBusinessDayOfMonth(month: MonthString, n: number): DateString;
     firstBusinessDayOfMonth(month: MonthString): DateString;
@@ -173,7 +152,6 @@ export interface Calendar<Kind extends string = string> extends HolidayLookup<Ki
 ```ts
 export interface CalendarFromScheduleOptions {
     readonly searchDayLimit?: number;
-    readonly maxSearchDays?: number;
 }
 ```
 
@@ -189,10 +167,6 @@ export interface CalendarOptions<Kind extends string = string> extends HolidaySo
     readonly openRecurringRules?: readonly RecurringRule<Kind>[];
     readonly holidayPolicy?: HolidayPolicy;
     readonly searchDayLimit?: number;
-    readonly closedAnnual?: readonly (AnnualDate | AnnualRange)[];
-    readonly closedRecurring?: readonly RecurringRule<Kind>[];
-    readonly openRecurring?: readonly RecurringRule<Kind>[];
-    readonly maxSearchDays?: number;
 }
 ```
 
@@ -232,14 +206,7 @@ export declare function combineCalendars<Kind extends string = string>(calendars
 export interface CombineCalendarsOptions {
     readonly open: "all" | "any";
     readonly searchDayLimit?: number;
-    readonly maxSearchDays?: number;
 }
-```
-
-### CombineOptions (@public, @deprecated)
-
-```ts
-export type CombineOptions = CombineCalendarsOptions;
 ```
 
 ### createCalendar (@public)
@@ -303,12 +270,6 @@ export interface DateRange {
 }
 ```
 
-### DateRangeValue (@public, @deprecated)
-
-```ts
-export type DateRangeValue<Value> = ScheduleDateRange<Value>;
-```
-
 ### DateString (@public)
 
 ```ts
@@ -319,12 +280,6 @@ export type DateString = string;
 
 ```ts
 export type DateTimeInput = Date | TemporalInstantLike | TemporalDateTimeLike | `${number}-${number}-${number}T${string}`;
-```
-
-### DateValue (@public, @deprecated)
-
-```ts
-export type DateValue<Value> = ScheduleSpecificDate<Value>;
 ```
 
 ### DayAfterHolidayPattern (@public)
@@ -388,13 +343,11 @@ export interface DayInfo<Kind extends string = string> {
     readonly date: DateString;
     readonly weekday: Weekday;
     readonly open: boolean;
-    readonly businessDay: boolean;
     readonly reason: DayReason;
     readonly name?: string;
     readonly holiday?: Holiday<Kind>;
     readonly shiftedFrom?: DateString;
     readonly optionPath?: string;
-    readonly rulePath?: string;
     readonly decidedBy?: number;
     readonly decidedByPath?: readonly number[];
 }
@@ -489,8 +442,6 @@ export interface HolidayLookup<Kind extends string = string> {
     readonly providers: readonly HolidayProvider<Kind>[];
     readonly outOfRangePolicy: "throw" | "ignore";
     readonly unconfirmedHolidayPolicy: "accept" | "throw";
-    readonly outOfRange: "throw" | "ignore";
-    readonly unconfirmedHolidays: "accept" | "throw";
     dateOf(input: DateInput): DateString;
     civilOf(input: DateTimeInput): CivilDateTimeParts<string>;
     civilOf(input: DateInput): CivilDateTimeParts;
@@ -498,7 +449,6 @@ export interface HolidayLookup<Kind extends string = string> {
     today(now?: Date): DateString;
     isHoliday(input: DateInput): boolean;
     holidayOn(input: DateInput): Holiday<Kind> | undefined;
-    getHoliday(input: DateInput): Holiday<Kind> | undefined;
     holidaysInYear(year: number): readonly Holiday<Kind>[];
     holidaysBetween(from: DateInput, to: DateInput): readonly Holiday<Kind>[];
 }
@@ -564,20 +514,11 @@ export interface HolidayProvider<Kind extends string = string> {
 ```ts
 export interface HolidaySourceOptions<Kind extends string = string> {
     readonly holidayProvider?: HolidayProvider<Kind> | readonly HolidayProvider<Kind>[];
-    readonly holidays?: HolidayProvider<Kind> | readonly HolidayProvider<Kind>[];
-    readonly outOfRange?: "throw" | "ignore";
-    readonly unconfirmedHolidays?: "accept" | "throw";
     readonly timeZone?: string;
     readonly outOfRangePolicy?: "throw" | "ignore";
     readonly unconfirmedHolidayPolicy?: "accept" | "throw";
     readonly holidaysInYear?: never;
 }
-```
-
-### HolidayValueRule (@public, @deprecated)
-
-```ts
-export type HolidayValueRule<Value> = ScheduleHolidayPolicy<Value> | "weekday";
 ```
 
 ### InternalErrorName (@public)
@@ -618,12 +559,6 @@ export type KnownErrorCode = "invalid-date" | "invalid-month" | "invalid-annual-
 export type KnownScheduleDayReason = "date" | "annual" | "recurring" | "holiday" | "weekday";
 ```
 
-### KnownScheduleReason (@public, @deprecated)
-
-```ts
-export type KnownScheduleReason = KnownScheduleDayReason;
-```
-
 ### Month (@public)
 
 ```ts
@@ -646,12 +581,6 @@ export type MonthString = string;
 
 ```ts
 export type Nth = 1 | 2 | 3 | 4 | 5 | -1;
-```
-
-### OnHolidayRule (@public, @deprecated)
-
-```ts
-export type OnHolidayRule = HolidayOverlapPolicy;
 ```
 
 ### RecurringPattern (@public)
@@ -679,14 +608,7 @@ export type RecurringRule<Kind extends string = string> = (Exclude<RecurringPatt
     readonly calendar?: never;
 })) & EffectivePeriod & {
     readonly name?: string;
-    readonly onHolidayRule?: HolidayOverlapPolicy;
 };
-```
-
-### RecurringValue (@public, @deprecated)
-
-```ts
-export type RecurringValue<Value, Kind extends string = string> = ScheduleRecurringRule<Value, Kind>;
 ```
 
 ### Schedule (@public)
@@ -695,7 +617,6 @@ export type RecurringValue<Value, Kind extends string = string> = ScheduleRecurr
 export interface Schedule<Value, Kind extends string = string> extends HolidayLookup<Kind> {
     valueOn(input: DateInput): Value;
     dayInfoOn(input: DateInput): ScheduleDayInfo<Value, Kind>;
-    dayInfo(input: DateInput): ScheduleDayInfo<Value, Kind>;
     daysBetween(from: DateInput, to: DateInput): readonly ScheduleDayInfo<Value, Kind>[];
 }
 ```
@@ -732,12 +653,6 @@ export interface ScheduleDateRange<Value> {
 }
 ```
 
-### ScheduleDay (@public, @deprecated)
-
-```ts
-export type ScheduleDay<Value, Kind extends string = string> = ScheduleDayInfo<Value, Kind>;
-```
-
 ### ScheduleDayInfo (@public)
 
 ```ts
@@ -750,7 +665,6 @@ export interface ScheduleDayInfo<Value, Kind extends string = string> {
     readonly holiday?: Holiday<Kind>;
     readonly shiftedFrom?: DateString;
     readonly optionPath?: string;
-    readonly rulePath?: string;
 }
 ```
 
@@ -786,17 +700,8 @@ export interface ScheduleOptions<Value, Kind extends string = string> extends Ho
     readonly holidayPolicy?: ScheduleHolidayPolicy<Value>;
     readonly recurringRules?: readonly ScheduleRecurringRule<Value, Kind>[];
     readonly annualDates?: readonly (ScheduleAnnualDate<Value> | ScheduleAnnualRange<Value>)[];
-    readonly holiday?: ScheduleHolidayPolicy<Value> | "weekday";
-    readonly recurring?: readonly ScheduleRecurringRule<Value, Kind>[];
-    readonly annual?: readonly (ScheduleAnnualDate<Value> | ScheduleAnnualRange<Value>)[];
     readonly dates?: readonly (ScheduleSpecificDate<Value> | ScheduleDateRange<Value>)[];
 }
-```
-
-### ScheduleReason (@public, @deprecated)
-
-```ts
-export type ScheduleReason = ScheduleDayReason;
 ```
 
 ### ScheduleRecurringRule (@public)
@@ -806,7 +711,6 @@ export type ScheduleRecurringRule<Value, Kind extends string = string> = (Exclud
     readonly calendar: Calendar;
 })) & EffectivePeriod & {
     readonly name?: string;
-    readonly onHolidayRule?: HolidayOverlapPolicy;
     readonly value: Value;
 };
 ```
@@ -918,24 +822,6 @@ export interface WeekdayPattern {
 
 ## bizdays-toolkit/jp
 
-### confirmedThrough (@public, @deprecated)
-
-```ts
-export declare const confirmedThrough: number;
-```
-
-### dataVersion (@public, @deprecated)
-
-```ts
-export declare const dataVersion: string;
-```
-
-### getHoliday (@public, @deprecated)
-
-```ts
-export declare function getHoliday(input: DateInput): JpHoliday | undefined;
-```
-
 ### holidayOn (@public)
 
 ```ts
@@ -960,18 +846,6 @@ export declare function holidaysInYear(year: number): readonly JpHoliday[];
 export declare function isHoliday(input: DateInput): boolean;
 ```
 
-### JapaneseHoliday (@public, @deprecated)
-
-```ts
-export type JapaneseHoliday = JpHoliday;
-```
-
-### JapaneseHolidayKind (@public, @deprecated)
-
-```ts
-export type JapaneseHolidayKind = JpHolidayKind;
-```
-
 ### jp (@public)
 
 ```ts
@@ -990,18 +864,6 @@ export type JpHoliday = Holiday<JpHolidayKind>;
 export type JpHolidayKind = KnownJpHolidayKind | (string & {});
 ```
 
-### KnownJapaneseHolidayKey (@public, @deprecated)
-
-```ts
-export type KnownJapaneseHolidayKey = KnownJpHolidayKey;
-```
-
-### KnownJapaneseHolidayKind (@public, @deprecated)
-
-```ts
-export type KnownJapaneseHolidayKind = KnownJpHolidayKind;
-```
-
 ### KnownJpHolidayKey (@public)
 
 ```ts
@@ -1014,32 +876,7 @@ export type KnownJpHolidayKey = "new-year" | "coming-of-age" | "national-foundat
 export type KnownJpHolidayKind = "regular" | "substitute" | "citizens" | "special";
 ```
 
-### toJapanDate (@public, @deprecated)
-
-```ts
-export declare function toJapanDate(input: DateInput): DateString;
-```
-
-### toJapanDateTime (@public, @deprecated)
-
-```ts
-export declare function toJapanDateTime(input: DateTimeInput): CivilDateTimeParts<string>;
-export declare function toJapanDateTime(input: DateInput): CivilDateTimeParts;
-```
-
 ## bizdays-toolkit/uk
-
-### confirmedThrough (@public, @deprecated)
-
-```ts
-export declare const confirmedThrough: number;
-```
-
-### dataVersion (@public, @deprecated)
-
-```ts
-export declare const dataVersion: string;
-```
 
 ### england (@public)
 
@@ -1208,7 +1045,7 @@ export type DiagnosticSeverity = "error" | "warning" | "info";
 ### KnownDiagnosticCode (@public)
 
 ```ts
-export type KnownDiagnosticCode = KnownErrorCode | "unknown-option" | "deprecated-option" | "shadowed" | "never-matches" | "redundant" | "expired" | "no-more-matches" | "holidays-ignored" | "counting-basis";
+export type KnownDiagnosticCode = KnownErrorCode | "shadowed" | "never-matches" | "redundant" | "expired" | "no-more-matches" | "holidays-ignored" | "counting-basis";
 ```
 
 ### migrateCalendarOptions (@public)
@@ -1245,12 +1082,6 @@ export interface OptionsMigration<Options> {
 
 ## bizdays-toolkit/provider
 
-### daysInMonth (@public, @deprecated)
-
-```ts
-export declare const daysInMonth: typeof lengthOfMonth;
-```
-
 ### easterSunday (@public)
 
 ```ts
@@ -1273,18 +1104,6 @@ export declare function lengthOfMonth(year: number, month: number): number;
 
 ```ts
 export declare function nthWeekdayOfMonth(year: number, month: number, weekday: Weekday, n: number): DateString;
-```
-
-### substituteDays (@public, @deprecated)
-
-```ts
-export declare const substituteDays: typeof withSubstituteDays;
-```
-
-### SubstituteDaysOptions (@public, @deprecated)
-
-```ts
-export type SubstituteDaysOptions<Kind extends string> = WithSubstituteDaysOptions<Kind>;
 ```
 
 ### SubstituteDirection (@public)
@@ -1310,10 +1129,5 @@ export interface WithSubstituteDaysOptions<Kind extends string> {
         readonly nameEn: string;
     };
     readonly originalPolicy?: "keep" | "drop";
-    readonly name?: (holiday: Holiday<Kind>) => {
-        readonly name: string;
-        readonly nameEn: string;
-    };
-    readonly original?: "keep" | "drop";
 }
 ```

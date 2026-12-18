@@ -37,8 +37,6 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read # リポジトリの取得だけ（npm の公開済みのバージョンの取得に権限は要らない）
-    env:
-      LEGACY_BASE_VERSION: "0.22.2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,42 +62,18 @@ jobs:
           echo "SEED=${seed}" >> "${GITHUB_ENV}"
           echo "SCALE=${scale}" >> "${GITHUB_ENV}"
           echo "seed ${seed}, scale ${scale}" | tee -a "${GITHUB_STEP_SUMMARY}"
-      - name: Fetch the published versions for comparison
+      - name: Fetch the published version for comparison
         run: |
           base="$(npm view bizdays-toolkit version)"
           echo "BASE_VERSION=${base}" >> "${GITHUB_ENV}"
-          for version in "${base}" "${LEGACY_BASE_VERSION}"; do
-            mkdir -p "${RUNNER_TEMP}/${version}"
-            (cd "${RUNNER_TEMP}/${version}" && npm pack "bizdays-toolkit@${version}" --ignore-scripts --silent \
-              && tar -xzf "bizdays-toolkit-${version}.tgz")
-          done
-      # 2 つの比較をどちらも動かしてから、最後のステップで失敗にする（片方の差分で、もう片方の結果が消えないように）
+          mkdir -p "${RUNNER_TEMP}/${base}"
+          (cd "${RUNNER_TEMP}/${base}" && npm pack "bizdays-toolkit@${base}" --ignore-scripts --silent \
+            && tar -xzf "bizdays-toolkit-${base}.tgz")
       - name: Compare the results with the latest version
-        id: latest
         run: |
-          set +e
           node scripts/result-compare.ts --base "${RUNNER_TEMP}/${BASE_VERSION}/package" --head . \
             --base-label "${BASE_VERSION}" --seed "${SEED}" --scale "${SCALE}" | tee -a "${GITHUB_STEP_SUMMARY}"
-          echo "code=${PIPESTATUS[0]}" >> "${GITHUB_OUTPUT}"
-      - name: Compare the results with the version before the renaming
-        id: legacy
-        run: |
-          set +e
-          node scripts/result-compare.ts --base "${RUNNER_TEMP}/${LEGACY_BASE_VERSION}/package" --head . \
-            --base-label "${LEGACY_BASE_VERSION}" --seed "${SEED}" --scale "${SCALE}" | tee -a "${GITHUB_STEP_SUMMARY}"
-          echo "code=${PIPESTATUS[0]}" >> "${GITHUB_OUTPUT}"
-      - name: Fail when a comparison found a difference or did not finish
-        env:
-          LATEST_CODE: ${{ steps.latest.outputs.code }}
-          LEGACY_CODE: ${{ steps.legacy.outputs.code }}
-        run: |
-          failed=0
-          if [ "${LATEST_CODE}" != "0" ]; then
-            echo "::error::result-compare with ${BASE_VERSION} exited with ${LATEST_CODE:-no code} (seed ${SEED}, scale ${SCALE})" >&2
-            failed=1
+          if [ "${PIPESTATUS[0]}" != "0" ]; then
+            echo "::error::result-compare with ${BASE_VERSION} failed (seed ${SEED}, scale ${SCALE})" >&2
+            exit 1
           fi
-          if [ "${LEGACY_CODE}" != "0" ]; then
-            echo "::error::result-compare with ${LEGACY_BASE_VERSION} exited with ${LEGACY_CODE:-no code} (seed ${SEED}, scale ${SCALE})" >&2
-            failed=1
-          fi
-          exit "${failed}"

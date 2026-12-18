@@ -100,12 +100,11 @@ function rule(entry: Record<string, unknown>) {
   const compiled = compileRecurringRule(
     c,
     "r",
-    "r",
     entry,
     () => ({ value: "R" }),
     RECURRING_RULE_KEYS,
     "calendar",
-    "none",
+    false,
   );
   assert.deepEqual(issues(c), []);
   return compiled!;
@@ -166,7 +165,7 @@ describe("compileScheduleOptions", () => {
       assert.deepEqual(compiled!.weekly, []);
     }
   });
-  test("holidayPolicyWritten: whether holidayPolicy (or its old name) is written with a value other than undefined", () => {
+  test("holidayPolicyWritten: whether holidayPolicy is written with a value other than undefined", () => {
     const written = (options: object) =>
       compile({ weekdayValues: WEEK, ...options }).compiled!.holidayPolicyWritten;
     assert.deepEqual(
@@ -178,9 +177,10 @@ describe("compileScheduleOptions", () => {
       ].map(written),
       [false, false, true, true],
     );
+    // The old name holiday is an unknown key, not holidayPolicy
     assert.equal(
       compile({ weekdayValues: WEEK, holiday: "ignore" }).compiled!.holidayPolicyWritten,
-      true,
+      false,
     );
     // Read in the copy: a getter that returns undefined on the first read and a value later is not written
     let reads = 0;
@@ -216,49 +216,28 @@ describe("compileScheduleOptions", () => {
         [["error invalid-weekday holidayPolicy.sameAs"], "ignore"],
       );
   });
-  test("holidayPolicy: an unknown key inside the object gets a warning", () => {
+  test("holidayPolicy: an unknown key inside the object is an error", () => {
     assert.deepEqual(
       compile({ weekdayValues: WEEK, holidayPolicy: { value: "H", sameAS: 0 } }).issues,
-      ["warning unknown-option holidayPolicy.sameAS"],
+      ["error invalid-option holidayPolicy.sameAS"],
     );
   });
-  test("the old value weekday of holidayPolicy is read as ignore with a warning at the written key", () => {
+  test("the old value weekday of holidayPolicy is a wrong value", () => {
     const fresh = compile({ weekdayValues: WEEK, holidayPolicy: "weekday" });
-    assert.deepEqual(
-      [fresh.issues, fresh.compiled!.holiday],
-      [["warning deprecated-option holidayPolicy"], "ignore"],
-    );
-    const old = compile({ weekdayValues: WEEK, holiday: "weekday" });
-    assert.deepEqual(
-      [old.issues, old.compiled!.holiday],
-      [["warning deprecated-option holiday", "warning deprecated-option holiday"], "ignore"],
-    );
+    assert.deepEqual(fresh.issues, ["error invalid-option holidayPolicy"]);
   });
-  test("renamed keys are read with a warning; unknown keys get a warning", () => {
-    const { compiled, issues: found } = compile({
-      weekly: WEEK,
+  test("the old names of 0.30.0 are unknown keys like any other", () => {
+    const { issues: found } = compile({
+      weekdayValues: WEEK,
       annual: [{ date: "12-31", value: "A" }],
-      recurring: [{ day: 20, value: "R" }],
       outOfRange: "ignore",
       extra: 1,
     });
     assert.deepEqual([...found].sort(), [
-      "warning deprecated-option annual",
-      "warning deprecated-option outOfRange",
-      "warning deprecated-option recurring",
-      "warning deprecated-option recurring[0].day",
-      "warning deprecated-option weekly",
-      "warning unknown-option extra",
+      "error invalid-option annual",
+      "error invalid-option extra",
+      "error invalid-option outOfRange",
     ]);
-    assert.deepEqual(
-      [
-        compiled!.weekly,
-        compiled!.annual.length,
-        compiled!.recurring[0]!.path,
-        compiled!.source.outOfRangePolicy,
-      ],
-      [WEEK, 1, "recurringRules[0]", "ignore"],
-    );
   });
   test("an explicit undefined is an omission", () => {
     const { compiled, issues: found } = compile({
@@ -293,15 +272,14 @@ describe("compileScheduleOptions", () => {
       [["A"], [undefined], ["R"]],
     );
   });
-  test("kinds national is reported when the Japanese provider is used", () => {
+  test("kinds national is an error when the Japanese provider is used", () => {
     const rules = [{ holiday: true, kinds: ["national"], value: "R" }];
     const jp = compile({
       holidayProvider: provider("JP", []),
       weekdayValues: WEEK,
       recurringRules: rules,
     });
-    assert.deepEqual(jp.issues, ["warning deprecated-option recurringRules[0].kinds[0]"]);
-    assert.equal(jp.compiled!.recurring[0]!.nationalOfJp, true);
+    assert.deepEqual(jp.issues, ["error invalid-option recurringRules[0].kinds[0]"]);
     assert.deepEqual(compile({ ...withHolidays, recurringRules: rules }).issues, []);
   });
   test("the calendar of an nth-business-day rule must have the schedule's time zone", () => {
@@ -636,7 +614,6 @@ describe("shiftedOriginOf", () => {
   const record: LostShiftHandler<unknown> = (_rule, date, origin) => {
     calls.push([date, origin]);
   };
-  const none = () => false;
   const holidaysOn = (from: string, to: string) => (date: string) =>
     date >= from && date <= to ? holiday(date) : undefined;
   const origin = (
@@ -645,7 +622,7 @@ describe("shiftedOriginOf", () => {
     holidayOf: (date: string) => Holiday<string> | undefined,
   ) => {
     calls.length = 0;
-    return { origin: shiftedOriginOf(r, date, holidayOf, none, record), calls: [...calls] };
+    return { origin: shiftedOriginOf(r, date, holidayOf, record), calls: [...calls] };
   };
   const monday = rule({ weekday: 1, holidayOverlapPolicy: "after-holiday" });
   test("the day of the run of holidays before the date that the rule matches", () => {
@@ -741,7 +718,6 @@ describe("shiftedOriginOf", () => {
           () => {
             throw new RangeError("boom");
           },
-          none,
           record,
         ),
       { message: "boom" },
@@ -749,13 +725,7 @@ describe("shiftedOriginOf", () => {
     const r = rule({ dayOfMonth: 20, months: [1], holidayOverlapPolicy: "after-holiday" });
     assert.throws(
       () =>
-        shiftedOriginOf(
-          r,
-          "2026-03-01",
-          holidaysOn("2026-01-15", "2026-02-28"),
-          none,
-          throwLostShift,
-        ),
+        shiftedOriginOf(r, "2026-03-01", holidaysOn("2026-01-15", "2026-02-28"), throwLostShift),
       {
         code: "holiday-run-too-long",
       },
@@ -777,12 +747,11 @@ describe("createBasis", () => {
       compileRecurringRule(
         c,
         `r[${i}]`,
-        `r[${i}]`,
         entry,
         () => ({ value: false }),
         RECURRING_RULE_KEYS,
         "calendar",
-        "none",
+        false,
       )!,
     );
     assert.deepEqual(issues(c), []);
@@ -894,7 +863,6 @@ describe("createResolver", () => {
       name: "first",
       holiday: HOLIDAYS[1],
       optionPath: "dates[0]",
-      rulePath: "dates[0]",
     });
     assert.equal(result.rule, compiled.dates[0]);
     assert.deepEqual(resolve("2026-11-24").day, {
@@ -904,7 +872,6 @@ describe("createResolver", () => {
       reason: "date",
       name: "first",
       optionPath: "dates[0]",
-      rulePath: "dates[0]",
     });
   });
   test("2: an annual date decides next, the first that matches", () => {
@@ -924,7 +891,7 @@ describe("createResolver", () => {
         result.day.value,
         result.day.reason,
         result.day.name,
-        result.day.rulePath,
+        result.day.optionPath,
         result.day.holiday,
       ],
       ["A1", "annual", "week", "annualDates[1]", HOLIDAYS[1]],
@@ -945,8 +912,8 @@ describe("createResolver", () => {
       "2026-11-23",
     );
     assert.deepEqual(
-      [over.value, over.reason, over.name, over.rulePath, over.optionPath],
-      ["over", "recurring", "O", "recurringRules[2]", "recurringRules[2]"],
+      [over.value, over.reason, over.name, over.optionPath],
+      ["over", "recurring", "O", "recurringRules[2]"],
     );
     assert.equal(
       info(
@@ -1011,7 +978,6 @@ describe("createResolver", () => {
       reason: "recurring",
       name: "T",
       optionPath: "recurringRules[1]",
-      rulePath: "recurringRules[1]",
     });
     assert.equal(result.rule, compiled.recurring[1]);
   });
@@ -1026,7 +992,6 @@ describe("createResolver", () => {
       reason: "recurring",
       shiftedFrom: "2026-11-23",
       optionPath: "recurringRules[0]",
-      rulePath: "recurringRules[0]",
     });
     assert.equal(info(options, "2026-11-25").value, "wed");
     assert.equal(info(options, "2026-11-30").shiftedFrom, undefined);
@@ -1068,12 +1033,11 @@ describe("createResolver", () => {
     const first = compileRecurringRule(
       c,
       "r",
-      "r",
       { businessDayOfMonth: 2 },
       () => ({ value: "second" }),
       RECURRING_RULE_KEYS,
       "calendar",
-      "none",
+      false,
     )!;
     const compiled = { ...base, recurring: [first] };
     const resolve = createResolver(compiled, createHolidayLookup(compiled.source), throwLostShift);
@@ -1081,19 +1045,6 @@ describe("createResolver", () => {
     assert.deepEqual(
       ["2026-11-02", "2026-11-03", "2026-11-04"].map((d) => resolve(d).day.value),
       [true, false, "second"],
-    );
-  });
-  test("kinds national selects the regular holidays of the JP provider", () => {
-    const jp = provider("JP", [holiday("2026-11-23")]);
-    const other = provider("X", [holiday("2026-11-03")]);
-    const { resolve } = resolverOf({
-      holidayProvider: [jp, other],
-      weekdayValues: WEEK,
-      recurringRules: [{ holiday: true, kinds: ["national"], value: "national" }],
-    });
-    assert.deepEqual(
-      [resolve("2026-11-23").day.value, resolve("2026-11-03").day.value],
-      ["national", "tue"],
     );
   });
   test("an unconfirmed holiday throws with the policy throw, except for a value-only judgement of results that do not depend on holidays", () => {
@@ -1259,11 +1210,9 @@ describe("buildSchedule", () => {
         schedule.timeZone,
         schedule.providers.length,
         schedule.outOfRangePolicy,
-        schedule.outOfRange,
         schedule.unconfirmedHolidayPolicy,
-        schedule.unconfirmedHolidays,
       ],
-      ["Asia/Tokyo", 1, "ignore", "ignore", "throw", "throw"],
+      ["Asia/Tokyo", 1, "ignore", "throw"],
     );
   });
   test("the members of the holiday lookup", () => {
@@ -1280,11 +1229,10 @@ describe("buildSchedule", () => {
     assert.equal(schedule.today(new Date("2026-11-22T15:00:00Z")), "2026-11-23");
     assert.equal(schedule.isHoliday("2026-11-23"), true);
     assert.equal(schedule.holidayOn("2026-11-23")!.date, "2026-11-23");
-    assert.equal(schedule.getHoliday, schedule.holidayOn);
     assert.equal(schedule.holidaysInYear(2026).length, 2);
     assert.equal(schedule.holidaysBetween("2026-11-01", "2026-11-03").length, 1);
   });
-  test("valueOn, dayInfoOn, dayInfo and daysBetween take date inputs in the schedule's time zone", () => {
+  test("valueOn, dayInfoOn and daysBetween take date inputs in the schedule's time zone", () => {
     const schedule = build({ timeZone: "Asia/Tokyo", holidayPolicy: { value: "H" } });
     assert.equal(schedule.valueOn("2026-11-24"), "tue");
     assert.equal(schedule.valueOn(new Date("2026-11-22T15:00:00Z")), "H");
@@ -1297,7 +1245,7 @@ describe("buildSchedule", () => {
       holiday: HOLIDAYS[1],
     };
     assert.deepEqual(schedule.dayInfoOn(new Date("2026-11-22T15:00:00Z")), expected);
-    assert.deepEqual(schedule.dayInfo("2026-11-23"), expected);
+    assert.deepEqual(schedule.dayInfoOn("2026-11-23"), expected);
     const days = schedule.daysBetween("2026-11-22", new Date("2026-11-23T15:00:00Z"));
     assert.deepEqual(
       days.map((d) => d.value),
@@ -1394,8 +1342,10 @@ describe("createSchedule", () => {
       code: "invalid-option",
     });
   });
-  test("warnings do not throw", () => {
-    const schedule = createSchedule({ weekly: WEEK, extra: 1 } as never);
-    assert.equal(schedule.valueOn("2026-11-24"), "tue");
+  test("an unknown key throws invalid-option", () => {
+    assert.throws(() => createSchedule({ weekdayValues: WEEK, extra: 1 } as never), {
+      code: "invalid-option",
+      message: 'extra: "extra" is not a known key',
+    });
   });
 });

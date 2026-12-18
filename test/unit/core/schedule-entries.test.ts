@@ -365,14 +365,14 @@ describe("compileDateRules", () => {
     assert.deepEqual(found, ["error invalid-option dates[0].name"]);
     assert.equal(rules[0]!.name, undefined);
   });
-  test("unknown keys get a warning; value is a known key only with valueKey", () => {
+  test("unknown keys are errors; value is a known key only with valueKey", () => {
     assert.deepEqual(compile([{ date: "2026-11-23", extra: 1, value: 1 }]).issues, [
-      "warning unknown-option dates[0].extra",
-      "warning unknown-option dates[0].value",
+      "error invalid-option dates[0].extra",
+      "error invalid-option dates[0].value",
     ]);
     assert.deepEqual(
       compile([{ from: "2026-11-23", to: "2026-11-24", extra: 1, value: 1 }], true, true).issues,
-      ["warning unknown-option dates[0].extra"],
+      ["error invalid-option dates[0].extra"],
     );
     assert.deepEqual(compile([{ date: "2026-11-23", value: "v" }], true, true), {
       rules: [
@@ -507,14 +507,14 @@ describe("compileAnnualRules", () => {
     assert.deepEqual(found, ["error invalid-option annual[0].name"]);
     assert.equal(rules.length, 1);
   });
-  test("unknown keys get a warning; value is a known key only with valueKey", () => {
+  test("unknown keys are errors; value is a known key only with valueKey", () => {
     assert.deepEqual(compile([{ date: "12-31", extra: 1, value: 1 }]).issues, [
-      "warning unknown-option annual[0].extra",
-      "warning unknown-option annual[0].value",
+      "error invalid-option annual[0].extra",
+      "error invalid-option annual[0].value",
     ]);
     assert.deepEqual(
       compile([{ from: "12-29", to: "01-03", extra: 1, value: "v" }], true, true).issues,
-      ["warning unknown-option annual[0].extra"],
+      ["error invalid-option annual[0].extra"],
     );
     assert.equal(compile([{ date: "12-31", value: "v" }], true, true).rules[0]!.value, "v");
   });

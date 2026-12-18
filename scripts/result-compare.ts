@@ -9,9 +9,9 @@
  * be among the results of this version (the diagnostics item of the compatibility promise of RELEASING.md;
  * results that disappeared because a wrong diagnostic was fixed are allowed in etc/result-changes.json).
  *
- * Option names: when the previous version is from before the rename (before 0.30.0), only the old names;
- * otherwise both the new and the old names. Compared with a version from before the rename, the renamed returned
- * values (reason "regular" → "default") and the renamed keys in option positions are aligned first.
+ * The options are written with the names of 0.30.0 and later; the previous version must be 0.30.0 or later (the
+ * comparison with the version from before the rename and the round with the old names were removed in 0.35.0,
+ * which does not read the old names; docs/decisions.md #10).
  *
  * Intended differences are allowed in etc/result-changes.json with a feature of the options (trait), the version
  * they came in and the source. Differences of diagnostics can also be narrowed by the codes of the results that
@@ -21,10 +21,10 @@
  * It fails when: there is a difference that is not allowed; in this version some options unintentionally failed
  * to be created (wrong inputs the generators mixed in on purpose - options with a rule marked by
  * test/support/catalog.ts - are counted and shown in the Job Summary, and 0 of them fails as an empty run; any
- * other failure to create fails because no result was compared. They are counted per way of naming (new names,
- * old names), and the number of options that also failed in the previous version is shown: the same mistake in
- * both versions is no difference, so without counting it would silently be an empty run); in the old-name round,
- * some options that have properties writable under a new name were not rewritten to the old names.
+ * other failure to create fails because no result was compared. The number of options that also failed in the
+ * previous version is shown: the same mistake in both versions is no difference, so without counting it would
+ * silently be an empty run. The options the previous version created and this version does not are counted on
+ * their own line: the generators make only known keys, so 0 is expected; 0.35.0 detailed design, 6-4).
  *
  * Usage: node scripts/result-compare.ts --base <dir> [--head .] [--base-label <label>] [--seed <n>] [--scale <n>]
  *        [--changes <file>]
@@ -99,8 +99,12 @@ const cmp = (a: string, b: string): number => {
   for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return (pa[i] ?? 0) - (pb[i] ?? 0);
   return 0;
 };
-/** Whether the base version is from before the rename (0.30.0) */
-const baseIsBeforeRename = cmp(baseVersion, "0.30.0") < 0;
+if (cmp(baseVersion, "0.30.0") < 0) {
+  console.error(
+    `--base: ${baseVersion} is from before the rename of 0.30.0; compare with 0.30.0 or later`,
+  );
+  process.exit(2);
+}
 
 // ------------------------------------------------------------
 // Loading
@@ -146,54 +150,6 @@ async function load(dir: string): Promise<Lib> {
 }
 
 // ------------------------------------------------------------
-// Writing with old names, aligning the names in results
-// ------------------------------------------------------------
-
-interface Renamed {
-  readonly place: string;
-  readonly from: string;
-  readonly to: string;
-}
-/** The rename table (the internal table of this dist; used only against a version from before the rename) */
-let renamedKeys: readonly Renamed[] = [];
-
-const renameObject = (places: readonly string[], value: Obj, toOld: boolean): Obj => {
-  const out: Obj = {};
-  for (const [k, v] of Object.entries(value)) {
-    const r = renamedKeys.find((x) => places.includes(x.place) && (toOld ? x.to : x.from) === k);
-    out[r ? (toOld ? r.from : r.to) : k] = v;
-  }
-  return out;
-};
-
-/** Writes options with new names under the old names (renamed value: holidayPolicy "ignore" → "weekday" of schedules) */
-function toOld(c: Case): Obj {
-  const ruleList = (list: unknown): unknown =>
-    Array.isArray(list) ? list.map((r) => renameObject(["rule"], r as Obj, true)) : list;
-  const top = c.kind === "calendar" ? ["source", "calendar"] : ["source", "schedule"];
-  const o: Obj = { ...c.options };
-  for (const k of ["closedRecurringRules", "openRecurringRules", "recurringRules"])
-    if (k in o) o[k] = ruleList(o[k]);
-  if (c.kind === "schedule" && o["holidayPolicy"] === "ignore") o["holidayPolicy"] = "weekday";
-  return renameObject(top, o, true);
-}
-
-/** Aligns the old-name keys of an option position ("closedRecurring[0].kinds[0]", ...) to the new names */
-function normalizePath(path: string | undefined): string | undefined {
-  if (path === undefined || renamedKeys.length === 0) return path;
-  return path
-    .split(".")
-    .map((segment, i) => {
-      const m = /^([^[]+)(.*)$/.exec(segment);
-      if (!m) return segment;
-      const places = i === 0 ? ["source", "calendar", "schedule"] : ["rule"];
-      const r = renamedKeys.find((x) => places.includes(x.place) && x.from === m[1]);
-      return r ? `${r.to}${m[2]}` : segment;
-    })
-    .join(".");
-}
-
-// ------------------------------------------------------------
 // Comparing
 // ------------------------------------------------------------
 
@@ -204,36 +160,17 @@ const withProviders = (lib: Lib, options: Obj): Obj => {
     ? options
     : { ...options, holidayProvider: Array.isArray(p) ? p.map(one) : one(p) };
 };
-const withProvidersOld = (lib: Lib, options: Obj): Obj => {
-  const p = options["holidays"];
-  if (p === undefined) return withProviders(lib, options);
-  const one = (name: unknown): unknown => lib.providers.get(name as string) ?? name;
-  return { ...options, holidays: Array.isArray(p) ? p.map(one) : one(p) };
-};
+const errorCode = (error: unknown): string =>
+  `throws ${String((error as { code?: unknown } | null)?.code ?? "error")}`;
 
-/** Renamed error codes (aligned when comparing with a version from before the rename) */
-const RENAMED_CODES: Readonly<Record<string, string>> = {
-  "invalid-month-day": "invalid-annual-date",
-};
-const errorCode = (error: unknown): string => {
-  const code = String((error as { code?: unknown } | null)?.code ?? "error");
-  return `throws ${RENAMED_CODES[code] ?? code}`;
-};
-
-/**
- * Brings the result of one day into the compared form. The reason "regular" of a version from before the rename
- * becomes the word after the rename ("open-weekday" for a calendar of createCalendarFromSchedule, otherwise
- * "default"; the returned values of 0.30.0 in docs/migration.md)
- */
-function dayRecord(day: Obj, fromSchedule: boolean): string {
-  const reason =
-    day["reason"] === "regular" ? (fromSchedule ? "open-weekday" : "default") : day["reason"];
+/** Brings the result of one day into the compared form */
+function dayRecord(day: Obj): string {
   return JSON.stringify([
-    "value" in day ? day["value"] : (day["open"] ?? day["businessDay"]),
-    reason,
+    "value" in day ? day["value"] : day["open"],
+    day["reason"],
     day["name"] ?? null,
     day["shiftedFrom"] ?? null,
-    normalizePath((day["optionPath"] ?? day["rulePath"]) as string | undefined) ?? null,
+    day["optionPath"] ?? null,
   ]);
 }
 
@@ -245,12 +182,10 @@ const build = (fn: () => unknown): Built => {
     return { ok: false, error: errorCode(error) };
   }
 };
-const days = (built: Built, from: string, to: string, fromSchedule = false): string[] | string => {
+const days = (built: Built, from: string, to: string): string[] | string => {
   if (!built.ok) return built.error;
   try {
-    return ((built.value["daysBetween"] as Fn)(from, to) as Obj[]).map((d) =>
-      dayRecord(d, fromSchedule),
-    );
+    return ((built.value["daysBetween"] as Fn)(from, to) as Obj[]).map(dayRecord);
   } catch (error) {
     return errorCode(error);
   }
@@ -258,7 +193,6 @@ const days = (built: Built, from: string, to: string, fromSchedule = false): str
 
 interface Diff {
   readonly id: string;
-  readonly naming: "new" | "old";
   readonly target: string;
   readonly detail: string;
   readonly traits: readonly string[];
@@ -308,12 +242,7 @@ function diagnosticKeys(list: unknown): Set<string> | string {
   if (!Array.isArray(list)) return "not an array";
   return new Set(
     (list as Obj[]).map((d) =>
-      JSON.stringify([
-        d["severity"],
-        RENAMED_CODES[d["code"] as string] ?? d["code"],
-        normalizePath(d["path"] as string),
-        normalizePath(d["relatedPath"] as string | undefined) ?? null,
-      ]),
+      JSON.stringify([d["severity"], d["code"], d["path"], d["relatedPath"] ?? null]),
     ),
   );
 }
@@ -330,111 +259,59 @@ const intendedInvalid = (c: Case): boolean =>
 /**
  * Tally of creation (in this version: options with an intended wrong input, options that unintentionally failed
  * to be created). bothFailed: of the unintended failures, those that also failed in the previous version (the
- * same mistake is no difference, an empty run that compares no result). notRenamed: options that were not
- * rewritten to old names in the old-name round (they have properties writable under a new name, yet the
- * rewritten options equal the new-name ones)
+ * same mistake is no difference, an empty run that compares no result). newlyFailed: the options the previous
+ * version created and this version does not (the generators make only known keys, so 0 is expected; any is also
+ * an unintended failure)
  */
 const creation = {
   intended: 0,
   unintended: [] as string[],
   bothFailed: 0,
-  notRenamed: [] as string[],
+  newlyFailed: [] as string[],
 };
 
-/**
- * Counts the results of creation. An intended wrong input is counted in the first way of naming only (the same
- * options are not counted twice). An unintended failure to create is counted per way of naming (to find options
- * that fail only in the old-name round)
- */
-function tally(c: Case, h: Built, naming: "new" | "old", b?: Built): void {
+/** Counts the results of creation */
+function tally(c: Case, h: Built, b?: Built): void {
   if (intendedInvalid(c)) {
-    if (naming !== namings[0]) return;
-    if (h.ok) creation.unintended.push(`${c.id} [${naming}]: 意図した入力の誤りなのに作成できた`);
+    if (h.ok) creation.unintended.push(`${c.id}: 意図した入力の誤りなのに作成できた`);
     else creation.intended++;
   } else if (!h.ok) {
-    creation.unintended.push(`${c.id} [${naming}]: ${h.error}`);
+    creation.unintended.push(`${c.id}: ${h.error}`);
     if (b !== undefined && !b.ok) creation.bothFailed++;
+    if (b !== undefined && b.ok) creation.newlyFailed.push(`${c.id}: ${h.error}`);
   }
 }
 
-/**
- * Whether the options have a property writable under a new name (a name in the table of old names): the ones
- * checked for being rewritten in the old-name round
- */
-function hasRenamable(c: Case): boolean {
-  const places = c.kind === "calendar" ? ["source", "calendar"] : ["source", "schedule"];
-  const top = Object.keys(c.options).some((k) =>
-    renamedKeys.some((r) => places.includes(r.place) && r.to === k),
-  );
-  const rules = ["closedRecurringRules", "openRecurringRules", "recurringRules"].some(
-    (k) =>
-      Array.isArray(c.options[k]) &&
-      (c.options[k] as Obj[]).some((r) =>
-        Object.keys(r).some((rk) => renamedKeys.some((x) => x.place === "rule" && x.to === rk)),
-      ),
-  );
-  return top || rules;
-}
-
-function runCase(c: Case, base: Lib, head: Lib, naming: "new" | "old", diag: boolean): Diff[] {
+function runCase(c: Case, base: Lib, head: Lib, diag: boolean): Diff[] {
   const diffs: Diff[] = [];
-  const written = naming === "old" ? toOld(c) : c.options;
-  if (naming === "old" && hasRenamable(c) && JSON.stringify(written) === JSON.stringify(c.options))
-    creation.notRenamed.push(c.id);
-  const opts = (lib: Lib): Obj =>
-    withCalendars(
-      lib,
-      c,
-      naming,
-      naming === "old" ? withProvidersOld(lib, written) : withProviders(lib, written),
-    );
+  const opts = (lib: Lib): Obj => withCalendars(lib, c, withProviders(lib, c.options));
   const meta = (target: string): Omit<Diff, "detail"> => ({
     id: c.id,
-    naming,
     target,
     traits: traitsOf(c, target),
   });
   if (c.kind === "calendar") {
     const b = build(() => base.createCalendar(opts(base)));
     const h = build(() => head.createCalendar(opts(head)));
-    tally(c, h, naming, b);
+    tally(c, h, b);
     if (c.partner) {
       // The partner of a combination is counted like the options themselves (the previous version's result is
-      // passed, and the rewrite to old names in the old-name round is checked too)
+      // passed)
       const partner = c.partner;
-      const partnerOpts = (lib: Lib): Obj =>
-        naming === "old"
-          ? withProvidersOld(lib, toOld(partner))
-          : withProviders(lib, partner.options);
-      if (
-        naming === "old" &&
-        hasRenamable(partner) &&
-        JSON.stringify(toOld(partner)) === JSON.stringify(partner.options)
-      )
-        creation.notRenamed.push(`${c.id} (partner)`);
       tally(
         partner,
-        build(() => head.createCalendar(partnerOpts(head))),
-        naming,
-        build(() => base.createCalendar(partnerOpts(base))),
+        build(() => head.createCalendar(withProviders(head, partner.options))),
+        build(() => base.createCalendar(withProviders(base, partner.options))),
       );
     }
     compareDays(diffs, days(b, c.from, c.to), days(h, c.from, c.to), meta("calendar"), c.from);
     if (c.partner && b.ok && h.ok) {
-      const partner = (lib: Lib): Obj =>
-        naming === "old"
-          ? withProvidersOld(lib, toOld(c.partner!))
-          : withProviders(lib, c.partner!.options);
-      const combineKey = naming === "old" ? "businessDay" : "open";
+      const partner = (lib: Lib): Obj => withProviders(lib, c.partner!.options);
       const bc = build(() =>
-        base.combineCalendars([b.value, base.createCalendar(partner(base))], {
-          [combineKey]: c.combine,
-        }),
+        base.combineCalendars([b.value, base.createCalendar(partner(base))], { open: c.combine }),
       );
       const hc = build(() =>
-        head.combineCalendars([h.value, head.createCalendar(partner(head))], {
-          [combineKey]: c.combine,
-        }),
+        head.combineCalendars([h.value, head.createCalendar(partner(head))], { open: c.combine }),
       );
       const from = c.from > c.partner.from ? c.from : c.partner.from;
       const to = c.to < c.partner.to ? c.to : c.partner.to;
@@ -444,7 +321,7 @@ function runCase(c: Case, base: Lib, head: Lib, naming: "new" | "old", diag: boo
   } else {
     const b = build(() => base.createSchedule(opts(base)));
     const h = build(() => head.createSchedule(opts(head)));
-    tally(c, h, naming, b);
+    tally(c, h, b);
     compareDays(diffs, days(b, c.from, c.to), days(h, c.from, c.to), meta("schedule"), c.from);
     if (b.ok && h.ok) {
       const isOpen = (v: unknown): boolean => v !== "closed";
@@ -452,8 +329,8 @@ function runCase(c: Case, base: Lib, head: Lib, naming: "new" | "old", diag: boo
       const hc = build(() => head.createCalendarFromSchedule(h.value, isOpen));
       compareDays(
         diffs,
-        days(bc, c.from, c.to, true),
-        days(hc, c.from, c.to, true),
+        days(bc, c.from, c.to),
+        days(hc, c.from, c.to),
         meta("from-schedule"),
         c.from,
       );
@@ -470,15 +347,9 @@ function runCase(c: Case, base: Lib, head: Lib, naming: "new" | "old", diag: boo
     } else {
       const missing = [...bk].filter((k) => !hk.has(k));
       // Additional results are within the promise (not a failure). They are listed, to notice changes that
-      // belong in the CHANGELOG. In the comparison of old-name options deprecated-option only reports the use of
-      // an old name (absent in a version from before the rename), so it is not counted. A deprecated-option
-      // added for new-name options is a change users see and is counted
-      const added = [...hk].filter(
-        (k) =>
-          !bk.has(k) &&
-          !(naming === "old" && (JSON.parse(k) as unknown[])[1] === "deprecated-option"),
-      );
-      if (added.length > 0) increases.push(`${c.id} [${naming}]: ${added.join(" ")}`);
+      // belong in the CHANGELOG
+      const added = [...hk].filter((k) => !bk.has(k));
+      if (added.length > 0) increases.push(`${c.id}: ${added.join(" ")}`);
       if (missing.length > 0) {
         diffs.push({
           ...meta("diagnose"),
@@ -551,68 +422,51 @@ try {
   base = await load(baseDir);
   head = await load(headDir);
   known = knownChanges();
-  // The old-name round (part of every comparison) rewrites options to the old names, so the table of old names
-  // is always loaded (up to 0.30.7 it was loaded only against a version from before the rename, so the old-name
-  // round of the comparison with latest was not rewritten)
-  const table = (await import(pathToFileURL(resolve(headDir, "dist/core/renamed.js")).href)) as {
-    RENAMED_KEYS?: readonly Renamed[];
-  };
-  // An empty table is a loading error (with an empty table the old-name round is not rewritten, and the check
-  // for options not rewritten uses the table too and finds nothing; this check must be able to stop the very
-  // hole fixed in 0.30.7)
-  if (!table.RENAMED_KEYS || table.RENAMED_KEYS.length === 0)
-    throw new Error("dist/core/renamed.js has no RENAMED_KEYS (or it is empty)");
-  renamedKeys = table.RENAMED_KEYS;
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(2);
 }
 
-const newShapes = !baseIsBeforeRename;
 const fixed = fixedCases().filter(
   (c) => c.minBase === undefined || cmp(baseVersion, c.minBase) >= 0,
 );
-const cases: Case[] = [...fixed, ...generateCases(seed, scale, newShapes)];
+const cases: Case[] = [...fixed, ...generateCases(seed, scale)];
 /**
  * Diagnostics take time, so they run on the fixed options and on one in four of the seeded options. A seeded
  * option is chosen by the remainder of its number divided by 4 (DIAGNOSED_REMAINDER), so that adding fixed
- * options does not change which seeded options are diagnosed. The remainder differs between the comparison with
- * a version from before the rename and the others, so that the same options are chosen as up to 0.30.6, when the
- * choice depended on the number of fixed options (to keep the record of the generated range)
+ * options does not change which seeded options are diagnosed (the remainder 1 keeps the options chosen up to
+ * 0.34.2, to keep the record of the generated range)
  */
-const DIAGNOSED_REMAINDER = newShapes ? 1 : 2;
+const DIAGNOSED_REMAINDER = 1;
 const diagnosed = (c: Case, i: number): boolean =>
   c.id.startsWith("fixed-") || (i - fixed.length) % 4 === DIAGNOSED_REMAINDER;
 
-const namings: ("new" | "old")[] = baseIsBeforeRename ? ["old"] : ["new", "old"];
 const diffs: Diff[] = [];
 let diagnosedCount = 0;
 cases.forEach((c, i) => {
   const diag = diagnosed(c, i);
   if (diag) diagnosedCount++;
-  for (const naming of namings) diffs.push(...runCase(c, base, head, naming, diag));
+  diffs.push(...runCase(c, base, head, diag));
 });
 
 const unexpected = diffs.filter((d) => allowedBy(known, d) === undefined);
 // The generators work in a context that mixes in mistakes, so 0 options with a wrong input means that the
 // comparison of error codes is silently no longer looked at
 const noInvalid = creation.intended === 0;
-const failed =
-  unexpected.length > 0 ||
-  creation.unintended.length > 0 ||
-  creation.notRenamed.length > 0 ||
-  noInvalid;
+const failed = unexpected.length > 0 || creation.unintended.length > 0 || noInvalid;
 const allowed = diffs.filter((d) => allowedBy(known, d) !== undefined);
 
 const out: string[] = [];
 out.push(`## 設定の結果の差分（${baseLabel} → ${headVersion}）`, "");
 out.push(
   `設定 ${cases.length} 件（カレンダー ${cases.filter((c) => c.kind === "calendar").length}・スケジュール ${cases.filter((c) => c.kind === "schedule").length}。` +
-    `診断 ${diagnosedCount} 件）、名前: ${namings.join("・")}、種 ${seed}`,
+    `診断 ${diagnosedCount} 件）、種 ${seed}`,
   "",
 );
 out.push(
-  `入力の誤りの設定: ${creation.intended} 件（エラーコードを比較）。意図せず作成に失敗した設定: ${creation.unintended.length} 件（名前の書き方ごと。うち前のバージョンでも失敗した設定 ${creation.bothFailed} 件）。旧名に書き換わらなかった設定: ${creation.notRenamed.length} 件`,
+  `入力の誤りの設定: ${creation.intended} 件（エラーコードを比較）。意図せず作成に失敗した設定: ${creation.unintended.length} 件（うち前のバージョンでも失敗した設定 ${creation.bothFailed} 件）`,
+  "",
+  `前のバージョン（${baseLabel}）は作れて、このバージョンは作れない設定（意図した入力の誤りを除く）: ${creation.newlyFailed.length} 件`,
   "",
 );
 if (creation.unintended.length > 0)
@@ -625,7 +479,7 @@ if (creation.unintended.length > 0)
     "",
   );
 const describe = (d: Diff): string =>
-  `${d.id} [${d.naming}] ${d.target}: ${d.detail}${d.traits.length > 0 ? `（${d.traits.join(", ")}）` : ""}`;
+  `${d.id} ${d.target}: ${d.detail}${d.traits.length > 0 ? `（${d.traits.join(", ")}）` : ""}`;
 const LIMIT = 100;
 if (allowed.length > 0) {
   const byChange = new Map<KnownChange, number>();
@@ -667,10 +521,10 @@ if (unexpected.length > 0) {
     "**失敗**（意図した変更なら、etc/result-changes.json に特徴・バージョン・出典を書く）",
   );
 } else if (creation.unintended.length > 0) {
-  out.push("**失敗**（意図せず作成に失敗した設定がある）");
-} else if (creation.notRenamed.length > 0) {
   out.push(
-    `**失敗**（旧名の回で旧名に書き換わらなかった設定がある: ${creation.notRenamed.slice(0, 20).join("、")}）`,
+    creation.newlyFailed.length > 0
+      ? "**失敗**（前のバージョンは作れて、このバージョンは作れない設定がある）"
+      : "**失敗**（意図せず作成に失敗した設定がある）",
   );
 } else if (noInvalid) {
   out.push("**失敗**（入力の誤りの設定が 0 件。エラーコードの比較が空振りしている）");

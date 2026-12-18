@@ -1246,10 +1246,13 @@ describe("compileDiagnoseOptions", () => {
     assert.deepEqual(compileDiagnoseOptions({ asOf: undefined }), { asOf: null });
     assert.deepEqual(compileDiagnoseOptions({ asOf: "2026-11-23" }), { asOf: day("2026-11-23") });
   });
-  test("unknown keys are ignored", () => {
-    assert.deepEqual(compileDiagnoseOptions({ asOf: "2026-11-23", other: 1 }), {
-      asOf: day("2026-11-23"),
-    });
+  test("an unknown key is invalid-argument, also when undefined", () => {
+    for (const options of [{ asOf: "2026-11-23", other: 1 }, { other: undefined }])
+      assert.throws(() => compileDiagnoseOptions(options), {
+        name: "RangeError",
+        code: "invalid-argument",
+        message: 'diagnose options.other: "other" is not a known key',
+      });
   });
   test("invalid-argument when it is not an object", () => {
     for (const options of [null, "2026-11-23", 5, []])
@@ -1520,7 +1523,7 @@ describe("run", () => {
       "2030-01-01",
     );
     assert.deepEqual(summary(found), [
-      "warning unknown-option extra",
+      "error invalid-option extra",
       "error invalid-date dates[0].date",
     ]);
     assert.deepEqual(summary(diagnose(null)), ["error invalid-option "]);
@@ -1645,7 +1648,7 @@ describe("run", () => {
     );
     assert.ok(found.every((i) => !("unknownKey" in i) && !("knownKeys" in i)));
   });
-  test("kinds national with the Japanese provider and other providers: the message explains what it matches", () => {
+  test("kinds national with the Japanese provider is an invalid-option error, also with other providers", () => {
     const options = (holidayProvider: unknown) => ({
       holidayProvider,
       timeZone: "UTC",
@@ -1654,17 +1657,11 @@ describe("run", () => {
     });
     const jp = provider("JP", 2000, 2050, [holiday("2026-11-23")]);
     const other = provider("X", 2000, 2050, [holiday("2026-11-03", { kind: "national" })]);
-    const mixed = diagnose(options([jp, other]));
-    assert.deepEqual(summary(mixed), ["warning deprecated-option recurringRules[0].kinds[0]"]);
-    assert.equal(
-      mixed[0]!.message,
-      '"national" was renamed to "regular" in 0.30.0; here it matches Japan\'s "regular" and other providers\' "national" holidays. From 1.0.0 it is an invalid-option with a "JP" provider: wrap the Japanese provider and rename your own "national" kind (see the migration guide)',
-    );
-    assert.ok(!("nationalInUnion" in mixed[0]!));
-    assert.equal(
-      diagnose(options(jp))[0]!.message,
-      '"national" was renamed to "regular" in 0.30.0',
-    );
+    for (const p of [[jp, other], jp])
+      assert.deepEqual(summary(diagnose(options(p))), [
+        "error invalid-option recurringRules[0].kinds[0]",
+      ]);
+    assert.deepEqual(summary(diagnose(options(other))), []);
   });
   test("when a provider throws during the rule diagnostics, their issues are replaced by one error at holidayProvider", () => {
     /** A provider that answers the first pass over its years and throws afterwards */
@@ -1714,14 +1711,12 @@ describe("run", () => {
       {
         holidayProvider: failing,
         weekdayValues: WEEK,
-        extra: 1,
         dates: [{ date: "2001-01-01", value: "D" }],
         recurringRules: [{ weekday: 1, value: "R", holidayOverlapPolicy: "after-holiday" }],
       },
       "2030-01-01",
     );
     assert.deepEqual(summary(found), [
-      "warning unknown-option extra",
       "info expired dates[0]",
       "error invalid-provider-data holidayProvider",
     ]);
@@ -1887,7 +1882,7 @@ describe("diagnoseCalendar", () => {
     );
     assert.deepEqual(summary(diagnoseCalendar(null as never)), ["error invalid-option "]);
     assert.deepEqual(summary(diagnoseCalendar({ closedWeekday: [0] })), [
-      "warning unknown-option closedWeekday",
+      "error invalid-option closedWeekday",
     ]);
   });
   test("with asOf, rules that ended before that date are reported as expired", () => {
@@ -1936,18 +1931,15 @@ describe("diagnoseSchedule", () => {
     );
     assert.deepEqual(summary(diagnoseSchedule({ weekdayValues: ALL_CLOSED })), []);
   });
-  test("holidayPolicy counts as written also under its old name; an explicit undefined is the same as omitting it", () => {
+  test("an explicit undefined holidayPolicy is the same as omitting it; the old name holiday is an unknown key", () => {
     const options = { weekdayValues: WEEK, holidayProvider: provider("H", 1955, 2099) };
     const ignored = ["info holidays-ignored holidayPolicy"];
     assert.deepEqual(summary(diagnoseSchedule(options)), ignored);
     assert.deepEqual(summary(diagnoseSchedule({ ...options, holidayPolicy: undefined })), ignored);
     assert.deepEqual(summary(diagnoseSchedule({ ...options, holidayPolicy: "ignore" })), []);
-    assert.deepEqual(
-      summary(diagnoseSchedule({ ...options, holiday: "weekday" } as never)).filter((i) =>
-        i.includes("holidays-ignored"),
-      ),
-      [],
-    );
+    assert.deepEqual(summary(diagnoseSchedule({ ...options, holiday: "ignore" } as never)), [
+      "error invalid-option holiday",
+    ]);
     assert.deepEqual(summary(diagnoseSchedule(null as never)), ["error invalid-option "]);
   });
   test("values are compared by content for arrays and plain objects and by Object.is otherwise", () => {

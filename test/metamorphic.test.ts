@@ -19,10 +19,8 @@ import {
   type ScheduleOptions,
 } from "../src/index.ts";
 import { diagnoseCalendar, diagnoseSchedule } from "../src/diagnose/index.ts";
-import type { RenamedPlace } from "../src/core/renamed.ts";
 import { CALENDAR_OPTION_KEYS } from "../src/core/calendar.ts";
 import { PERIOD_KEYS, RECURRING_RULE_KEYS, SCHEDULE_OPTION_KEYS } from "../src/core/schedule.ts";
-import { jp } from "../src/jp/index.ts";
 import {
   CALENDAR_REF,
   CONTEXTS,
@@ -36,8 +34,8 @@ import {
   type Obj,
 } from "./support/catalog.ts";
 import { flagEnv } from "./support/env.ts";
-import { OLD_RULE_LISTS, RULE_LISTS, renamedTo, toOld } from "./support/old-names.ts";
 import { SHORT_DAYS, SHORT_PROVIDER } from "./support/provider.ts";
+import { RULE_LISTS } from "./support/old-names.ts";
 
 /**
  * Number of options per relation and kind (splitting periods and reordering apply to few options and are light,
@@ -161,20 +159,17 @@ function resultsOf(made: Made | string, mapping: Mapping = {}): string[] {
 
 /**
  * The essentials of the diagnostics (severity, code, translated position and the position of the related item,
- * relatedPath). deprecated-option of old names is left out (it only reports the use of an old name). relatedPath
- * gets the same translation as the position
+ * relatedPath). relatedPath gets the same translation as the position
  */
 function diagnosticsOf(kind: Kind, options: Obj, mapPath: (path: string) => string = (p) => p) {
   const issues = kind === "calendar" ? diagnoseCalendar(options) : diagnoseSchedule(options);
   return [
     ...new Set(
-      issues
-        .filter((d) => d.code !== "deprecated-option")
-        .map(
-          (d) =>
-            `${d.severity} ${d.code} ${mapPath(d.path)}` +
-            (d.relatedPath === undefined ? "" : ` -> ${mapPath(d.relatedPath)}`),
-        ),
+      issues.map(
+        (d) =>
+          `${d.severity} ${d.code} ${mapPath(d.path)}` +
+          (d.relatedPath === undefined ? "" : ` -> ${mapPath(d.relatedPath)}`),
+      ),
     ),
   ].sort();
 }
@@ -242,135 +237,8 @@ function eachOptions(
 }
 
 // ------------------------------------------------------------
-// 1. Old names and new names
+// 1. (removed in 0.35.0: the old names of 0.30.0 are not read; test/removed-names.test.ts and consistency 6)
 // ------------------------------------------------------------
-
-/**
- * Turns the old names in a diagnostic position into the new ones. Each segment of the position is looked up among
- * the old names of its place: the first segment in the place of the options (source, and calendar or schedule),
- * a segment directly under an element of a list of recurring rules in the place of rules. Other segments (inside
- * an annual date, ...) are not translated
- */
-function pathToNew(kind: Kind): (path: string) => string {
-  return (path) => {
-    const segments = path.split(".");
-    let parent = "";
-    return segments
-      .map((segment, i) => {
-        const name = /^[A-Za-z]+/.exec(segment)?.[0] ?? "";
-        const places: readonly RenamedPlace[] =
-          i === 0
-            ? ["source", kind]
-            : i === 1 && (RULE_LISTS.includes(parent) || OLD_RULE_LISTS.includes(parent))
-              ? ["rule"]
-              : [];
-        const to = renamedTo(places, name);
-        if (i === 0) parent = name;
-        return to === undefined ? segment : to + segment.slice(name.length);
-      })
-      .join(".");
-  };
-}
-
-test("変形 1 の位置の読み替え: 位置の各段を、その段の場所の旧名で引く", () => {
-  const cal = pathToNew("calendar");
-  const sch = pathToNew("schedule");
-  assert.equal(cal("closedRecurring[0].day"), "closedRecurringRules[0].dayOfMonth");
-  assert.equal(cal("openRecurring[2].onHolidayRule"), "openRecurringRules[2].holidayOverlapPolicy");
-  assert.equal(cal("closedAnnual[1]"), "closedAnnualDates[1]");
-  assert.equal(cal("holidays"), "holidayProvider");
-  // The old names of the rule place (day, onHolidayRule) are translated only directly under an element of a list
-  // of rules
-  assert.equal(cal("closedAnnualDates[0].day"), "closedAnnualDates[0].day");
-  assert.equal(cal("closedDates[0].day"), "closedDates[0].day");
-  assert.equal(cal("closedRecurringRules[0].kinds[0].day"), "closedRecurringRules[0].kinds[0].day");
-  // The old name `holiday` of schedules is translated only as the first segment; `holiday` of a rule (a holiday
-  // rule) is not
-  assert.equal(sch("holiday"), "holidayPolicy");
-  assert.equal(sch("recurring[1].holiday"), "recurringRules[1].holiday");
-  assert.equal(sch("annual[0].day"), "annualDates[0].day");
-  // Old names of calendars are not translated in schedules (and vice versa)
-  assert.equal(sch("closedRecurring[0]"), "closedRecurring[0]");
-  assert.equal(cal("weekly"), "weekly");
-});
-
-/**
- * The combinations of providers for relation 1 (options with only the Japanese provider are added, to try the
- * old value "national" of kinds)
- */
-const SOURCES_WITH_JAPAN: readonly (readonly HolidayProvider<string>[] | undefined)[] = [
-  ...SOURCES,
-  [jp as HolidayProvider<string>],
-];
-
-/**
- * Fixed options for relation 1 (only the Japanese provider; the rules have "regular" in kinds, so the old value
- * "national" is tried every time).
- * Both rules match only days whose holiday kind is "regular", so changing "regular" to a wrong value changes
- * the result (checked inside the test of transformation 1 by comparing with the result of "regular" changed to
- * "substitute"). The schedule also tries "ignore" of holidayPolicy (old value "weekday")
- */
-const JAPAN_FIXED: readonly { kind: Kind; options: Obj }[] = [
-  {
-    kind: "calendar",
-    options: {
-      holidayProvider: jp,
-      timeZone: "Asia/Tokyo",
-      holidayPolicy: "open",
-      closedWeekdays: [0, 6],
-      closedRecurringRules: [{ holiday: true, kinds: ["regular"] }],
-    },
-  },
-  {
-    kind: "schedule",
-    options: {
-      holidayProvider: jp,
-      timeZone: "Asia/Tokyo",
-      weekdayValues: ["closed", "A", "A", "A", "A", "A", "closed"],
-      holidayPolicy: "ignore",
-      recurringRules: [{ holiday: true, kinds: ["regular"], value: "closed" }],
-    },
-  },
-];
-/** Changes "regular" in kinds of the rules to another value (to check that the fixed options rely on "regular") */
-function withKind(options: Obj, kind: string): Obj {
-  const out: Obj = { ...options };
-  for (const list of RULE_LISTS)
-    if (Array.isArray(out[list]))
-      out[list] = (out[list] as Obj[]).map((r) =>
-        Array.isArray(r["kinds"])
-          ? { ...r, kinds: (r["kinds"] as string[]).map((k) => (k === "regular" ? kind : k)) }
-          : r,
-      );
-  return out;
-}
-
-test("変形 1: 旧名・旧い値で書いた設定は、新しい名前の設定と結果・診断が同じ（和集合を含む）", () => {
-  const check = (kind: Kind, o: Obj, context: string): void => {
-    const { options: old, oldValues } = toOld(o, kind);
-    // Options without a property that is rewritten to an old name or old value are not counted
-    if (JSON.stringify(old) === JSON.stringify(o)) return;
-    assertSame(kind, context, o, old, { mapPath: pathToNew(kind) });
-    count("変形 1（旧名）");
-    if (oldValues > 0) count("変形 1（旧い値）");
-  };
-  JAPAN_FIXED.forEach(({ kind, options }, i) => {
-    const context = `fixed=${i} ${kind}`;
-    // Changing "regular" to a wrong value ("substitute") changes the result (the options are such that a wrong
-    // way of turning the old value back would not go unnoticed)
-    assert.notDeepEqual(
-      resultsOf(make(kind, withKind(options, "substitute"))),
-      baselineOf(kind, options).results,
-      `${context}: "regular" を変えても結果が変わらない（旧い値を試す設定にならない）`,
-    );
-    check(kind, options, context);
-    count("変形 1（日本の提供元の決まった設定）");
-  });
-  eachOptions(20261121, ["calendar", "schedule"], check, RUNS, SOURCES_WITH_JAPAN);
-  report("変形 1（旧名）");
-  report("変形 1（旧い値）");
-  report("変形 1（日本の提供元の決まった設定）");
-});
 
 // ------------------------------------------------------------
 // 2. Providers wrapped again under the same id, and providers with replaced kinds
@@ -537,9 +405,12 @@ const NEW_AFTER_SPLIT: Readonly<Record<string, string>> = {
 
 type Issue = { severity: string; code: string; path: string; relatedPath?: string | undefined };
 const issuesOf = (kind: Kind, options: Obj): Issue[] =>
-  (kind === "calendar" ? diagnoseCalendar(options) : diagnoseSchedule(options))
-    .filter((d) => d.code !== "deprecated-option")
-    .map((d) => ({ severity: d.severity, code: d.code, path: d.path, relatedPath: d.relatedPath }));
+  (kind === "calendar" ? diagnoseCalendar(options) : diagnoseSchedule(options)).map((d) => ({
+    severity: d.severity,
+    code: d.code,
+    path: d.path,
+    relatedPath: d.relatedPath,
+  }));
 const line = (d: Issue): string =>
   `${d.severity} ${d.code} ${d.path}` + (d.relatedPath === undefined ? "" : ` -> ${d.relatedPath}`);
 /** The first item of a diagnostic position (closedDates[3], ...) and the position below it */

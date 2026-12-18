@@ -119,11 +119,6 @@ const OLD_KEY = ["closed", "Annual"].join("");
 const OLD_SERIES = ["0", "29", "x"].join(".");
 const OLD_SERIES_V = ["v0", "29", "X"].join(".");
 const OLD_SERIES_MAJOR = ["1", "2", "x"].join(".");
-/**
- * The old-name property of substitution in the search guidance of the migration guide (written as it is,
- * check-names would stop it as an old name left behind)
- */
-const SEARCH_ORIGINAL = ["・`origin", "al:`"].join("");
 
 const benchControl = () => {
   writeFileSync(join(work, "bench-base.json"), JSON.stringify({ isBusinessDay: 100 }));
@@ -338,13 +333,6 @@ const CASES: readonly Case[] = [
     args: TOOLS["check-claims"]!,
     inject: () => edit("SECURITY.md", (t) => `${t}\nSupported since ${OLD_SERIES}.\n`),
     expect: "refers to a minor series before",
-  },
-  {
-    tool: "check-claims",
-    name: "診断の対象外の旧名が移行ガイドの検索の案内にない",
-    args: TOOLS["check-claims"]!,
-    inject: () => edit("docs/migration.md", replaceOnce(SEARCH_ORIGINAL, "")),
-    expect: 'the renamed key "original" is not diagnosed',
   },
   {
     tool: "check-claims",

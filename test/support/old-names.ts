@@ -1,7 +1,7 @@
-// The helper that writes new-name options with the names and values from before the rename of 0.30.0 (shared by
-// transformation 1 of test/metamorphic.test.ts and consistency 6 of test/consistency.test.ts; up to 0.31.0 each
-// file had its own, and the version of consistency 6 did not turn the old value of kinds back)
-import { RENAMED_KEYS, RENAMED_VALUES, type RenamedPlace } from "../../src/core/renamed.ts";
+// The helper that writes new-name options with the names and values from before the rename of 0.30.0, for the
+// migration functions (consistency 6 of test/consistency.test.ts). 0.35.0 reads the old names only through the
+// migration functions
+import { RENAMED_KEYS, RENAMED_VALUES, type RenamedPlace } from "../../src/core/migrate.ts";
 import type { HolidayProvider } from "../../src/index.ts";
 import type { Obj } from "./catalog.ts";
 

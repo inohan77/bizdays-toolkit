@@ -84,12 +84,11 @@ export function calendarOf(
     return compileRecurringRule(
       c,
       path,
-      path,
       entry,
       () => ({ value }),
       RECURRING_RULE_KEYS,
       "calendar",
-      "none",
+      false,
     )!;
   });
   assert.deepEqual(c.issues, []);

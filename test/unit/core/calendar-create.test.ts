@@ -153,19 +153,19 @@ describe("compileCalendarOptions", () => {
     );
     assert.deepEqual(issues(c), []);
   });
-  test("unknown keys get unknown-option warnings; renamed keys are read with deprecated-option warnings", () => {
+  test("unknown keys are invalid-option errors, the old names of 0.30.0 too (they are not read)", () => {
     const c = new IssueCollector();
     const compiled = compileCalendarOptions(c, {
       maxSearchDays: 10,
       closedRecurring: [{ weekday: 3 }],
       zzz: 1,
     })!;
-    assert.equal(compiled.searchDayLimit, 10);
-    assert.equal(compiled.schedule.recurring.length, 1);
+    assert.equal(compiled.searchDayLimit, 3660);
+    assert.equal(compiled.schedule.recurring.length, 0);
     assert.deepEqual(issues(c).sort(), [
-      "warning deprecated-option closedRecurring",
-      "warning deprecated-option maxSearchDays",
-      "warning unknown-option zzz",
+      "error invalid-option closedRecurring",
+      "error invalid-option maxSearchDays",
+      "error invalid-option zzz",
     ]);
   });
   test("a result is returned even when errors were recorded", () => {
@@ -285,13 +285,11 @@ describe("dayInfoFromScheduleDay", () => {
       date: "2026-11-03",
       weekday: 2,
       open: false,
-      businessDay: false,
       reason: "closed-recurring",
       name: "N",
       holiday,
       shiftedFrom: "2026-11-01",
       optionPath: "closedRecurringRules[0]",
-      rulePath: "closedRecurringRules[0]",
     });
   });
   test("optional properties are omitted when the schedule's day has none", () => {
@@ -299,7 +297,6 @@ describe("dayInfoFromScheduleDay", () => {
       "date",
       "weekday",
       "open",
-      "businessDay",
       "reason",
     ]);
   });
@@ -341,8 +338,6 @@ describe("buildCalendar", () => {
     assert.deepEqual(calendar.providers, [provider]);
     assert.equal(calendar.outOfRangePolicy, "throw");
     assert.equal(calendar.unconfirmedHolidayPolicy, "accept");
-    assert.equal(calendar.outOfRange, "throw");
-    assert.equal(calendar.unconfirmedHolidays, "accept");
     for (const key of [
       "dateOf",
       "civilOf",
@@ -354,11 +349,10 @@ describe("buildCalendar", () => {
       "holidaysBetween",
     ] as const)
       assert.equal(calendar[key], lookup[key], key);
-    assert.equal(calendar.getHoliday, lookup.holidayOn);
   });
-  test("dayInfoOn, dayInfo and daysBetween return the DayInfo of the dates", () => {
+  test("dayInfoOn and daysBetween return the DayInfo of the dates", () => {
     assert.deepEqual(calendar.dayInfoOn("2026-11-03"), info("2026-11-03"));
-    assert.deepEqual(calendar.dayInfo(new Date("2026-11-03T12:00:00Z")), info("2026-11-03"));
+    assert.deepEqual(calendar.dayInfoOn(new Date("2026-11-03T12:00:00Z")), info("2026-11-03"));
     assert.deepEqual(
       calendar.daysBetween("2026-11-02", "2026-11-04").map((d) => d.date),
       ["2026-11-02", "2026-11-03", "2026-11-04"],
@@ -400,15 +394,9 @@ describe("buildCalendar", () => {
     assert.equal(calendar.diffBusinessDays("2026-11-02", "2026-11-09"), 4);
     assert.equal(calendar.diffBusinessDays("2026-11-09", "2026-11-02"), -4);
     assert.ok(Object.is(calendar.diffBusinessDays("2026-11-08", "2026-11-07"), 0));
-    assert.equal(calendar.businessDaysBetween("2026-11-02", "2026-11-09"), 4);
   });
-  test("businessDatesBetween and listBusinessDays list the business days of the period", () => {
+  test("businessDatesBetween lists the business days of the period", () => {
     assert.deepEqual(calendar.businessDatesBetween("2026-11-01", "2026-11-05"), [
-      "2026-11-02",
-      "2026-11-04",
-      "2026-11-05",
-    ]);
-    assert.deepEqual(calendar.listBusinessDays("2026-11-01", "2026-11-05"), [
       "2026-11-02",
       "2026-11-04",
       "2026-11-05",
@@ -477,47 +465,66 @@ describe("buildCalendar", () => {
 });
 
 describe("optionsObject", () => {
-  test("{} for undefined when not required", () => {
-    assert.deepEqual(optionsObject(undefined, "x"), {});
+  test("an empty record for undefined when not required", () => {
+    assert.deepEqual({ ...optionsObject(undefined, "x", ["a"]) }, {});
   });
-  test("a copy of the object without the properties that are undefined", () => {
-    const options = { a: 1, b: undefined };
-    const out = optionsObject(options, "x");
-    assert.deepEqual(Object.keys(out), ["a"]);
+  test("the record of the known keys, without the ones that are undefined (inherited ones included)", () => {
+    const options = Object.assign(Object.create({ b: 2 }), { a: 1, c: undefined });
+    const out = optionsObject(options, "x", ["a", "b", "c"]);
+    assert.deepEqual({ ...out }, { a: 1, b: 2 });
     assert.notEqual(out, options);
   });
-  test("rename is applied to the object before use", () => {
-    assert.deepEqual(
-      optionsObject({ old: 1 }, "x", (v) => ({ renamed: v["old"] })),
-      { renamed: 1 },
-    );
+  test("an unknown key is an error with the code (also when undefined), and its value is not read", () => {
+    let read = false;
+    const options = {
+      a: 1,
+      get z() {
+        read = true;
+        return 1;
+      },
+    };
+    assert.throws(() => optionsObject(options, "the options", ["a"]), {
+      code: "invalid-argument",
+      message: 'the options.z: "z" is not a known key',
+    });
+    assert.equal(read, false);
+    assert.throws(() => optionsObject({ z: undefined }, "x", ["a"], false, "invalid-option"), {
+      code: "invalid-option",
+    });
   });
   test("a RangeError with the code when the value is not an options object; the message names what", () => {
     for (const value of [null, 1, "x", [], new Date(0), new Map()])
-      assert.throws(() => optionsObject(value, "the options"), {
+      assert.throws(() => optionsObject(value, "the options", []), {
         name: "RangeError",
         code: "invalid-argument",
         message: /^the options must be an object: /,
       });
-    assert.throws(() => optionsObject(null, "x", undefined, false, "invalid-option"), {
+    assert.throws(() => optionsObject(null, "x", [], false, "invalid-option"), {
       code: "invalid-option",
     });
   });
   test("required: undefined is reported too", () => {
-    assert.throws(() => optionsObject(undefined, "x", undefined, true), {
+    assert.throws(() => optionsObject(undefined, "x", [], true), {
       name: "RangeError",
       code: "invalid-argument",
     });
-    assert.deepEqual(optionsObject({}, "x", undefined, true), {});
+    assert.deepEqual({ ...optionsObject({}, "x", [], true) }, {});
   });
 });
 
 describe("adjustOptions", () => {
   test("the options object", () => {
     assert.deepEqual(
-      adjustOptions({ convention: "following", other: undefined }, "adjust options"),
+      { ...adjustOptions({ convention: "following" }, "adjust options") },
       {
         convention: "following",
+      },
+    );
+    assert.throws(
+      () => adjustOptions({ convention: "following", other: undefined }, "adjust options"),
+      {
+        code: "invalid-argument",
+        message: 'adjust options.other: "other" is not a known key',
       },
     );
   });
@@ -550,13 +557,6 @@ describe("checkCombineArguments", () => {
       ]),
       [["any", 5]],
     );
-  });
-  test("the old key names are read", () => {
-    const checked = checkCombineArguments([a, b], {
-      businessDay: "any",
-      maxSearchDays: 7,
-    } as never);
-    assert.deepEqual([checked.mode, checked.searchDayLimit], ["any", 7]);
   });
   test("invalid-argument when calendars is not an array of two or more calendars made by this copy of the library", () => {
     for (const calendars of [undefined, null, a, [], [a], [a, {}], [a, null]])
@@ -691,13 +691,11 @@ describe("combinedDayInfo", () => {
       date: "2026-11-03",
       weekday: 2,
       open: false,
-      businessDay: false,
       reason: "closed-date",
       name: "N",
       holiday,
       shiftedFrom: "2026-11-01",
       optionPath: "closedDates[0]",
-      rulePath: "closedDates[0]",
       decidedBy: 1,
       decidedByPath: [1],
     });
@@ -713,7 +711,6 @@ describe("combinedDayInfo", () => {
       "date",
       "weekday",
       "open",
-      "businessDay",
       "reason",
       "decidedBy",
       "decidedByPath",
@@ -774,7 +771,6 @@ describe("combineCalendars", () => {
     assert.equal(all.isHoliday("2026-11-03"), true);
     assert.equal(all.isHoliday("2026-11-04"), false);
     assert.equal(all.holidayOn("2026-11-03")?.date, "2026-11-03");
-    assert.equal(all.getHoliday("2026-11-03")?.date, "2026-11-03");
     assert.deepEqual(
       all.holidaysInYear(2026).map((h) => h.date),
       ["2026-01-01", "2026-11-03"],
@@ -885,8 +881,6 @@ describe("createCalendarFromSchedule", () => {
       code: "no-business-day",
       message: /within 4 days/,
     });
-    const old = createCalendarFromSchedule(schedule, never, { maxSearchDays: 5 });
-    assert.throws(() => old.nextBusinessDay("2026-11-02"), { message: /within 5 days/ });
   });
   test("invalid-argument when schedule is not a schedule", () => {
     for (const value of [null, undefined, 1, "schedule", {}, createCalendar()])
@@ -918,14 +912,7 @@ describe("createCalendarFromSchedule", () => {
     assert.throws(() => calendar.dayInfoOn("2026-11-02"), { code: "invalid-argument" });
   });
   test("invalid-option for invalid options", () => {
-    for (const options of [
-      null,
-      5,
-      "x",
-      { searchDayLimit: 0 },
-      { searchDayLimit: 1.5 },
-      { searchDayLimit: 5, maxSearchDays: 5 },
-    ])
+    for (const options of [null, 5, "x", { searchDayLimit: 0 }, { searchDayLimit: 1.5 }])
       assert.throws(() => createCalendarFromSchedule(schedule, isOpen, options as never), {
         name: "RangeError",
         code: "invalid-option",

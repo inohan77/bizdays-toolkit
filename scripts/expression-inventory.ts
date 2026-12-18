@@ -31,6 +31,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { markProblems } from "../test/support/record-lists.ts";
 
 /** One instrumented expression */
 export interface Site {
@@ -300,6 +301,7 @@ function main(): number {
       ...list.rows
         .filter((r) => !seen.has(key(r)))
         .map((r) => `a stale row of etc/expressions.json: ${key(r)}`),
+      ...markProblems("etc/expressions.json", list.rows, key),
     ];
     for (const p of problems) console.error(`NG   ${p}`);
     if (problems.length > 0) return 1;
@@ -308,6 +310,9 @@ function main(): number {
     );
     return 0;
   } finally {
+    // The link to node_modules is taken away first, so that removing the copy never reaches the repository's
+    // node_modules (a junction on Windows)
+    rmSync(join(out, "node_modules"), { force: true });
     rmSync(out, { recursive: true, force: true });
   }
 }

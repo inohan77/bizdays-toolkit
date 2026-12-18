@@ -29,11 +29,9 @@ test("祝日の翌日: 連休が明けた日だけに当てはまり、その日
     date: "2026-05-07",
     weekday: 4,
     open: false,
-    businessDay: false,
     reason: "closed-recurring",
     name: "祝日の翌日休館",
     optionPath: "closedRecurringRules[0]",
-    rulePath: "closedRecurringRules[0]",
   });
   // The day after 2026-02-11 (Wed, National Foundation Day)
   assert.equal(library.isBusinessDay("2026-02-12"), false);
@@ -59,12 +57,10 @@ test("祝日の翌日: 配列の順番・holidayPolicy・months・有効期間�
     date: "2026-11-24",
     weekday: 2,
     open: false,
-    businessDay: false,
     reason: "closed-recurring",
     name: "月曜休館",
     shiftedFrom: "2026-11-23",
     optionPath: "closedRecurringRules[0]",
-    rulePath: "closedRecurringRules[0]",
   });
   const reversed = createCalendar({
     holidayProvider: jp,

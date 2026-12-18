@@ -78,7 +78,8 @@ test("提供元どうしの対応年が重ならない設定では、規則と�
     ["営業日がない（no-business-day）", { closedWeekdays: [0, 1, 2, 3, 4, 5, 6] }, [DISJOINT]],
     ["範囲の外の日付（out-of-range）", { closedDates: ["1900-01-01"] }, [DISJOINT]],
     ["重なる日付（redundant）", { closedWeekdays: [0], closedDates: ["2026-01-04"] }, [DISJOINT]],
-    ["知らないキー（unknown-option）", { extra: 1 }, ["warning unknown-option extra", DISJOINT]],
+    // An unknown key is an error, and with an error the diagnostics return only the errors (0.35.0)
+    ["知らないキー（invalid-option）", { extra: 1 }, ["error invalid-option extra"]],
     [
       "終わった規則（expired）",
       { closedRecurringRules: [{ weekday: 3, effectiveTo: "2020-12-31" }] },

@@ -16,7 +16,7 @@ import {
 } from "bizdays-toolkit";
 import { diagnoseCalendar, type Diagnostic } from "bizdays-toolkit/diagnose";
 import { easterSunday, nthWeekdayOfMonth, withSubstituteDays } from "bizdays-toolkit/provider";
-import { jp, toJapanDateTime, type JpHoliday, type KnownJpHolidayKey } from "bizdays-toolkit/jp";
+import { jp, type JpHoliday, type KnownJpHolidayKey } from "bizdays-toolkit/jp";
 import { sg, type SgHoliday } from "bizdays-toolkit/sg";
 import {
   alsaceMoselle,
@@ -119,9 +119,9 @@ void businessClosing;
 const instant: Date = calendar.instantOf(period.from, "09:00");
 void instant;
 
-const timed = toJapanDateTime(new Date());
+const timed = toDateTimeParts(new Date(), "Asia/Tokyo");
 expectType<Equal<typeof timed.time, string>>();
-const untimed = toJapanDateTime("2026-11-23" as DateInput);
+const untimed = toDateTimeParts("2026-11-23" as DateInput, "Asia/Tokyo");
 expectType<Equal<typeof untimed.time, string | null>>();
 const calTimed = calendar.civilOf(new Date());
 expectType<Equal<typeof calTimed.time, string>>();

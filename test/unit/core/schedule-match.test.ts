@@ -12,7 +12,7 @@ import {
   compileRecurringRule,
   compileRecurringRules,
   createHolidayLookup,
-  jpUsage,
+  hasJpProvider,
   callProvider,
   isProviderThrown,
   loadProviderYear,
@@ -21,14 +21,13 @@ import {
   mergeProviderYear,
   type ProviderMemo,
   RECURRING_RULE_KEYS,
-  reportNational,
+  rejectNational,
   requiredValue,
   unconfirmedHolidayError,
   validateProvider,
   type ProviderRecord,
   weekdayOfDate,
   type HolidaySource,
-  type JpUsage,
 } from "../../../src/core/schedule.ts";
 import type { Holiday, HolidayProvider } from "../../../src/core/types.ts";
 
@@ -70,19 +69,10 @@ const provider = (
   return p;
 };
 /** Compiles one rule of a calendar (or of a schedule when it has `calendar`) */
-function rule(entry: Record<string, unknown>, jp: JpUsage = "none") {
+function rule(entry: Record<string, unknown>, jp = false) {
   const c = new IssueCollector();
   const context = "calendar" in entry ? "schedule" : "calendar";
-  const compiled = compileRecurringRule(
-    c,
-    "r",
-    "r",
-    entry,
-    closed,
-    RECURRING_RULE_KEYS,
-    context,
-    jp,
-  );
+  const compiled = compileRecurringRule(c, "r", entry, closed, RECURRING_RULE_KEYS, context, jp);
   assert.deepEqual(
     c.issues.filter((i) => i.severity === "error"),
     [],
@@ -112,7 +102,7 @@ function matches(
 const weekdaysBasis = basisFromPredicate((date) => ![0, 6].includes(weekdayOfDate(date)));
 
 describe("compileRecurringRules", () => {
-  const compile = (entries: unknown, writtenPath?: string, jp?: JpUsage) => {
+  const compile = (entries: unknown, jp?: boolean) => {
     const c = new IssueCollector();
     const rules = compileRecurringRules(
       c,
@@ -121,7 +111,6 @@ describe("compileRecurringRules", () => {
       closed,
       RECURRING_RULE_KEYS,
       "calendar",
-      writtenPath,
       jp,
     );
     return { rules, issues: issues(c) };
@@ -146,19 +135,11 @@ describe("compileRecurringRules", () => {
     // eslint-disable-next-line no-sparse-arrays
     assert.deepEqual(compile([, { weekday: 1 }]).issues, ["error invalid-option rules[0]"]);
   });
-  test("deprecation warnings are reported at the written path, which defaults to the path", () => {
-    assert.deepEqual(compile([{ day: 20 }], "old").issues, [
-      "warning deprecated-option old[0].day",
-    ]);
-    assert.deepEqual(compile([{ day: 20 }]).issues, ["warning deprecated-option rules[0].day"]);
-  });
-  test("kinds national is reported only when the Japanese provider is used", () => {
+  test("kinds national is an error only when the Japanese provider is used", () => {
     const entry = [{ holiday: true, kinds: ["national"] }];
     assert.deepEqual(compile(entry).issues, []);
-    assert.equal(compile(entry).rules[0]!.nationalOfJp, false);
-    const only = compile(entry, "rules", "only");
-    assert.deepEqual(only.issues, ["warning deprecated-option rules[0].kinds[0]"]);
-    assert.equal(only.rules[0]!.nationalOfJp, true);
+    assert.deepEqual(compile(entry).rules[0]!.kinds, new Set(["national"]));
+    assert.deepEqual(compile(entry, true).issues, ["error invalid-option rules[0].kinds[0]"]);
   });
 });
 
@@ -317,31 +298,6 @@ describe("matchPattern", () => {
     assert.deepEqual(on({ keys: ["culture", "other"] }), ["2026-11-03"]);
     assert.deepEqual(on({ kinds: ["regular"], keys: ["extra"] }), ["2026-11-28"]);
   });
-  test("kinds national selects the regular holidays that come from the JP provider", () => {
-    const holidayOf = lookupOf([
-      holiday("2026-11-03"),
-      holiday("2026-11-23"),
-      holiday("2026-11-24", { kind: "substitute" }),
-    ]);
-    const r = rule({ holiday: true, kinds: ["national"] }, "mixed");
-    const fromJp = (date: string) => date !== "2026-11-23";
-    assert.deepEqual(matches(r, "2026-11-01", "2026-11-30", holidayOf, undefined, fromJp), [
-      "2026-11-03",
-    ]);
-    assert.deepEqual(matches(r, "2026-11-01", "2026-11-30", holidayOf), []);
-    // Without the JP provider the name is an ordinary kind
-    assert.deepEqual(
-      matches(
-        rule({ holiday: true, kinds: ["national"] }),
-        "2026-11-01",
-        "2026-11-30",
-        holidayOf,
-        undefined,
-        fromJp,
-      ),
-      [],
-    );
-  });
   test("dayAfterHoliday: a day that is not a holiday and follows one", () => {
     const holidayOf = lookupOf([
       holiday("2026-11-03"),
@@ -459,21 +415,12 @@ describe("matchRecurring", () => {
       [false, true, false, true, false],
     );
   });
-  test("the holiday lookup, the basis and fromJp are passed to the pattern", () => {
+  test("the holiday lookup and the basis are passed to the pattern", () => {
     const holidayOf = lookupOf([holiday("2026-11-23")]);
     assert.equal(matchRecurring(rule({ holiday: true }), "2026-11-23", holidayOf), true);
     assert.equal(
       matchRecurring(rule({ businessDayOfMonth: 1 }), "2026-11-02", holidayOf, weekdaysBasis),
       true,
-    );
-    const national = rule({ holiday: true, kinds: ["national"] }, "only");
-    assert.equal(
-      matchRecurring(national, "2026-11-23", holidayOf, undefined, () => true),
-      true,
-    );
-    assert.equal(
-      matchRecurring(national, "2026-11-23", holidayOf, undefined, () => false),
-      false,
     );
   });
 });
@@ -583,63 +530,49 @@ describe("validateProvider", () => {
   });
 });
 
-describe("reportNational", () => {
-  const report = (kinds: unknown, mixed = false) => {
+describe("rejectNational", () => {
+  const report = (kinds: unknown) => {
     const c = new IssueCollector();
-    return { found: reportNational(c, "r.kinds", kinds, mixed), issues: c.issues };
+    rejectNational(c, "r.kinds", kinds);
+    return c.issues;
   };
-  test("a deprecated-option warning for every national, at its index", () => {
-    const { found, issues: list } = report(["national", "substitute", "national"]);
-    assert.equal(found, true);
-    assert.deepEqual(list, [
+  test("an invalid-option error for every national, at its index", () => {
+    assert.deepEqual(report(["national", "substitute", "national"]), [
       {
-        severity: "warning",
-        code: "deprecated-option",
+        severity: "error",
+        code: "invalid-option",
         path: "r.kinds[0]",
-        message: '"national" was renamed to "regular" in 0.30.0',
+        message:
+          'the provider with ID "JP" has no holiday of kind "national" (its national holidays are "regular")',
       },
       {
-        severity: "warning",
-        code: "deprecated-option",
+        severity: "error",
+        code: "invalid-option",
         path: "r.kinds[2]",
-        message: '"national" was renamed to "regular" in 0.30.0',
+        message:
+          'the provider with ID "JP" has no holiday of kind "national" (its national holidays are "regular")',
       },
     ]);
   });
-  test("with mixed the warning is marked nationalInUnion", () => {
-    assert.deepEqual(report(["national"], true).issues, [
-      {
-        severity: "warning",
-        code: "deprecated-option",
-        path: "r.kinds[0]",
-        message: '"national" was renamed to "regular" in 0.30.0',
-        nationalInUnion: true,
-      },
-    ]);
-  });
-  test("false and no warning without national, and when kinds is not an array; the value is not rewritten", () => {
-    assert.deepEqual(report(["regular"]), { found: false, issues: [] });
-    assert.deepEqual(report("national"), { found: false, issues: [] });
-    assert.deepEqual(report(undefined), { found: false, issues: [] });
-    const kinds = ["national"];
-    report(kinds);
-    assert.deepEqual(kinds, ["national"]);
+  test("nothing without national, and when kinds is not an array", () => {
+    assert.deepEqual(report(["regular"]), []);
+    assert.deepEqual(report("national"), []);
+    assert.deepEqual(report(undefined), []);
   });
 });
 
-describe("jpUsage", () => {
+describe("hasJpProvider", () => {
   const source = (...ids: string[]): HolidaySource<string> => ({
     providers: ids.map((id) => provider(id, [])),
     timeZone: "UTC",
     outOfRangePolicy: "throw",
     unconfirmedHolidayPolicy: "accept",
   });
-  test("none without a JP provider, only when every provider is JP, otherwise mixed", () => {
-    assert.equal(jpUsage(source()), "none");
-    assert.equal(jpUsage(source("UK", "FR")), "none");
-    assert.equal(jpUsage(source("JP")), "only");
-    assert.equal(jpUsage(source("JP", "JP")), "only");
-    assert.equal(jpUsage(source("JP", "UK")), "mixed");
+  test("whether a provider whose ID is JP is used", () => {
+    assert.equal(hasJpProvider(source()), false);
+    assert.equal(hasJpProvider(source("UK", "FR")), false);
+    assert.equal(hasJpProvider(source("JP")), true);
+    assert.equal(hasJpProvider(source("JP", "UK")), true);
   });
 });
 
@@ -747,9 +680,25 @@ describe("loadProviderYear", () => {
     assert.match(found.message, /^Holiday provider X returned invalid data for 2026: /);
     assert.match(found.message, message);
   };
+  test("an item with a key not in the contract is a remembered problem (its value is not read)", () => {
+    const given = {
+      ...holiday("2026-11-23"),
+      get extra() {
+        return assert.fail("extra was read");
+      },
+    };
+    bad([given], /item 0 has an unknown key "extra"/);
+  });
+  test("a length that is not a non-negative integer, or above 366, is a remembered problem", () => {
+    const sized = (length: unknown) =>
+      new Proxy([], { get: (t, k, r) => (k === "length" ? length : Reflect.get(t, k, r)) });
+    for (const length of ["1", -1, 1.5])
+      bad(sized(length), /must return an array whose length is a non-negative integer/);
+    bad(sized(367), /at most 366 holidays \(got 367\)/);
+  });
   test("new frozen holidays with only the contract's properties", () => {
     const names = { ja: "N" };
-    const given = { ...holiday("2026-11-23", { key: "labour-day", names }), extra: 1 };
+    const given = holiday("2026-11-23", { key: "labour-day", names });
     const [h, plain] = load([given, holiday("2026-11-03", { confirmed: false })]);
     assert.deepEqual(h, {
       date: "2026-11-23",
@@ -972,10 +921,9 @@ describe("mergeProviderYear", () => {
       holiday("2026-11-23", { name: "b" }),
       holiday("2026-11-03", { name: "b3" }),
     ]);
-    const { map, jpDates, sources } = mergeProviderYear([a, b], "throw", 2026, memoFor([a, b]));
+    const { map, sources } = mergeProviderYear([a, b], "throw", 2026, memoFor([a, b]));
     assert.deepEqual([...map.keys()], ["2026-11-23", "2026-11-03"]);
     assert.deepEqual([map.get("2026-11-23")!.name, map.get("2026-11-03")!.name], ["a", "b3"]);
-    assert.deepEqual([...jpDates], []);
     // sources: the provider of each remaining holiday
     assert.deepEqual(
       [...sources],
@@ -989,21 +937,9 @@ describe("mergeProviderYear", () => {
       "b",
     );
   });
-  test("jpDates: the dates whose remaining holiday comes from a provider whose ID is JP", () => {
-    const jp = provider("JP", [holiday("2026-11-23"), holiday("2026-11-03")]);
-    const other = provider("B", [holiday("2026-11-23"), holiday("2026-12-25")]);
-    assert.deepEqual(
-      [...mergeProviderYear([jp, other], "throw", 2026, memoFor([jp, other])).jpDates],
-      ["2026-11-23", "2026-11-03"],
-    );
-    assert.deepEqual(
-      [...mergeProviderYear([other, jp], "throw", 2026, memoFor([other, jp])).jpDates],
-      ["2026-11-03"],
-    );
-  });
   test("an empty map without providers", () => {
-    const { map, jpDates, sources } = mergeProviderYear([], "throw", 2026, memoFor([]));
-    assert.deepEqual([map.size, jpDates.size, sources.size], [0, 0, 0]);
+    const { map, sources } = mergeProviderYear([], "throw", 2026, memoFor([]));
+    assert.deepEqual([map.size, sources.size], [0, 0]);
   });
   test("outside a provider's supported years: out-of-range with throw, the provider is skipped with ignore", () => {
     const narrow = provider("A", [holiday("2051-01-01")]);
@@ -1103,14 +1039,8 @@ describe("createHolidayLookup", () => {
     const shown = Object.freeze([providers[0]!]);
     assert.equal(lookupFor({ providers: [], shown }).providers, shown);
     assert.deepEqual(
-      [
-        lookup.timeZone,
-        lookup.outOfRangePolicy,
-        lookup.outOfRange,
-        lookup.unconfirmedHolidayPolicy,
-        lookup.unconfirmedHolidays,
-      ],
-      ["Asia/Tokyo", "ignore", "ignore", "throw", "throw"],
+      [lookup.timeZone, lookup.outOfRangePolicy, lookup.unconfirmedHolidayPolicy],
+      ["Asia/Tokyo", "ignore", "throw"],
     );
   });
   test("holidayOfDate: the holiday on a date string, or undefined; always undefined without providers", () => {
@@ -1149,15 +1079,6 @@ describe("createHolidayLookup", () => {
     assert.throws(() => lookupFor().holidayOfDate("2051-01-01"), { code: "out-of-range" });
     assert.equal(lookupFor({ outOfRangePolicy: "ignore" }).holidayOfDate("2051-01-01"), undefined);
   });
-  test("fromJp: whether the holiday of a loaded year comes from the JP provider", () => {
-    const lookup = lookupFor({}, [provider("X", [holiday("2026-11-23")]), provider("JP", list)]);
-    assert.equal(lookup.fromJp("2026-11-03"), false);
-    lookup.holidayOfDate("2026-01-01");
-    assert.deepEqual(
-      ["2026-11-03", "2026-11-23", "2026-11-24"].map((d) => lookup.fromJp(d)),
-      [true, false, false],
-    );
-  });
   test("dateOf and civilOf: the calendar date and the date-time parts in the lookup's time zone", () => {
     const lookup = lookupFor();
     assert.equal(lookup.dateOf("2026-11-23"), "2026-11-23");
@@ -1184,20 +1105,15 @@ describe("createHolidayLookup", () => {
         code: "invalid-argument",
       });
   });
-  test("isHoliday, holidayOn and getHoliday take a date input", () => {
+  test("isHoliday and holidayOn take a date input", () => {
     const lookup = lookupFor();
     assert.equal(lookup.isHoliday("2026-11-23"), true);
     assert.equal(lookup.isHoliday(new Date("2026-11-22T15:00:00Z")), true);
     assert.equal(lookup.isHoliday("2026-11-24"), false);
     assert.equal(lookup.holidayOn("2026-11-23")!.date, "2026-11-23");
     assert.equal(lookup.holidayOn("2026-11-24"), undefined);
-    assert.equal(lookup.getHoliday("2026-11-23"), lookup.holidayOn("2026-11-23"));
     const strict = lookupFor({ unconfirmedHolidayPolicy: "throw" });
-    for (const call of [
-      () => strict.isHoliday("2030-03-20"),
-      () => strict.holidayOn("2030-03-20"),
-      () => strict.getHoliday("2030-03-20"),
-    ])
+    for (const call of [() => strict.isHoliday("2030-03-20"), () => strict.holidayOn("2030-03-20")])
       assert.throws(call, { code: "unconfirmed-holiday" });
   });
   test("holidaysInYear: the holidays of the year in date order, frozen; unconfirmed ones do not throw", () => {

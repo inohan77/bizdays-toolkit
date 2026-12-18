@@ -6,6 +6,46 @@ Entries from 0.31.0 are in English. Earlier entries remain in Japanese (their **
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-18
+
+This minor version contains breaking changes. It removes the old names renamed in 0.30.0 and the deprecated API, makes unknown keys of options, arguments, holidays and date inputs an error, and reads every value you pass once, at one place, with an ordinary read. Work is needed if you use an old name or a deprecated function, or if your options or arguments have keys the library does not know. See Migration.
+
+### Changed
+
+- **Breaking:** An unknown key is now an error, also when its value is `undefined`. In the options of `createCalendar` and `createSchedule` and the objects inside them (dates, annual dates, rules, `holidayPolicy`), and in the options of `combineCalendars` and `createCalendarFromSchedule`, it throws `invalid-option`; in the options of a method (`adjust`, `closingMonth`, `closingPeriod`, `dueDate`, `businessDayOnOrAfter`), of `withSubstituteDays` and the second argument of the diagnostics, `invalid-argument`. Its value is not read. Up to 0.34.x, an unknown key of options was ignored at creation and reported by the diagnostics as an `unknown-option` warning, and one of a method's options was ignored silently. An ignored key does not fail, it gives another answer: a holiday provider passed as the options made a calendar without holidays (design decisions 6, 8)
+- **Breaking:** The diagnostics (`diagnoseCalendar`, `diagnoseSchedule`) return an unknown key, an old name included, as the `invalid-option` `error` of creation, with the closest known key in the `message` ("did you mean"; an old name gets its new name). With an error, the diagnostics return only the errors: options with an unknown key no longer get the other diagnostics (such as `out-of-range` of the holiday provider) (design decisions 30)
+- **Breaking:** A holiday provider, a calendar or a schedule passed as the options (`createCalendar(jp)`, `createSchedule({ ...jp, weekdayValues })`) throws `invalid-option` with a message of its own (path `""` in the diagnostics). These have `holidaysInYear`, which the options cannot have; it is read first, so a provider written as a class (with `holidaysInYear` on its prototype) is stopped too (design decisions 8)
+- **Breaking:** Every known key of options, arguments, options inside options and date inputs is read with an ordinary read, inherited properties included. A key on the prototype (a getter there included) and a key that is not enumerable now take effect at every level; up to 0.34.x some levels ignored them silently (design decisions 6)
+- **Breaking:** Each key of your options, arguments, options of methods, holidays and the results of `renameSubstitute`, and the `length` and every element of an array, is read once per call, and the value read is the value used. A getter or a `Proxy` that returns another value on a later read can therefore give another result than in 0.34.x (design decisions 3, 6)
+- **Breaking:** An array is read by its indexes: its own `Symbol.iterator`, `Symbol.species` and methods are not used. An array whose `length` is not a non-negative integer (a `Proxy`) throws the error of its place with `code` (`invalid-option`, `invalid-argument` or `invalid-provider-data`), and so does an array longer than 3287182 elements, or a list of holidays of one year longer than 366, before any element is read. Up to 0.34.x the `length` of a `Proxy` was converted to a number, and an error of that conversion was passed on without `code` (design decisions 6)
+- **Breaking:** A holiday returned by a holiday provider with a key outside its contract (`date`, `name`, `nameEn`, `kind`, `confirmed`, `names`, `key`) throws `invalid-provider-data`; a holiday passed to `withSubstituteDays` with such a key, and a result of `renameSubstitute` with a key other than `name` and `nameEn`, throw `invalid-argument`. Up to 0.34.x such keys were dropped silently; the keys of `names` (language tags) are not checked (design decisions 4, 26)
+- **Breaking:** A date given as an object (`{ year, month, day }`, with `hour` and `minute`, or `{ epochMilliseconds }`) with an own key other than `year`, `month`, `day`, `hour`, `minute`, `calendarId`, `epochMilliseconds` and the parts below the minute (`second`, `millisecond`, `microsecond`, `nanosecond`, dropped as before) throws `invalid-input`. Temporal values have no own keys and are accepted as before; a date of another library with own keys is not (design decisions 1, 6)
+- **Breaking:** A date given as an object with `minute` and without `hour` is read as a time at hour 0. Up to 0.34.x it was a date without a time, and `minute` was ignored (design decisions 6)
+- The suggestion the diagnostics add to an unknown key ("did you mean") now lists every known key that is as near, in the order of the known keys (did you mean "holidayProvider" or "holidayPolicy"? for an unknown key "holi"); it was the first of them. An old name renamed in 0.30.0 gets its new name alone (`holidays` gets `holidayProvider`, and the schedule's `holiday` gets `holidayPolicy`, no longer `holidayProvider`). The text of a message is not part of the API (design decisions 3)
+
+### Removed
+
+- **Breaking:** The old names of options renamed in 0.30.0 are no longer read. An old key is an unknown key (`invalid-option`, or `invalid-argument` in the options of `dueDate` and `withSubstituteDays`), and the old value `"weekday"` of `holidayPolicy` of a schedule is a wrong value (`invalid-option`). `"national"` in `kinds` throws `invalid-option` in options with a holiday provider whose ID is `"JP"` (it would match no holiday of that provider); without one it is an ordinary kind. The migration functions `migrateCalendarOptions` and `migrateScheduleOptions` stay, and are the only way to read options with old names (design decisions 10)
+- **Breaking:** The deprecated API: `toJapanDate`, `toJapanDateTime` and the constants `dataVersion` and `confirmedThrough` of `bizdays-toolkit/jp` and `bizdays-toolkit/uk`; the methods, functions, types and returned properties renamed in 0.30.0 (`Calendar.dayInfo`, `Calendar.businessDaysBetween`, `Calendar.listBusinessDays`, `Schedule.dayInfo`, `HolidayLookup.getHoliday`, `HolidayLookup.outOfRange`, `HolidayLookup.unconfirmedHolidays`, `DayInfo.businessDay`, `DayInfo.rulePath`, `ScheduleDayInfo.rulePath`, `getHoliday` of `bizdays-toolkit/jp`, `substituteDays` and `daysInMonth` of `bizdays-toolkit/provider`, and the types listed in docs/migration.md); and the diagnostic code `deprecated-option`
+- **Breaking:** The diagnostic code `unknown-option` (see Changed)
+
+### Fixed
+
+- The migration functions read each element of an array twice and put the value of the second read into the result. They now read the `length` and each element once and copy the values read; a hole becomes `undefined` (design decisions 10)
+- The descriptions (`@throws`) of the methods that take a date now name the errors of an invalid date input (`invalid-date`, `invalid-time`, `invalid-input`), and those of `diffBusinessDays` and `businessDatesBetween` the `out-of-range` of a range that leaves the years 1000-9999
+
+### Migration
+
+This version needs work if one of these applies. The same steps are in [docs/migration.md](./docs/migration.md) (in Japanese).
+
+- **You use an old name of 0.30.0 in options you saved.** Pass the options once to `migrateCalendarOptions` or `migrateScheduleOptions` (`bizdays-toolkit/diagnose`) and save the result. Rewrite options written in your code with the new names. With providers of Japan and of another country, `"national"` in `kinds` is not rewritten (the new names cannot say the same): write `holiday: true` with the `keys` of the Japanese national holidays, or a separate rule
+- **You use a deprecated function, constant, method, type or returned property.** Rewrite it with the replacement in the table of docs/migration.md. Remove code and test expectations that look for the diagnostic codes `deprecated-option` and `unknown-option`; an unknown key is now an `invalid-option` `error`
+- **Your options or arguments have keys the library does not know.** Remove your own keys (notes, IDs) before you pass the options. Do not reuse options across entries: pass `dueDate` its own options and `adjust` and `closingPeriod` only `{ convention }`, and do not pass the options of a calendar to `createCalendarFromSchedule`. Options written for a newer version can no longer be passed to an older one
+- **You pass a holiday provider, a calendar or a schedule as the options.** Pass the provider in `holidayProvider`
+- **Your holiday provider returns, or you pass to `withSubstituteDays`, holidays with other keys, or `renameSubstitute` returns other keys.** Remove them (they were not in the results). Check the spelling of the optional keys (`key`, `names`)
+- **You pass dates as objects with other keys (such as `timeZone`), or values of a date library with own keys.** Remove the other keys, or pass a `Date` or an ISO string. A date with `minute` and without `hour` is now at hour 0: write `hour` too
+- **Your options are objects whose properties are inherited, getters on a prototype or not enumerable, and you relied on them being ignored.** Remove those properties; they now take effect
+
 ## [0.34.2] - 2026-12-15
 
 This patch version makes the library use the values it checked. A value of your options or arguments that was read again after its check (a getter or a `Proxy` that returns another value on a later read) could go into a result or a message without being checked, or pass on an error without `code`. Results with plain values are unchanged, except one diagnostic of `diagnoseSchedule` (below).
@@ -1299,7 +1339,8 @@ This version rebuilds the `redundant` diagnostic so that the reported rules can 
 
 - 日本: 2026 年 2 月の官報（2027 年の春分・秋分の日）まで反映（`dataVersion: "2026-02"`、`confirmedThrough: 2027`）
 
-[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.2...HEAD
+[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.35.0...HEAD
+[0.35.0]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.2...v0.35.0
 [0.34.2]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.1...v0.34.2
 [0.34.1]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.0...v0.34.1
 [0.34.0]: https://github.com/inohan77/bizdays-toolkit/compare/v0.33.5...v0.34.0

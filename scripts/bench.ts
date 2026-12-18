@@ -17,7 +17,7 @@ import { writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-import { RENAMED_KEYS } from "../src/core/renamed.ts";
+import { RENAMED_KEYS } from "../src/core/migrate.ts";
 
 const args = process.argv.slice(2);
 const argValue = (name: string): string | undefined => {
@@ -74,7 +74,11 @@ const createSchedule: Root["createSchedule"] = (options) =>
     (legacy ? toLegacy(options as never, ["source", "schedule"]) : options) as never,
   );
 const diff = (calendar: ReturnType<Root["createCalendar"]>, from: string, to: string): number =>
-  legacy ? calendar.businessDaysBetween(from, to) : calendar.diffBusinessDays(from, to);
+  legacy
+    ? (
+        calendar as unknown as { businessDaysBetween(f: string, t: string): number }
+      ).businessDaysBetween(from, to)
+    : calendar.diffBusinessDays(from, to);
 
 interface Case {
   readonly name: string;

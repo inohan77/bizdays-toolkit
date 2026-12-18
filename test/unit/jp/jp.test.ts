@@ -4,14 +4,11 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { weekdayOf } from "../../../src/core/date.ts";
 import {
-  getHoliday,
   holidayOn,
   holidaysBetween,
   holidaysInYear,
   isHoliday,
   jp,
-  toJapanDate,
-  toJapanDateTime,
 } from "../../../src/jp/index.ts";
 import {
   autumnalEquinoxDay,
@@ -397,32 +394,5 @@ describe("holidaysBetween", () => {
   test("out-of-range outside the supported years", () => {
     assert.throws(() => holidaysBetween("1954-12-01", "1955-01-31"), { code: "out-of-range" });
     assert.throws(() => holidaysBetween("2099-12-01", "2100-01-31"), { code: "out-of-range" });
-  });
-});
-
-describe("toJapanDate", () => {
-  test("the calendar date in Japan time", () => {
-    assert.equal(toJapanDate(new Date("2025-12-31T15:00:00Z")), "2026-01-01");
-    assert.equal(toJapanDate("2026-01-05T23:59"), "2026-01-05");
-    assert.equal(toJapanDate("2026-01-05"), "2026-01-05");
-  });
-});
-
-describe("toJapanDateTime", () => {
-  test("the calendar date and the time HH:mm in Japan time, frozen", () => {
-    const parts = toJapanDateTime(new Date("2025-12-31T15:07:00Z"));
-    assert.deepEqual(parts, { date: "2026-01-01", time: "00:07" });
-    assert.ok(Object.isFrozen(parts));
-  });
-  test("time is null for a date-only input", () => {
-    assert.deepEqual(toJapanDateTime("2026-01-05"), { date: "2026-01-05", time: null });
-  });
-});
-
-describe("getHoliday", () => {
-  test("the same as holidayOn", () => {
-    assert.equal(getHoliday("2026-01-01"), holidayOn("2026-01-01"));
-    assert.equal(getHoliday("2026-01-02"), undefined);
-    assert.throws(() => getHoliday("2100-01-01"), { name: "RangeError", code: "out-of-range" });
   });
 });

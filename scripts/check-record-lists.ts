@@ -56,12 +56,35 @@ export function addedKeys(
   return now.map(keyOf).filter((k) => !before.has(k));
 }
 
-function git(args: readonly string[]): string | undefined {
+/** Runs git and returns its output, or undefined when it fails */
+export type Git = (args: readonly string[]) => string | undefined;
+
+const git: Git = (args) => {
   try {
     return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   } catch {
     return undefined;
   }
+};
+
+/**
+ * The text of a list at the base: "new" when the base does not have the file (a list added since the base), and
+ * "unreadable" when git cannot list or read it (a base that does not exist, a shallow clone without the commit, a
+ * broken repository). An unreadable base fails: passing would compare with nothing.
+ * @param file - The list.
+ * @param base - The git ref of the base.
+ * @param run - Runs git.
+ * @returns The text, "new" or "unreadable".
+ */
+export function baseText(
+  file: string,
+  base: string,
+  run: Git = git,
+): string | "new" | "unreadable" {
+  const listed = run(["ls-tree", "--name-only", base, "--", file]);
+  if (listed === undefined) return "unreadable";
+  if (listed.trim() === "") return "new";
+  return run(["show", `${base}:${file}`]) ?? "unreadable";
 }
 
 function main(): number {
@@ -79,10 +102,14 @@ function main(): number {
   const problems: string[] = [];
   const counts: string[] = [];
   for (const [file, keyOf] of Object.entries(LISTS)) {
-    if (!existsSync(file)) continue;
-    const now = rowsOf(readFileSync(file, "utf8"));
-    const before = git(["show", `${base}:${file}`]);
-    if (before === undefined) {
+    const before = baseText(file, base);
+    if (before === "unreadable") {
+      problems.push(`${file}: the list at ${base} cannot be read (git ls-tree or git show failed)`);
+      continue;
+    }
+    // A list without a file now has no rows (every row was removed)
+    const now = existsSync(file) ? rowsOf(readFileSync(file, "utf8")) : [];
+    if (before === "new") {
       counts.push(`${file} ${now.length} (new since ${base})`);
       continue;
     }

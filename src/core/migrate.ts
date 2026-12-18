@@ -1,13 +1,75 @@
 /**
  * Rewrites saved options to the names introduced in 0.30.0 (bizdays-toolkit/diagnose).
- * Uses only the rename table (renamed.ts) and does not validate (the diagnostics examine wrong options).
+ * The rename table is here: only these functions and the explanation that the diagnostics add to never-matches use
+ * it (the library does not read the old names; docs/decisions.md #10). Does not validate (the diagnostics examine
+ * wrong options).
  */
 
 import type { CalendarOptions } from "./calendar.ts";
-import { rangeError } from "./errors.ts";
+import { copyArray } from "./boundary.ts";
+import { IssueCollector, rangeError } from "./errors.ts";
 import { isOptionsObject } from "./options.ts";
-import { RENAMED_KEYS, RENAMED_VALUES, type RenamedPlace } from "./renamed.ts";
 import type { ScheduleOptions } from "./schedule.ts";
+
+/** @internal Places in the options that have renamed keys */
+export type RenamedPlace =
+  | "source"
+  | "calendar"
+  | "schedule"
+  | "rule"
+  | "combine"
+  | "fromSchedule"
+  | "dueDate"
+  | "substitute";
+
+/** @internal A renamed key */
+export interface RenamedKey {
+  readonly place: RenamedPlace;
+  readonly from: string;
+  readonly to: string;
+}
+
+/** @internal Table of renamed keys (0.30.0) */
+export const RENAMED_KEYS: readonly RenamedKey[] = [
+  { place: "source", from: "holidays", to: "holidayProvider" },
+  { place: "source", from: "outOfRange", to: "outOfRangePolicy" },
+  { place: "source", from: "unconfirmedHolidays", to: "unconfirmedHolidayPolicy" },
+  { place: "calendar", from: "closedAnnual", to: "closedAnnualDates" },
+  { place: "calendar", from: "closedRecurring", to: "closedRecurringRules" },
+  { place: "calendar", from: "openRecurring", to: "openRecurringRules" },
+  { place: "calendar", from: "maxSearchDays", to: "searchDayLimit" },
+  { place: "schedule", from: "weekly", to: "weekdayValues" },
+  { place: "schedule", from: "holiday", to: "holidayPolicy" },
+  { place: "schedule", from: "annual", to: "annualDates" },
+  { place: "schedule", from: "recurring", to: "recurringRules" },
+  { place: "rule", from: "day", to: "dayOfMonth" },
+  { place: "rule", from: "onHolidayRule", to: "holidayOverlapPolicy" },
+  { place: "combine", from: "businessDay", to: "open" },
+  { place: "combine", from: "maxSearchDays", to: "searchDayLimit" },
+  { place: "fromSchedule", from: "maxSearchDays", to: "searchDayLimit" },
+  { place: "dueDate", from: "day", to: "dayOfMonth" },
+  { place: "substitute", from: "rules", to: "directions" },
+  { place: "substitute", from: "name", to: "renameSubstitute" },
+  { place: "substitute", from: "original", to: "originalPolicy" },
+];
+
+/** @internal A renamed value */
+export interface RenamedValue {
+  readonly place: RenamedPlace;
+  /** Name of the new key */
+  readonly key: string;
+  readonly from: string;
+  readonly to: string;
+}
+
+/**
+ * @internal Table of renamed values (0.30.0). migrate... rewrites "national" in kinds only in options with only the
+ * Japanese provider (docs/decisions.md #10)
+ */
+export const RENAMED_VALUES: readonly RenamedValue[] = [
+  { place: "schedule", key: "holidayPolicy", from: "weekday", to: "ignore" },
+  { place: "rule", key: "kinds", from: "national", to: "regular" },
+];
 
 /**
  * One rewrite of the options. `path` is the position in the original options (with the old names); `from` and
@@ -49,13 +111,26 @@ export function put(out: Record<string, unknown>, key: string, value: unknown): 
 }
 
 /**
+ * Copies an array by the part of the boundary.
+ * @throws RangeError `invalid-argument` when its length is not a non-negative integer or is too long.
+ * @internal
+ */
+export function listOf(x: readonly unknown[]): unknown[] {
+  const c = new IssueCollector();
+  const copy = copyArray(c, "options", x, "invalid-argument");
+  c.throwFirstError();
+  return copy!;
+}
+
+/**
  * Deep copy of options for rewriting.
  * @param v - Any value.
  * @returns Arrays and options objects ({@link isOptionsObject}) are copied at every depth; other values are returned
  *   as they are. The values of the keys holidayProvider, holidays, calendar and value are shared, not copied; for
- *   weekdayValues and weekly only the array is copied. Holes of an array stay holes. An array or options object
+ *   weekdayValues and weekly only the array is copied. A hole of an array becomes undefined. An array or options object
  *   reached from several places is copied once, and the copy is shared by those places.
- * @throws RangeError `invalid-argument` when an array or options object that is copied contains itself (a cycle).
+ * @throws RangeError `invalid-argument` when an array or options object that is copied contains itself (a cycle), or
+ *   an array has a length that is not a non-negative integer or is too long.
  *   The values that are not copied (above) are not entered, so a cycle inside them is kept as it is.
  * @internal
  */
@@ -79,21 +154,23 @@ export function clone(v: unknown): unknown {
     }
     if (open.has(x)) throw rangeError("invalid-argument", "options must not contain a cycle");
     const known = copies.get(x);
-    // slice keeps the holes of an array (as map did); every element is then replaced by its copy
-    const copy = known ?? (Array.isArray(x) ? x.slice() : isOptionsObject(x) ? {} : x);
+    // An array is read by the part of the boundary (its length once, every index once; a hole is an undefined
+    // element); every element of the copy is then replaced by its copy
+    const copy = known ?? (Array.isArray(x) ? listOf(x) : isOptionsObject(x) ? {} : x);
     next[1](copy);
     if (known !== undefined || copy === x) continue;
     copies.set(x, copy);
     open.add(x);
     todo.push([x]);
-    if (Array.isArray(x)) x.forEach((e, i) => todo.push([e, (c) => ((copy as unknown[])[i] = c)]));
+    if (Array.isArray(x))
+      (copy as unknown[]).forEach((e, i) => todo.push([e, (c) => ((copy as unknown[])[i] = c)]));
     else
       for (const [k, e] of Object.entries(x as object)) {
         // For per-weekday values only the array is copied; the values (schedule values) are the same objects.
         // Every key is written now, in the order of the original; a copied value replaces it when it is made
         const shared = SHARED_KEYS.has(k);
         const listOnly = !shared && VALUE_LISTS.has(k) && Array.isArray(e);
-        put(copy as Record<string, unknown>, k, listOnly ? [...(e as unknown[])] : e);
+        put(copy as Record<string, unknown>, k, listOnly ? listOf(e as unknown[]) : e);
         if (!shared && !listOnly) todo.push([e, (c) => put(copy as Record<string, unknown>, k, c)]);
       }
   }
@@ -111,6 +188,8 @@ export const join = (path: string, key: string): string => (path ? `${path}.${ke
  * to "regular").
  * @param options - Options object; reads holidayProvider, or the old key holidays when holidayProvider is undefined.
  * @returns true when there is at least one provider and each is an object with id "JP".
+ * @throws RangeError `invalid-argument` when the array of providers has a length that is not a non-negative integer or
+ *   is too long (read as at creation: the length once, then by index).
  * @internal
  * @see decisions.md #6, #10
  */
@@ -118,7 +197,7 @@ export function onlyJp(options: Record<string, unknown>): boolean {
   // As in creation, null is not omission and a hole in an array is read as an undefined element (decisions.md #6)
   const raw =
     options["holidayProvider"] === undefined ? options["holidays"] : options["holidayProvider"];
-  const list: unknown[] = raw === undefined ? [] : Array.isArray(raw) ? Array.from(raw) : [raw];
+  const list: unknown[] = raw === undefined ? [] : Array.isArray(raw) ? listOf(raw) : [raw];
   return (
     list.length > 0 &&
     list.every((p) => typeof p === "object" && p !== null && (p as { id?: unknown }).id === "JP")
@@ -143,9 +222,8 @@ export function renameObject(
   path: string,
   changes: OptionChange[],
 ): Record<string, unknown> {
-  // An explicit undefined equals omission (decisions.md #6). As in the reading at creation (renameKeys), when
-  // either the old or the new name is undefined there is no conflict and the one with a value stays under the
-  // new name
+  // An explicit undefined equals omission (decisions.md #6): when either the old or the new name is undefined there
+  // is no conflict and the one with a value stays under the new name
   const out: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(value)) {
     const r = RENAMED_KEYS.find((x) => places.includes(x.place) && x.from === key);
@@ -268,9 +346,11 @@ export function migrate<Options>(
  *   it again gives the same result). Own keys are copied as own keys: options with an own key `"__proto__"` (as
  *   `JSON.parse` makes) give a result with that own key, and `Object.assign` or an assignment to another object would
  *   change that object's prototype; copy the result with a spread (`{ ...options }`) or `JSON.stringify` instead.
- * @throws RangeError `invalid-argument` when `options` is not a plain object, or when the part that is copied (all but
+ * @throws RangeError `invalid-argument` when `options` is not a plain object; when the part that is copied (all but
  *   the values of holidayProvider, holidays, calendar and value, and the elements of weekdayValues and weekly) has a
- *   cycle (an array or object that contains itself). Nothing else throws.
+ *   cycle (an array or object that contains itself); or when an array that is read (one that is copied, and the array
+ *   of providers in holidayProvider or holidays) has a length that is not a non-negative integer or is longer than
+ *   the options accept (decisions.md #6). An error thrown by a getter or a proxy of the options is passed on as it is.
  * @public
  */
 export function migrateCalendarOptions(options: object): OptionsMigration<CalendarOptions> {

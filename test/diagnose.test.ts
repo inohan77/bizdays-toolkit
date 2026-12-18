@@ -90,28 +90,31 @@ test("error があるときは、規則どうしの診断を行わない", () =>
   );
 });
 
-test("unknown-option: 近い既知のキーを候補に挙げる（判定は code で行う）", () => {
+test("知らないキー: invalid-option の error で、近い既知のキーを候補に挙げる（判定は code で行う）", () => {
   const list = diagnoseCalendar({
     closeWeekdays: [0], // a typo
     timezone: "Asia/Tokyo", // a difference in case
-    closedRecurringRules: [{ weekday: 1, onHoliday: "after-holiday" }], // a prefix
+    closedRecurringRules: [{ weekday: 1, holidayOverlap: "after-holiday" }], // a prefix
     color: "red", // no similar key
   });
   assert.deepEqual(
     list.map((d) => [d.code, d.path, d.severity]),
     [
-      ["unknown-option", "closeWeekdays", "warning"],
-      ["unknown-option", "timezone", "warning"],
-      ["unknown-option", "color", "warning"],
-      ["unknown-option", "closedRecurringRules[0].onHoliday", "warning"],
+      ["invalid-option", "closeWeekdays", "error"],
+      ["invalid-option", "timezone", "error"],
+      ["invalid-option", "color", "error"],
+      ["invalid-option", "closedRecurringRules[0].holidayOverlap", "error"],
     ],
   );
   assert.match(list[0]!.message, /"closedWeekdays"/);
   assert.match(list[1]!.message, /"timeZone"/);
   assert.doesNotMatch(list[2]!.message, /did you mean/);
   assert.match(list[3]!.message, /"holidayOverlapPolicy"/);
-  // Ignored at creation (forward compatibility)
-  assert.doesNotThrow(() => createCalendar({ closeWeekdays: [0] } as object));
+  // Creation stops with the same code (0.35.0; 0.34.x ignored the key). The suggestion is only in the diagnostics
+  assert.throws(() => createCalendar({ closeWeekdays: [0] } as object), {
+    code: "invalid-option",
+    message: 'closeWeekdays: "closeWeekdays" is not a known key',
+  });
 });
 
 test("shadowed: 個別の日付・毎年の月日（年をまたぐ期間）", () => {
@@ -836,18 +839,16 @@ test("スケジュールの第 n 営業日の規則は別のカレンダーで�
   );
 });
 
-test("unknown-option: カレンダーの個別の日付・毎年の月日に書いた value（スケジュールの書き方の流用）", () => {
+test("知らないキー: カレンダーの個別の日付・毎年の月日に書いた value（スケジュールの書き方の流用）は invalid-option", () => {
   for (const [key, entry] of [
     ["closedDates", { date: "2026-12-01", value: true }],
     ["openDates", { date: "2026-12-01", value: true }],
     ["closedAnnualDates", { date: "12-01", value: true }],
   ] as const) {
-    const list = diagnoseCalendar({ [key]: [entry] } as never).filter(
-      (d) => d.code === "unknown-option",
-    );
+    const list = diagnoseCalendar({ [key]: [entry] } as never);
     assert.deepEqual(
-      list.map((d) => [d.path, d.severity]),
-      [[`${key}[0].value`, "warning"]],
+      list.map((d) => [d.code, d.path, d.severity]),
+      [["invalid-option", `${key}[0].value`, "error"]],
       key,
     );
   }

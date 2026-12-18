@@ -204,14 +204,9 @@ export interface Issue {
   readonly message: string;
   /** Another related position (e.g. the rule that covers this one) */
   readonly relatedPath?: string;
-  /** The unknown key and the known keys of unknown-option (for suggestions in the diagnostics; not in results) */
+  /** The unknown key and the known keys of an unknown-key error (for suggestions in the diagnostics; not in results) */
   readonly unknownKey?: string;
   readonly knownKeys?: readonly string[];
-  /**
-   * "national" in kinds of options with a union of providers (the diagnostics add the matched holidays and the
-   * handling in 1.0.0; not in results)
-   */
-  readonly nationalInUnion?: true;
 }
 
 /** @internal Collects problems */
@@ -279,54 +274,5 @@ export class IssueCollector {
     if (!first) return;
     const message = first.path ? `${first.path}: ${first.message}` : first.message;
     throw rangeError(first.code as KnownErrorCode, message);
-  }
-}
-
-/**
- * Copy of an options object without the properties whose value is undefined (an explicit undefined means "omitted").
- * @param value - Options object; not changed.
- * @param keys - When given, only these keys are dropped.
- * @returns A new object. The key `value` is never dropped (a schedule value may be undefined).
- * @internal
- * @see decisions.md #6
- */
-export function withoutUndefined(
-  value: Record<string, unknown>,
-  /** The properties to omit, when limited */
-  keys?: readonly string[],
-): Record<string, unknown> {
-  const out = { ...value };
-  for (const key of Object.keys(value)) {
-    const limited = keys !== undefined && !keys.includes(key);
-    if (value[key] === undefined && key !== "value" && !limited) delete out[key];
-  }
-  return out;
-}
-
-/**
- * Records an `unknown-option` warning for every own enumerable key of `value` that is not in `known`.
- * @param collector - Receives the warnings (with the unknown key and the known keys, used later for suggestions).
- * @param path - Position of `value` in the options ("" for the top level).
- * @param value - The object to check.
- * @param known - Valid keys at that position.
- * @internal
- */
-export function checkUnknownKeys(
-  collector: IssueCollector,
-  path: string,
-  value: object,
-  known: readonly string[],
-): void {
-  for (const key of Object.keys(value)) {
-    if (!known.includes(key)) {
-      collector.issues.push({
-        severity: "warning",
-        code: "unknown-option",
-        path: path ? `${path}.${key}` : key,
-        message: `Unknown option ${JSON.stringify(key)} is ignored`,
-        unknownKey: key,
-        knownKeys: known,
-      });
-    }
   }
 }

@@ -63,11 +63,6 @@ export interface Context {
   /** The range of years for the start of an effective period (the end is up to 400 days after the start) */
   readonly effectiveYears: readonly [from: number, to: number];
   /**
-   * Whether the shape that came in 0.30.0 is made (nth business day of a week) (not when comparing with a
-   * version from before the rename)
-   */
-  readonly newShapes: boolean;
-  /**
    * Whether rules with a wrong input are mixed in (an anchor on another weekday, skipped weekdays that include
    * the rule's own) (to compare error codes with the previous version)
    */
@@ -106,7 +101,6 @@ export const CONTEXTS = {
     keys: ["new-year", "vernal-equinox", "culture"],
     years: [2026, 2026],
     effectiveYears: [2026, 2027],
-    newShapes: true,
     invalid: false,
   },
   /** test/diagnose-properties.test.ts (a home-made provider with few supported years; kinds it lacks are mixed in) */
@@ -116,7 +110,6 @@ export const CONTEXTS = {
     keys: ["new-year", "b", "mon", "xmas"],
     years: [2026, 2026],
     effectiveYears: [2026, 2031],
-    newShapes: true,
     invalid: false,
   },
   /** test/diagnose-properties.test.ts (no provider) */
@@ -126,7 +119,6 @@ export const CONTEXTS = {
     keys: [],
     years: [2026, 2026],
     effectiveYears: [2026, 2031],
-    newShapes: true,
     invalid: false,
   },
   /**
@@ -140,7 +132,6 @@ export const CONTEXTS = {
     keys: ["new-year", "b", "mon", "xmas"],
     years: [1990, 2060],
     effectiveYears: [1990, 2060],
-    newShapes: true,
     invalid: false,
     wideDates: true,
   },
@@ -155,7 +146,6 @@ export const CONTEXTS = {
     keys: ["new-year", "vernal-equinox", "autumnal-equinox", "culture"],
     years: [1950, 2105],
     effectiveYears: [1950, 2105],
-    newShapes: true,
     invalid: false,
     wideDates: true,
   },
@@ -166,7 +156,6 @@ export const CONTEXTS = {
     keys: ["new-year", "vernal-equinox", "culture"],
     years: [2026, 2026],
     effectiveYears: [2026, 2031],
-    newShapes: true,
     invalid: false,
   },
   /**
@@ -180,7 +169,6 @@ export const CONTEXTS = {
     keys: ["new-year", "christmas-day"],
     years: [1955, 2099],
     effectiveYears: [1955, 2099],
-    newShapes: true,
     invalid: false,
   },
   /** scripts/result-compare.ts (comparison with the previous version; with providers) */
@@ -201,14 +189,12 @@ export const CONTEXTS = {
     ],
     years: [2021, 2026],
     effectiveYears: [2021, 2026],
-    newShapes: true,
     invalid: true,
   },
 } as const satisfies Record<string, Context>;
 
 /** Variants of a context (no provider for result-compare; comparison with a version from before the rename) */
 export const withoutHolidays = (ctx: Context): Context => ({ ...ctx, holidays: false });
-export const beforeRename = (ctx: Context): Context => ({ ...ctx, newShapes: false });
 
 const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -225,8 +211,6 @@ export interface Shape {
   readonly scheduleKeys?: readonly string[];
   /** Whether the shape depends on holidays */
   readonly holiday?: boolean;
-  /** Whether the shape came in 0.30.0 */
-  readonly sinceRename?: boolean;
   make(p: Picker, ctx: Context): Obj;
 }
 
@@ -344,7 +328,6 @@ export const SHAPES: readonly Shape[] = [
     discriminator: "businessDayOfWeek",
     keys: ["businessDayOfWeek", "weekStart", "months", "holidayOverlapPolicy"],
     scheduleKeys: ["calendar"],
-    sinceRename: true,
     make: (p) => {
       const rule: Obj = {
         businessDayOfWeek: p.chance(0.7) ? p.pick([1, 2, -1]) : p.some([1, 2, 3, -1], 2),
@@ -438,8 +421,7 @@ export const shapeOf = (rule: Obj): Shape | undefined =>
   SHAPES.find((s) => s.discriminator in rule);
 
 /** The shapes made in a context */
-export const shapesIn = (ctx: Context): Shape[] =>
-  SHAPES.filter((s) => (ctx.holidays || !s.holiday) && (ctx.newShapes || !s.sinceRename));
+export const shapesIn = (ctx: Context): Shape[] => SHAPES.filter((s) => ctx.holidays || !s.holiday);
 
 /**
  * An effective period (start only, end only, or both; the end up to 400 days after the start; periods across a
@@ -580,7 +562,7 @@ export function randomScheduleOptions(p: Picker, ctx: Context): Obj {
   if (p.chance(0.3)) o["annualDates"] = [{ date: "12-31", value: "closed" }];
   if (p.chance(0.25)) {
     const d = date(p, ctx.years);
-    o["dates"] = [ctx.newShapes ? scheduleDate(d) : { date: d, value: "X" }];
+    o["dates"] = [scheduleDate(d)];
   }
   return o;
 }

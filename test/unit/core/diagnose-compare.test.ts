@@ -13,6 +13,7 @@ import {
   canCover,
   closestKey,
   closestOf,
+  didYouMean,
   collectBasis,
   cycleCovers,
   DIAGNOSTIC_YEARS,
@@ -92,64 +93,92 @@ describe("editDistance", () => {
 
 describe("closestOf", () => {
   const known = ["weekday", "dayOfMonth", "months", "name"];
-  test("an entry equal ignoring case", () => {
-    assert.equal(closestOf("WeekDay", known), "weekday");
-    assert.equal(closestOf("dayofmonth", known), "dayOfMonth");
+  test("entries equal ignoring case", () => {
+    assert.deepEqual(closestOf("WeekDay", known), ["weekday"]);
+    assert.deepEqual(closestOf("dayofmonth", known), ["dayOfMonth"]);
+    assert.deepEqual(closestOf("ab", ["AB", "x", "aB"]), ["AB", "aB"]);
+    // An entry equal ignoring case comes before the entries the key is a prefix of
+    assert.deepEqual(closestOf("Name", ["names", "name"]), ["name"]);
   });
-  test("a key of 4 or more characters that is a case-insensitive prefix of an entry", () => {
-    assert.equal(closestOf("dayO", known), "dayOfMonth");
-    assert.equal(closestOf("WEEK", known), "weekday");
+  test("a key of 4 or more characters that is a case-insensitive prefix of entries", () => {
+    assert.deepEqual(closestOf("dayO", known), ["dayOfMonth"]);
+    assert.deepEqual(closestOf("WEEK", known), ["weekday"]);
     // 3 characters are not enough for the prefix rule, and too far for the distance rule
-    assert.equal(closestOf("day", known), undefined);
+    assert.deepEqual(closestOf("day", known), []);
     // The prefix has priority over a nearer entry
-    assert.equal(closestOf("name", ["nam", "names"]), "names");
+    assert.deepEqual(closestOf("name", ["nam", "names"]), ["names"]);
+    // Every entry it is a prefix of, in the order of the candidates
+    assert.deepEqual(closestOf("clos", ["timeZone", "closedWeekdays", "closedDates", "close"]), [
+      "closedWeekdays",
+      "closedDates",
+      "close",
+    ]);
   });
-  test("the entry with the smallest edit distance within max(1, floor(length / 4)); ties keep the first", () => {
-    assert.equal(closestOf("weekdya", known), "weekday");
-    assert.equal(closestOf("nam", known), "name");
-    assert.equal(closestOf("montsh", known), "months");
-    assert.equal(closestOf("dayOfMnoth", known), "dayOfMonth");
+  test("the entries with the smallest edit distance within max(1, floor(length / 4)), all of them", () => {
+    assert.deepEqual(closestOf("weekdya", known), ["weekday"]);
+    assert.deepEqual(closestOf("nam", known), ["name"]);
+    assert.deepEqual(closestOf("montsh", known), ["months"]);
+    assert.deepEqual(closestOf("dayOfMnoth", known), ["dayOfMonth"]);
     // Distance 2 with 8 characters is within the limit; with 7 it is not
-    assert.equal(closestOf("abcdefxy", ["abcdefgh"]), "abcdefgh");
-    assert.equal(closestOf("abcdexy", ["abcdefg"]), undefined);
-    assert.equal(closestOf("ab", ["ax", "ay"]), "ax");
-    assert.equal(closestOf("ab", ["xy", "ay"]), "ay");
+    assert.deepEqual(closestOf("abcdefxy", ["abcdefgh"]), ["abcdefgh"]);
+    assert.deepEqual(closestOf("abcdexy", ["abcdefg"]), []);
+    assert.deepEqual(closestOf("ab", ["ax", "ay"]), ["ax", "ay"]);
+    assert.deepEqual(closestOf("ab", ["xy", "ay"]), ["ay"]);
+    // A nearer entry after farther ones replaces them
+    assert.deepEqual(closestOf("abcdefgh", ["abcdefXY", "abcdefgX", "abcdefXh"]), [
+      "abcdefgX",
+      "abcdefXh",
+    ]);
   });
-  test("undefined when nothing is close enough, and without candidates", () => {
-    assert.equal(closestOf("holiday", known), undefined);
-    assert.equal(closestOf("weekday", []), undefined);
+  test("nothing when nothing is close enough, and without candidates", () => {
+    assert.deepEqual(closestOf("holiday", known), []);
+    assert.deepEqual(closestOf("weekday", []), []);
   });
   test("an entry whose length differs by exactly the limit can match; by more, it cannot (also for a very long key)", () => {
     // Limit 2 for 8 characters: 2 characters inserted (not a prefix) is within the limit, 3 is not; the same for
     // 2 and 3 characters removed
-    assert.equal(closestOf("abcdefgh", ["abcdXXefgh"]), "abcdXXefgh");
-    assert.equal(closestOf("abcdefgh", ["abcdXXXefgh"]), undefined);
-    assert.equal(closestOf("abcdefgh", ["abcfgh"]), "abcfgh");
-    assert.equal(closestOf("abcdefgh", ["abfgh"]), undefined);
+    assert.deepEqual(closestOf("abcdefgh", ["abcdXXefgh"]), ["abcdXXefgh"]);
+    assert.deepEqual(closestOf("abcdefgh", ["abcdXXXefgh"]), []);
+    assert.deepEqual(closestOf("abcdefgh", ["abcfgh"]), ["abcfgh"]);
+    assert.deepEqual(closestOf("abcdefgh", ["abfgh"]), []);
     // A key of 100,000 characters: no option name is near it
-    assert.equal(closestOf("x".repeat(100000), known), undefined);
+    assert.deepEqual(closestOf("x".repeat(100000), known), []);
   });
 });
 
 describe("closestKey", () => {
-  test("the closest valid key, as closestOf", () => {
-    assert.equal(closestKey("weekdya", ["weekday", "dayOfMonth"]), "weekday");
-    assert.equal(closestKey("zzz", ["weekday", "dayOfMonth"]), undefined);
+  test("the closest valid keys, as closestOf", () => {
+    assert.deepEqual(closestKey("weekdya", ["weekday", "dayOfMonth"]), ["weekday"]);
+    assert.deepEqual(closestKey("zzz", ["weekday", "dayOfMonth"]), []);
   });
-  test("a typo close to an old name suggests the new name", () => {
-    assert.equal(
-      closestKey("closedAnual", ["closedAnnualDates", "closedDates"]),
-      "closedAnnualDates",
-    );
-    assert.equal(closestKey("maxSearchDay", ["searchDayLimit"]), "searchDayLimit");
-    assert.equal(closestKey("holidys", ["holidayProvider", "timeZone"]), "holidayProvider");
+  test("an old name itself gets its new name alone when the new name is valid at the position", () => {
+    // holiday is a prefix of holidayProvider and holidayPolicy; the table answers first
+    assert.deepEqual(closestKey("holiday", ["holidayProvider", "holidayPolicy"]), [
+      "holidayPolicy",
+    ]);
+    assert.deepEqual(closestKey("holidays", ["holidayProvider", "holidaysInYearX"]), [
+      "holidayProvider",
+    ]);
+    assert.deepEqual(closestKey("maxSearchDays", ["searchDayLimit"]), ["searchDayLimit"]);
   });
-  test("an old name is not suggested when its new name is not valid at the position", () => {
-    assert.equal(closestKey("maxSearchDay", ["timeZone"]), undefined);
+  test("an old name whose new name is not valid at the position is an unknown key like any other", () => {
+    assert.deepEqual(closestKey("maxSearchDays", ["timeZone"]), []);
+    assert.deepEqual(closestKey("maxSearchDays", ["maxSearchDay"]), ["maxSearchDay"]);
+  });
+  test("a key near an old name is not looked up as one", () => {
+    assert.deepEqual(closestKey("maxSearchDay", ["searchDayLimit"]), []);
   });
   test("a valid key that is also an old name of another key is suggested as it is", () => {
     // "holiday" is a key of a recurring rule and the old name of holidayPolicy
-    assert.equal(closestKey("holidya", ["holiday", "holidayPolicy"]), "holiday");
+    assert.deepEqual(closestKey("holidya", ["holiday", "holidayPolicy"]), ["holiday"]);
+  });
+});
+
+describe("didYouMean", () => {
+  test("one, two and more keys", () => {
+    assert.equal(didYouMean(["a"]), 'did you mean "a"?');
+    assert.equal(didYouMean(["a", "b"]), 'did you mean "a" or "b"?');
+    assert.equal(didYouMean(["a", "b", "c", "d"]), 'did you mean "a", "b", "c" or "d"?');
   });
 });
 

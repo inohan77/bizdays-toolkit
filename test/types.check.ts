@@ -35,7 +35,6 @@ import {
 import {
   holidayOn,
   jp,
-  toJapanDateTime,
   type JpHolidayKind,
   type KnownJpHolidayKey,
   type KnownJpHolidayKind,
@@ -327,7 +326,7 @@ void shifted;
 
 // The type for how a holiday's value is decided, ScheduleHolidayPolicy
 const sundayHours: ScheduleHolidayPolicy<number> = { sameAs: 0 };
-createSchedule({ weekdayValues: [1, 2, 3, 4, 5, 6, 7], holiday: sundayHours });
+createSchedule({ weekdayValues: [1, 2, 3, 4, 5, 6, 7], holidayPolicy: sundayHours });
 
 // --- Diagnostics of rules ---
 const diagnostics = diagnoseCalendar({ holidayProvider: jp, closedWeekdays: [0] });
@@ -384,8 +383,7 @@ const withoutNames: HolidayProvider = {
 void withoutNames;
 
 // ------------------------------------------------------------
-// With an input that always has a time, `time` is string (toDateTimeParts, civilOf, and the deprecated
-// toJapanDateTime as long as it exists)
+// With an input that always has a time, `time` is string (toDateTimeParts, civilOf)
 // ------------------------------------------------------------
 {
   const instant = { epochMilliseconds: 0 };
@@ -393,17 +391,17 @@ void withoutNames;
   const plainDate = { year: 2026, month: 11, day: 23 };
   const timedParts = toDateTimeParts(new Date(), "Asia/Tokyo");
   expectType<Equal<typeof timedParts.time, string>>();
-  const jstFromDate = toJapanDateTime(new Date());
+  const jstFromDate = toDateTimeParts(new Date(), "Asia/Tokyo");
   expectType<Equal<(typeof jstFromDate)["time"], string>>();
-  const jstFromInstant = toJapanDateTime(instant);
+  const jstFromInstant = toDateTimeParts(instant, "Asia/Tokyo");
   expectType<Equal<(typeof jstFromInstant)["time"], string>>();
-  const jstFromPlainDateTime = toJapanDateTime(plainDateTime);
+  const jstFromPlainDateTime = toDateTimeParts(plainDateTime, "Asia/Tokyo");
   expectType<Equal<(typeof jstFromPlainDateTime)["time"], string>>();
-  const jstFromString = toJapanDateTime("2026-11-23T10:00");
+  const jstFromString = toDateTimeParts("2026-11-23T10:00", "Asia/Tokyo");
   expectType<Equal<(typeof jstFromString)["time"], string>>();
-  const jstFromDateString = toJapanDateTime("2026-11-23");
+  const jstFromDateString = toDateTimeParts("2026-11-23", "Asia/Tokyo");
   expectType<Equal<(typeof jstFromDateString)["time"], string | null>>();
-  const jstFromPlainDate = toJapanDateTime(plainDate);
+  const jstFromPlainDate = toDateTimeParts(plainDate, "Asia/Tokyo");
   expectType<Equal<(typeof jstFromPlainDate)["time"], string | null>>();
   const cal = createCalendar({});
   const calTimed = cal.civilOf(new Date());

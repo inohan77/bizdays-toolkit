@@ -30,11 +30,9 @@ test("第 n 営業日: 月末最終営業日・第 n 営業日を、定休日・
     date: "2026-10-30",
     weekday: 5,
     open: false,
-    businessDay: false,
     reason: "closed-recurring",
     name: "月末最終営業日は来店予約を停止",
     optionPath: "closedRecurringRules[0]",
-    rulePath: "closedRecurringRules[0]",
   });
   assert.equal(branch.isBusinessDay("2026-10-29"), true);
   // Closed from December 31, so the 30th is the last business day (annual closed days are not counted)
@@ -172,7 +170,6 @@ test("第 n 営業日: スケジュールでは基準のカレンダーを calen
     reason: "recurring",
     name: "月末最終営業日は締め作業で短縮",
     optionPath: "recurringRules[0]",
-    rulePath: "recurringRules[0]",
   });
   assert.equal(hours.valueOn("2026-10-29"), "full");
   // The basis is the actual business days of the calendar (after its rules are applied)

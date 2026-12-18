@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { holidaysInYear, jp } from "../src/jp/index.ts";
 
-// The provider's property is used (the module constant confirmedThrough is deprecated)
+// The provider's property
 const confirmedThrough = jp.confirmedThrough!;
 
 const fixture = readFileSync(new URL("./fixtures/cao-dates.txt", import.meta.url), "utf8")

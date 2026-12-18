@@ -150,12 +150,10 @@ test("祝日の後（after-holiday）: 月曜休館・祝日の場合は次の�
       date: "2026-10-19",
       weekday: 1,
       open: false,
-      businessDay: false,
       reason: "closed-recurring",
       name: "月曜休館",
       holiday: undefined,
       optionPath: "closedRecurringRules[0]",
-      rulePath: "closedRecurringRules[0]",
     },
   );
   // Open on Sports Day (Mon) and closed on the Tuesday after it
@@ -301,12 +299,12 @@ test("入力の誤りは、コードと設定の中の位置で分かる", () =>
   );
 });
 
-test("繰り返しの規則の知らないキーは警告として記録し、作った後の書き換えは効かない", () => {
+test("繰り返しの規則の知らないキーは誤りとして記録し、作った後の書き換えは効かない", () => {
   const c = new IssueCollector();
   compileCalendarOptions(c, { closedRecurringRules: [{ weekday: 1, onHoliday: "after-holiday" }] });
   assert.deepEqual(
     c.issues.map((i) => [i.severity, i.code, i.path]),
-    [["warning", "unknown-option", "closedRecurringRules[0].onHoliday"]],
+    [["error", "invalid-option", "closedRecurringRules[0].onHoliday"]],
   );
   const nth: (1 | 2 | 3 | 4 | 5 | -1)[] = [1];
   const cal = closedOn([{ weekday: 3, nth }]);

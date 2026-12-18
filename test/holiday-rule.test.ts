@@ -25,12 +25,10 @@ test("祝日の規則: 祝日の既定の扱いの例外を、期間・月・種
     date: "2027-05-03",
     weekday: 1,
     open: true,
-    businessDay: true,
     reason: "open-recurring",
     name: "祝日営業",
     holiday: jp.holidaysInYear(2027).find((h) => h.date === "2027-05-03"),
     optionPath: "openRecurringRules[0]",
-    rulePath: "openRecurringRules[0]",
   });
   assert.equal(shop.isBusinessDay("2027-05-02"), false, "日曜定休は変わらない");
   // A calculation across the switch date is right with one calendar (the holiday 2027-04-29 is open)

@@ -570,21 +570,13 @@ describe("dueDateOf", () => {
       "2026-02-27",
     );
   });
-  test("the old key day is read as dayOfMonth", () => {
-    assert.equal(dueDateOf(core(), "2026-11", { day: 10, convention: "following" }), "2026-11-10");
-    assert.throws(
-      () => dueDateOf(core(), "2026-11", { day: 10, dayOfMonth: 11, convention: "following" }),
-      {
-        name: "RangeError",
-        code: "invalid-option",
-      },
-    );
-  });
   test("invalid-argument for options that are not an object and for a wrong dayOfMonth or convention", () => {
     for (const options of [undefined, null, "x", 10])
       assert.throws(() => dueDateOf(core(), "2026-11", options), {
         name: "RangeError",
         code: "invalid-argument",
+        // The options themselves are reported (omitted options too), not the dayOfMonth they lack
+        message: /^dueDate options must be an object: /,
       });
     for (const dayOfMonth of [0, 32, 1.5, "10", undefined])
       assert.throws(() => dueDateOf(core(), "2026-11", { dayOfMonth, convention: "following" }), {

@@ -6,7 +6,7 @@
 // {@link X}"). A code observed but not listed must be a row of etc/throws-gaps.json (0.34.2 lists them; 0.35.0 fixes
 // the descriptions and removes the rows). Listed but not observed codes are printed only (a wrong value cannot make
 // every listed code).
-// The deprecated entries are left out (0.35.0 removes them); the providers made by the caller are out of the scope.
+// The deprecated entries are left out (they are on their way out); the providers made by the caller are out of the scope.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";

@@ -57,12 +57,10 @@ test("判定の理由と名前", () => {
       date: "2027-01-01",
       weekday: 5,
       open: false,
-      businessDay: false,
       reason: "closed-annual",
       name: "年末年始",
       holiday: undefined,
       optionPath: "closedAnnualDates[0]",
-      rulePath: "closedAnnualDates[0]",
     },
   );
   const sportsDay = shipping.dayInfoOn("2026-10-12");

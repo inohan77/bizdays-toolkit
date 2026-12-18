@@ -26,21 +26,28 @@
       "first": "export function editDistance(a: string, b: string): number {",
       "lines": 16,
       "kind": "option-error",
-      "reason": "Computes the edit distance for the suggestion of an unknown-option (a misspelled option name); the promise checks build no misspelled names. The unit tests run every line (pnpm check:unit)"
+      "reason": "Computes the edit distance for the suggestion of an unknown key (a misspelled option name); the promise checks build no misspelled names. The unit tests run every line (pnpm check:unit)"
     },
     {
       "function": "closestKey",
-      "first": "export function closestKey(key: string, known: readonly string[]): string | undefined {",
-      "lines": 5,
+      "first": "export function closestKey(key: string, known: readonly string[]): readonly string[] {",
+      "lines": 7,
       "kind": "option-error",
-      "reason": "Finds the known key suggested for an unknown-option (a misspelled option name); the promise checks build no misspelled names. The unit tests run every line (pnpm check:unit)"
+      "reason": "Finds the known keys suggested for an unknown key (a misspelled option name or an old name of 0.30.0); the promise checks build neither. The unit tests run every line (pnpm check:unit)"
     },
     {
       "function": "closestOf",
-      "first": "export function closestOf(key: string, known: readonly string[]): string | undefined {",
+      "first": "export function closestOf(key: string, known: readonly string[]): readonly string[] {",
       "lines": 21,
       "kind": "option-error",
-      "reason": "Finds the known key suggested for an unknown-option (a misspelled option name); the promise checks build no misspelled names. The unit tests run every line (pnpm check:unit)"
+      "reason": "Finds the known keys suggested for an unknown key (a misspelled option name); the promise checks build no misspelled names. The unit tests run every line (pnpm check:unit)"
+    },
+    {
+      "function": "didYouMean",
+      "first": "export function didYouMean(keys: readonly string[]): string {",
+      "lines": 5,
+      "kind": "option-error",
+      "reason": "Writes the suggested keys of an unknown key error (a misspelled option name or an old name of 0.30.0); the promise checks build neither. The unit tests run every line (pnpm check:unit)"
     },
     {
       "function": "canCover",
@@ -173,14 +180,14 @@
       "first": "unknownKey === undefined || knownKeys === undefined",
       "lines": 1,
       "kind": "option-error",
-      "reason": "Adds the suggestion of a known key to an unknown-option (a misspelled option name); the promise checks build no misspelled names"
+      "reason": "Adds the suggestion of a known key to an unknown key error (a misspelled option name); the promise checks build no misspelled names"
     },
     {
       "function": "run",
       "first": ": closestKey(unknownKey, knownKeys);",
-      "lines": 4,
+      "lines": 2,
       "kind": "option-error",
-      "reason": "Adds the suggestion of a known key to an unknown-option (a misspelled option name); the promise checks build no misspelled names"
+      "reason": "Adds the suggestion of a known key to an unknown key error (a misspelled option name); the promise checks build no misspelled names"
     },
     {
       "function": "returnsPrediction",

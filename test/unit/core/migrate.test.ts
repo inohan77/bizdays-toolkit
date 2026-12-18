@@ -56,13 +56,14 @@ describe("clone", () => {
     const notArray = clone({ weekdayValues: { a: {} } }) as { weekdayValues: { a: object } };
     assert.deepEqual(notArray, { weekdayValues: { a: {} } });
   });
-  test("holes of an array stay holes, and the keys keep their order", () => {
+  test("a hole of an array becomes undefined (each index is read once), and the keys keep their order", () => {
     // A hole made without a sparse literal
     const list = [1, 2, 3];
     delete list[1];
     const copy = clone({ z: 1, list, a: { y: 2, b: 3 } }) as Record<string, unknown>;
     assert.deepEqual(Object.keys(copy), ["z", "list", "a"]);
-    assert.equal(1 in (copy["list"] as unknown[]), false);
+    assert.equal(1 in (copy["list"] as unknown[]), true);
+    assert.equal((copy["list"] as unknown[])[1], undefined);
     assert.equal((copy["list"] as unknown[]).length, 3);
     assert.deepEqual(Object.keys(copy["a"] as object), ["y", "b"]);
   });

@@ -1,9 +1,8 @@
-// Unit tests of the small modules of src/core: names.ts, options.ts, renamed.ts and errors.ts. One describe per
+// Unit tests of the small modules of src/core: names.ts, options.ts and errors.ts. One describe per
 // function (a method is "<Class>.<member>"), named after it; each test is one statement of its specification
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
-  checkUnknownKeys,
   describeValue,
   internalError,
   InternalError,
@@ -12,12 +11,10 @@ import {
   rangeError,
   typeError,
   withCode,
-  withoutUndefined,
   type InternalErrorName,
 } from "../../../src/core/errors.ts";
 import { copyNames, readNames } from "../../../src/core/names.ts";
 import { isOptionsObject } from "../../../src/core/options.ts";
-import { conflict, join, renameKeys, renameValue, writtenKey } from "../../../src/core/renamed.ts";
 
 describe("copyNames", () => {
   test("a frozen copy for a plain object of canonical language tags and non-empty names", () => {
@@ -92,169 +89,6 @@ describe("isOptionsObject", () => {
   test("false for Date, Map, Set, RegExp and boxed primitives", () => {
     for (const value of [new Date(0), new Map(), new Set(), /x/, new String("x"), new Number(1)])
       assert.equal(isOptionsObject(value), false);
-  });
-});
-
-describe("join", () => {
-  test("path.key, or just the key for an empty path", () => {
-    assert.equal(join("rules[0]", "day"), "rules[0].day");
-    assert.equal(join("", "day"), "day");
-  });
-});
-
-describe("conflict", () => {
-  test("a collector records an invalid-option error at the path", () => {
-    const c = new IssueCollector();
-    conflict(c, "holidays", "holidays", "holidayProvider");
-    assert.deepEqual(c.issues, [
-      {
-        severity: "error",
-        code: "invalid-option",
-        path: "holidays",
-        message: 'use only "holidayProvider" ("holidays" was renamed in 0.30.0)',
-      },
-    ]);
-  });
-  test("throw: throws the same as a RangeError with the path in the message", () => {
-    assert.throws(() => conflict("throw", "holidays", "holidays", "holidayProvider"), {
-      name: "RangeError",
-      code: "invalid-option",
-      message: 'holidays: use only "holidayProvider" ("holidays" was renamed in 0.30.0)',
-    });
-  });
-});
-
-describe("renameKeys", () => {
-  test("an old key is replaced by its new name, with a deprecated-option warning at the old key", () => {
-    const c = new IssueCollector();
-    const value = { holidays: "p", closedWeekdays: [0] };
-    assert.deepEqual(renameKeys(c, ["source"], "", value), {
-      holidayProvider: "p",
-      closedWeekdays: [0],
-    });
-    assert.deepEqual(c.issues, [
-      {
-        severity: "warning",
-        code: "deprecated-option",
-        path: "holidays",
-        message: '"holidays" was renamed to "holidayProvider" in 0.30.0',
-      },
-    ]);
-    assert.deepEqual(value, { holidays: "p", closedWeekdays: [0] });
-  });
-  test("the warning's path is under writtenPath", () => {
-    const c = new IssueCollector();
-    renameKeys(c, ["rule"], "recurringRules[2]", { day: 5 });
-    assert.equal(c.issues[0]!.path, "recurringRules[2].day");
-  });
-  test("only the tables of the given places apply", () => {
-    const c = new IssueCollector();
-    assert.deepEqual(renameKeys(c, ["calendar"], "", { holiday: "x", day: 1 }), {
-      holiday: "x",
-      day: 1,
-    });
-    assert.deepEqual(c.issues, []);
-    assert.deepEqual(renameKeys(c, ["schedule", "rule"], "", { holiday: "x", day: 1 }), {
-      holidayPolicy: "x",
-      dayOfMonth: 1,
-    });
-  });
-  test("an old key whose value is undefined is dropped (with the warning)", () => {
-    const c = new IssueCollector();
-    const out = renameKeys(c, ["source"], "", { holidays: undefined });
-    assert.deepEqual(Object.keys(out), []);
-    assert.equal(c.issues.length, 1);
-  });
-  test("an old key with undefined next to its new name is no conflict", () => {
-    const c = new IssueCollector();
-    assert.deepEqual(renameKeys(c, ["source"], "", { holidays: undefined, holidayProvider: "p" }), {
-      holidayProvider: "p",
-    });
-    assert.equal(c.hasErrors, false);
-    assert.deepEqual(renameKeys(c, ["source"], "", { holidays: "p", holidayProvider: undefined }), {
-      holidayProvider: "p",
-    });
-    assert.equal(c.hasErrors, false);
-  });
-  test("an old key and its new name both with a value: invalid-option, and the old key is dropped", () => {
-    const c = new IssueCollector();
-    assert.deepEqual(renameKeys(c, ["source"], "", { holidays: "a", holidayProvider: "b" }), {
-      holidayProvider: "b",
-    });
-    assert.deepEqual(
-      c.issues.map((i) => [i.severity, i.code, i.path]),
-      [["error", "invalid-option", "holidays"]],
-    );
-  });
-  test("throw: records nothing for a rename and throws the conflict", () => {
-    assert.deepEqual(renameKeys("throw", ["combine"], "", { businessDay: "any" }), { open: "any" });
-    assert.throws(
-      () => renameKeys("throw", ["combine"], "options", { businessDay: "any", open: "all" }),
-      {
-        name: "RangeError",
-        code: "invalid-option",
-      },
-    );
-  });
-});
-
-describe("writtenKey", () => {
-  test("the old name when the user wrote it with a value", () => {
-    assert.equal(writtenKey(["source"], { holidays: "p" }, "holidayProvider"), "holidays");
-    assert.equal(writtenKey(["rule", "dueDate"], { day: 5 }, "dayOfMonth"), "day");
-  });
-  test("the new name otherwise", () => {
-    assert.equal(
-      writtenKey(["source"], { holidayProvider: "p" }, "holidayProvider"),
-      "holidayProvider",
-    );
-    assert.equal(
-      writtenKey(["source"], { holidays: undefined }, "holidayProvider"),
-      "holidayProvider",
-    );
-    assert.equal(writtenKey(["calendar"], { holidays: "p" }, "holidayProvider"), "holidayProvider");
-    assert.equal(writtenKey(["source"], {}, "closedWeekdays"), "closedWeekdays");
-  });
-});
-
-describe("renameValue", () => {
-  test("a renamed string becomes the new name, with a deprecated-option warning at the path", () => {
-    const c = new IssueCollector();
-    assert.equal(renameValue(c, "schedule", "holidayPolicy", "holiday", "weekday"), "ignore");
-    assert.deepEqual(c.issues, [
-      {
-        severity: "warning",
-        code: "deprecated-option",
-        path: "holiday",
-        message: '"weekday" was renamed to "ignore" in 0.30.0',
-      },
-    ]);
-  });
-  test("each element of an array is replaced, with the element's index in the path", () => {
-    const c = new IssueCollector();
-    const value = ["national", "substitute", "national"];
-    assert.deepEqual(renameValue(c, "rule", "kinds", "r.kinds", value), [
-      "regular",
-      "substitute",
-      "regular",
-    ]);
-    assert.deepEqual(
-      c.issues.map((i) => i.path),
-      ["r.kinds[0]", "r.kinds[2]"],
-    );
-    assert.deepEqual(value, ["national", "substitute", "national"]);
-  });
-  test("other values, and values of a place and key without a rename, are returned unchanged", () => {
-    const c = new IssueCollector();
-    const object = { a: 1 };
-    assert.equal(renameValue(c, "schedule", "holidayPolicy", "p", "closed"), "closed");
-    assert.equal(renameValue(c, "schedule", "holidayPolicy", "p", object), object);
-    assert.equal(renameValue(c, "calendar", "holidayPolicy", "p", "weekday"), "weekday");
-    assert.equal(renameValue(c, "schedule", "weekdayValues", "p", "weekday"), "weekday");
-    assert.deepEqual(c.issues, []);
-  });
-  test("throw: replaces without recording", () => {
-    assert.equal(renameValue("throw", "schedule", "holidayPolicy", "p", "weekday"), "ignore");
   });
 });
 
@@ -449,64 +283,5 @@ describe("IssueCollector.throwFirstError", () => {
     const c = new IssueCollector();
     c.error("invalid-option", "", "whole");
     assert.throws(() => c.throwFirstError(), { message: "whole" });
-  });
-});
-
-describe("withoutUndefined", () => {
-  test("a copy without the properties whose value is undefined", () => {
-    const value = { a: 1, b: undefined, c: null };
-    assert.deepEqual(withoutUndefined(value), { a: 1, c: null });
-    assert.deepEqual(Object.keys(value), ["a", "b", "c"]);
-  });
-  test("the key value is never dropped", () => {
-    assert.deepEqual(Object.keys(withoutUndefined({ value: undefined, x: undefined })), ["value"]);
-  });
-  test("with keys, only those keys are dropped", () => {
-    assert.deepEqual(Object.keys(withoutUndefined({ a: undefined, b: undefined }, ["a"])), ["b"]);
-    assert.deepEqual(
-      Object.keys(withoutUndefined({ a: undefined, value: undefined }, ["a", "value"])),
-      ["value"],
-    );
-  });
-});
-
-describe("checkUnknownKeys", () => {
-  test("an unknown-option warning per key that is not known, with the key and the known keys", () => {
-    const c = new IssueCollector();
-    const known = ["a", "b"];
-    checkUnknownKeys(c, "", { a: 1, x: 2, y: 3 }, known);
-    assert.deepEqual(c.issues, [
-      {
-        severity: "warning",
-        code: "unknown-option",
-        path: "x",
-        message: 'Unknown option "x" is ignored',
-        unknownKey: "x",
-        knownKeys: known,
-      },
-      {
-        severity: "warning",
-        code: "unknown-option",
-        path: "y",
-        message: 'Unknown option "y" is ignored',
-        unknownKey: "y",
-        knownKeys: known,
-      },
-    ]);
-  });
-  test("the path is under the given position, and known keys record nothing", () => {
-    const c = new IssueCollector();
-    checkUnknownKeys(c, "rules[1]", { x: 1 }, ["a"]);
-    assert.equal(c.issues[0]!.path, "rules[1].x");
-    const none = new IssueCollector();
-    checkUnknownKeys(none, "", { a: 1 }, ["a"]);
-    assert.deepEqual(none.issues, []);
-  });
-  test("only own enumerable keys are checked", () => {
-    const c = new IssueCollector();
-    const value = Object.create({ inherited: 1 }) as Record<string, unknown>;
-    Object.defineProperty(value, "hidden", { value: 1, enumerable: false });
-    checkUnknownKeys(c, "", value, []);
-    assert.deepEqual(c.issues, []);
   });
 });

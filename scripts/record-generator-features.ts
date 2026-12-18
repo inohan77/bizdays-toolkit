@@ -10,9 +10,9 @@ import "./strict-warnings.ts";
  *
  * - properties      ... runs test/properties.test.ts with node
  * - diagnose-properties ... runs test/diagnose-properties.test.ts with node
- * - result-compare  ... runs scripts/result-compare.ts twice, the way that version was compared at publication
- *   (with the previous version, and the old-name comparison with 0.22.2) (the compared packages are stand-ins in
- *   the work directory that have only a version number)
+ * - result-compare  ... runs scripts/result-compare.ts the way that version was compared at publication (with
+ *   the previous version; up to 0.34.x also the old-name comparison with 0.22.2, which 0.35.0 removed with the
+ *   old names) (the compared packages are stand-ins in the work directory that have only a version number)
  *
  * The src/ and dist/ the callers load are replaced, with a load hook (module.registerHooks), by parts wrapping the
  * current src/ of this repository (they record the options and pass them on to the real thing). Results of
@@ -142,6 +142,7 @@ try {
   // ------------------------------------------------------------
   const files = [
     "package.json",
+    ".github/workflows/ci.yml",
     "etc/result-changes.json",
     "scripts/strict-warnings.ts",
     "scripts/result-compare.ts",
@@ -264,7 +265,13 @@ registerHooks({
   };
   const head = pkg("head", version);
   const base = pkg("base", previous);
-  const legacy = pkg("legacy", "0.22.2");
+  // The comparison with 0.22.2 (the old names) runs when the CI of that version ran it (up to 0.34.x; 0.35.0
+  // removed it with the old names, and its result-compare refuses a version from before the rename)
+  const legacy = readFileSync(join(work, ".github/workflows/ci.yml"), "utf8").includes(
+    "LEGACY_BASE_VERSION",
+  )
+    ? pkg("legacy", "0.22.2")
+    : undefined;
   // The list of intended differences is not used (passing or failing differences do not matter for the record)
   writeFileSync(join(work, "no-changes.json"), JSON.stringify({ changes: [] }));
 
@@ -340,7 +347,7 @@ registerHooks({
     join(work, "no-changes.json"),
   ];
   runSite("result-compare", compare(base, previous));
-  runSite("result-compare", compare(legacy, "0.22.2"));
+  if (legacy !== undefined) runSite("result-compare", compare(legacy, "0.22.2"));
 
   // ------------------------------------------------------------
   // 4. Write the record, or compare with it

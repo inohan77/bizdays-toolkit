@@ -40,7 +40,8 @@ import {
   type KnownErrorCode,
 } from "./errors.ts";
 import { isOptionsObject } from "./options.ts";
-import { RENAMED_KEYS, RENAMED_VALUES } from "./renamed.ts";
+import { reportUnknownKeys } from "./boundary.ts";
+import { RENAMED_KEYS, RENAMED_VALUES } from "./migrate.ts";
 import {
   compileScheduleOptions,
   createBasis,
@@ -53,7 +54,7 @@ import {
   throwLostShift,
   inPeriod,
   MAX_HOLIDAY_RUN,
-  jpUsage,
+  hasJpProvider,
   matchMonthDay,
   matchPattern,
   partsOf,
@@ -96,13 +97,6 @@ export type DiagnosticSeverity = "error" | "warning" | "info";
  */
 export type KnownDiagnosticCode =
   | KnownErrorCode
-  /** An unknown key (ignored at creation) */
-  | "unknown-option"
-  /**
-   * A key or value under its old name renamed in 0.30.0 (treated as the new name; the handling in 1.0.0 is in
-   * the migration guide's section on the API to be removed in 1.0.0)
-   */
-  | "deprecated-option"
   /** Completely covered by an earlier rule of the same kind and never used */
   | "shadowed"
   /** A recurring rule that matches no day */
@@ -179,41 +173,44 @@ export function editDistance(a: string, b: string): number {
 }
 
 /**
- * Suggestion for an unknown option key.
- * Works like {@link closestOf}, but also matches keys renamed in 0.30.0: a typo close to an old name suggests
- * the new name.
+ * Suggestions for an unknown option key. A key that is an old name of 0.30.0 whose new name is valid at that
+ * position gets that new name alone (decided from the key as written, after the error; the options are not read
+ * again). Otherwise {@link closestOf} over the keys valid at that position: a key near an old name is not looked up
+ * as one (docs/decisions.md #10).
  * @param key - The unknown key as written.
  * @param known - Keys that are valid at that position.
- * @returns The suggested key, or undefined when nothing is close enough.
+ * @returns The suggested keys in the order of `known` (empty when nothing is close enough).
  * @internal
  */
-export function closestKey(key: string, known: readonly string[]): string | undefined {
-  // A typo close to an old name (renamed in 0.30.0) suggests the new name of that old name
-  const renamed = RENAMED_KEYS.filter((r) => known.includes(r.to));
-  const found = closestOf(key, [...known, ...renamed.map((r) => r.from)]);
-  return renamed.find((r) => r.from === found && !known.includes(found))?.to ?? found;
+export function closestKey(key: string, known: readonly string[]): readonly string[] {
+  const renamed = RENAMED_KEYS.filter((r) => r.from === key && known.includes(r.to)).map(
+    (r) => r.to,
+  );
+  if (renamed.length > 0) return [...new Set(renamed)];
+  return closestOf(key, known);
 }
 
 /**
- * Closest entry of `known` to `key`. Tried in this order: (1) equal ignoring case; (2) `key` has 4 or more
- * characters and is a case-insensitive prefix of an entry; (3) the entry with the smallest edit distance, if
- * that distance is at most max(1, floor(key.length / 4)). Ties keep the first entry.
+ * Closest entries of `known` to `key`. Tried in this order, and the first step that finds an entry gives all the
+ * entries it finds, in the order of `known`: (1) equal ignoring case; (2) `key` has 4 or more characters and is a
+ * case-insensitive prefix of the entry; (3) the smallest edit distance, if that distance is at most
+ * max(1, floor(key.length / 4)).
  * @param key - The string to look up.
  * @param known - Candidates.
- * @returns The closest candidate, or undefined.
+ * @returns The closest candidates (empty when none is close enough).
  * @internal
  */
-export function closestOf(key: string, known: readonly string[]): string | undefined {
+export function closestOf(key: string, known: readonly string[]): readonly string[] {
   const lower = key.toLowerCase();
-  const sameCase = known.find((k) => k.toLowerCase() === lower);
-  if (sameCase !== undefined) return sameCase;
+  const sameCase = known.filter((k) => k.toLowerCase() === lower);
+  if (sameCase.length > 0) return sameCase;
   // A prefix of a known key takes priority over the edit distance to another short key
   if (key.length >= 4) {
-    const prefixOf = known.find((k) => k.toLowerCase().startsWith(lower));
-    if (prefixOf !== undefined) return prefixOf;
+    const prefixOf = known.filter((k) => k.toLowerCase().startsWith(lower));
+    if (prefixOf.length > 0) return prefixOf;
   }
   const limit = Math.max(1, Math.floor(key.length / 4));
-  let best: string | undefined;
+  let best: string[] = [];
   let bestDistance = limit + 1;
   for (const k of known) {
     // The difference of the lengths is a lower bound of the distance, so an entry whose length differs by more than
@@ -221,11 +218,24 @@ export function closestOf(key: string, known: readonly string[]): string | undef
     if (Math.abs(k.length - key.length) > limit) continue;
     const distance = editDistance(lower, k.toLowerCase());
     if (distance < bestDistance) {
-      best = k;
+      best = [k];
       bestDistance = distance;
-    }
+    } else if (distance === bestDistance && distance <= limit) best.push(k);
   }
   return best;
+}
+
+/**
+ * The suggestion added to a message: `did you mean "a"?`, `did you mean "a" or "b"?`, `did you mean "a", "b" or
+ * "c"?`.
+ * @param keys - The suggested keys (one or more).
+ * @returns The text, without the parentheses.
+ * @internal
+ */
+export function didYouMean(keys: readonly string[]): string {
+  const quoted = keys.map((k) => JSON.stringify(k));
+  const last = quoted.pop()!;
+  return `did you mean ${quoted.length > 0 ? `${quoted.join(", ")} or ${last}` : last}?`;
 }
 
 // ------------------------------------------------------------
@@ -1679,7 +1689,7 @@ export function holidayRuleMatches<Value, Kind extends string>(
   let found = false;
   eachDay(window, (n) => {
     if (!inPeriod(rule, n)) return false;
-    found = matchPattern(rule, dateOfDayNumber(n), holidayOf, undefined, lookup.fromJp);
+    found = matchPattern(rule, dateOfDayNumber(n), holidayOf);
     return found;
   });
   return found;
@@ -1756,38 +1766,6 @@ export const sameSkip = (
       [...a.skipWeekdays].every((w) => b.skipWeekdays!.has(w));
 
 /**
- * Builds the reader of a rule's `kinds` for the cover comparison.
- * @returns (rule) => its kinds. With only the Japanese provider and no holiday of kind "national" in
- *   `ctx.window`, the old name "national" is read as "regular" (decided once, on first use).
- * @internal
- * @see decisions.md #10, #31
- */
-export function createKindsOf<Value, Kind extends string>(
-  ctx: RuleContext<Value, Kind>,
-): (r: RecurringRuleCompiled<unknown>) => ReadonlySet<string> | null {
-  const { window, lookup } = ctx;
-  const source = ctx.compiled.source as HolidaySource<string>;
-  const renamedKind = RENAMED_VALUES.find((x) => x.key === "kinds")!;
-  let nationalAsRegular: boolean | undefined;
-  return (r) => {
-    if (!r.nationalOfJp || r.kinds === null) return r.kinds;
-    if (nationalAsRegular === undefined) {
-      let found = false;
-      if (window && jpUsage(source) === "only") {
-        eachDay(
-          window,
-          (n) => (found = holidayOfSafe(lookup, dateOfDayNumber(n))?.kind === renamedKind.from),
-        );
-        nationalAsRegular = !found;
-      } else nationalAsRegular = false;
-    }
-    return nationalAsRegular
-      ? new Set([...r.kinds].map((k) => (k === renamedKind.from ? renamedKind.to : k)))
-      : r.kinds;
-  };
-}
-
-/**
  * Whether the earlier recurring rule `r` matches every day the later rule `rule` matches, judged by shape.
  * Requires a compatible holidayOverlapPolicy ({@link canCover}), a containing effective period and the same
  * skipWeekdays. Shapes are compared only within the same kind: holiday rules with holiday rules (kinds, keys,
@@ -1796,7 +1774,6 @@ export function createKindsOf<Value, Kind extends string>(
  * in the representative 28 years plus the interval.
  * @param r - The rule written first.
  * @param rule - The rule written later.
- * @param kindsOf - Reader from {@link createKindsOf}.
  * @param bitsOf - Matching days of a rule in the representative years ({@link patternBits}); called only for
  *   weekday and day-of-month rules.
  * @internal
@@ -1804,7 +1781,6 @@ export function createKindsOf<Value, Kind extends string>(
 export function ruleCovers(
   r: RecurringRuleCompiled<unknown>,
   rule: RecurringRuleCompiled<unknown>,
-  kindsOf: (r: RecurringRuleCompiled<unknown>) => ReadonlySet<string> | null,
   bitsOf: (r: RecurringRuleCompiled<unknown>) => Uint8Array,
 ): boolean {
   return (
@@ -1813,14 +1789,14 @@ export function ruleCovers(
     sameSkip(r, rule) &&
     (rule.holiday
       ? r.holiday &&
-        setCovers(kindsOf(r), kindsOf(rule)) &&
+        setCovers(r.kinds, rule.kinds) &&
         setCovers(r.keys, rule.keys) &&
         setCovers(r.weekdays, rule.weekdays) &&
         setCovers(r.months, rule.months)
       : rule.dayAfterHoliday || rule.dayBeforeHoliday
         ? r.dayAfterHoliday === rule.dayAfterHoliday &&
           r.dayBeforeHoliday === rule.dayBeforeHoliday &&
-          setCovers(kindsOf(r), kindsOf(rule)) &&
+          setCovers(r.kinds, rule.kinds) &&
           setCovers(r.keys, rule.keys) &&
           setCovers(r.weekdays, rule.weekdays) &&
           setCovers(r.months, rule.months)
@@ -1863,7 +1839,6 @@ export function reportRecurring<Value, Kind extends string>(ctx: RuleContext<Val
     if (b === undefined) bits.set(r, (b = patternBits(r)));
     return b;
   };
-  const kindsOf = createKindsOf(ctx);
   recurring.forEach((rule, j) => {
     // A rule without a day in the diagnostic range, or never used because its effective period is outside the
     // supported years with outOfRangePolicy "throw", is not examined: reportPeriodsOutOfRange reported it and added
@@ -1883,7 +1858,7 @@ export function reportRecurring<Value, Kind extends string>(ctx: RuleContext<Val
       const national =
         holidayBased &&
         source.providers.length > 0 &&
-        jpUsage(source) === "none" &&
+        !hasJpProvider(source) &&
         rule.kinds?.has(RENAMED_VALUES.find((x) => x.key === "kinds")!.from) === true;
       c.warning(
         "never-matches",
@@ -1929,7 +1904,7 @@ export function reportRecurring<Value, Kind extends string>(ctx: RuleContext<Val
         'This option does not change the result: holidays are closed (holidayPolicy: "closed"), so an nth business day is never a holiday',
       );
     }
-    const k = recurring.findIndex((r, i) => i < j && ruleCovers(r, rule, kindsOf, bitsOf));
+    const k = recurring.findIndex((r, i) => i < j && ruleCovers(r, rule, bitsOf));
     if (k < 0) return;
     unused.add(rule);
     c.warning(
@@ -2781,7 +2756,7 @@ export function reportNoMoreMatches<Value, Kind extends string>(
       const date = dateOfDayNumber(n);
       try {
         found = holidayBased
-          ? matchPattern(rule, date, holidayOf, undefined, lookup.fromJp)
+          ? matchPattern(rule, date, holidayOf)
           : businessDayBased
             ? matchPattern(rule, date, undefined, basis) ||
               (basisNoDates !== basis &&
@@ -2869,13 +2844,18 @@ export interface DiagnoseOptions {
   readonly asOf?: DateString;
 }
 
+/** @internal Known keys of the second argument of the diagnostics */
+export const DIAGNOSE_OPTION_KEYS = ["asOf"];
+
 /**
- * Validates the second argument of the diagnose functions. Unknown keys are ignored.
+ * Validates the second argument of the diagnose functions.
  * @param options - undefined, or an object with an optional `asOf` date string.
  * @returns `asOf` as a day number, or null when not given.
- * @throws RangeError `invalid-argument` when not an object; `invalid-date` when `asOf` is not "YYYY-MM-DD".
+ * @throws RangeError `invalid-argument` when not an object or with an unknown key; `invalid-date` when `asOf` is
+ *   not "YYYY-MM-DD".
  * @internal
  */
+
 export function compileDiagnoseOptions(options: unknown): { asOf: number | null } {
   if (options === undefined) return { asOf: null };
   if (!isOptionsObject(options)) {
@@ -2884,7 +2864,10 @@ export function compileDiagnoseOptions(options: unknown): { asOf: number | null 
       "the second argument must be an object of diagnose options",
     );
   }
-  const asOf = (options as { asOf?: unknown }).asOf;
+  const c = new IssueCollector();
+  reportUnknownKeys(c, "diagnose options", options, DIAGNOSE_OPTION_KEYS, "invalid-argument");
+  c.throwFirstError();
+  const asOf = options["asOf"];
   if (asOf === undefined) return { asOf: null };
   if (!isValidDate(asOf)) {
     throw rangeError(
@@ -3015,7 +2998,7 @@ export function checkUnconfirmedOption<Value, Kind extends string>(
  * @param compiled - Compiled options, or undefined when compilation failed.
  * @param isCalendar - true for a business calendar.
  * @param asOf - Day number for `expired` and `no-more-matches`, or null.
- * @param holidayPolicyWritten - For a schedule, whether holidayPolicy (or its old name) was written; without it
+ * @param holidayPolicyWritten - For a schedule, whether holidayPolicy was written; without it
  *   `holidays-ignored` can be reported.
  * @returns Frozen diagnostics. With validation errors, only those. Otherwise `expired`, the
  *   unconfirmedHolidayPolicy check and the rule diagnostics; if a provider throws during the rule diagnostics,
@@ -3089,18 +3072,12 @@ export function run<Value, Kind extends string>(
     }
   }
   return Object.freeze(
-    c.issues.map(({ unknownKey, knownKeys, nationalInUnion, ...issue }) => {
-      if (nationalInUnion) {
-        const { from, to } = RENAMED_VALUES.find((r) => r.key === "kinds")!;
-        issue.message += `; here it matches Japan's "${to}" and other providers' "${from}" holidays. From 1.0.0 it is an invalid-option with a "JP" provider: wrap the Japanese provider and rename your own "${from}" kind (see the migration guide)`;
-      }
-      const suggestion =
+    c.issues.map(({ unknownKey, knownKeys, ...issue }) => {
+      const suggestions =
         unknownKey === undefined || knownKeys === undefined
-          ? undefined
+          ? []
           : closestKey(unknownKey, knownKeys);
-      if (suggestion !== undefined) {
-        issue.message += ` (did you mean ${JSON.stringify(suggestion)}?)`;
-      }
+      if (suggestions.length > 0) issue.message += ` (${didYouMean(suggestions)})`;
       return Object.freeze(issue) as Diagnostic;
     }),
   );
@@ -3146,7 +3123,7 @@ export function diagnoseSchedule(
   const { asOf } = compileDiagnoseOptions(diagnoseOptions);
   const c = new IssueCollector();
   const compiled = compileScheduleOptions<unknown, string>(c, options);
-  // holidayPolicy counts as written also under its old name (an explicit undefined is the same as omitting it). It is
-  // read in the copy of the options (the options are not read again)
+  // An explicit undefined is the same as omitting holidayPolicy. It is read in the copy of the options (the options
+  // are not read again)
   return run(c, compiled, false, asOf, compiled?.holidayPolicyWritten);
 }

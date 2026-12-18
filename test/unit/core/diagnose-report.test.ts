@@ -6,7 +6,6 @@ import { describe, test } from "node:test";
 import { createCalendar } from "../../../src/core/calendar.ts";
 import {
   businessDayRuleMatches,
-  createKindsOf,
   DIAGNOSTIC_YEARS,
   holidayOfSafe,
   holidayRuleMatches,
@@ -368,11 +367,6 @@ describe("holidayRuleMatches", () => {
     assert.equal(matches(edges, { dayBeforeHoliday: true, effectiveFrom: "2050-12-31" }), false);
     assert.equal(matches(edges, { dayAfterHoliday: true, effectiveTo: "2000-01-02" }), true);
   });
-  test("kinds national selects the regular holidays of the JP provider", () => {
-    const jp = { holidayProvider: provider("JP", 2000, 2050, [holiday("2026-11-23")]) };
-    assert.equal(matches(jp, { holiday: true, kinds: ["national"] }), true);
-    assert.equal(matches(x, { holiday: true, kinds: ["national"] }), false);
-  });
 });
 
 describe("businessDayRuleMatches", () => {
@@ -490,72 +484,13 @@ describe("sameSkip", () => {
   });
 });
 
-describe("createKindsOf", () => {
-  const rules = [
-    { holiday: true, kinds: ["national", "substitute"], value: "A" },
-    { holiday: true, kinds: ["substitute"], value: "B" },
-    { holiday: true, value: "C" },
-  ];
-  const kinds = (holidayProvider: unknown) => {
-    const ctx = contextOf(compiledOf({ holidayProvider, timeZone: "UTC", recurringRules: rules }));
-    const kindsOf = createKindsOf(ctx);
-    return ctx.compiled.recurring.map((r) => {
-      const set = kindsOf(r);
-      return { same: set === r.kinds, kinds: set && [...set] };
-    });
-  };
-  test("with only the Japanese provider and no holiday of kind national in the window, national is read as regular", () => {
-    assert.deepEqual(kinds(provider("JP", 2000, 2050, [holiday("2026-11-23")])), [
-      { same: false, kinds: ["regular", "substitute"] },
-      { same: true, kinds: ["substitute"] },
-      { same: true, kinds: null },
-    ]);
-  });
-  test("the kinds as written when the provider has a holiday of kind national in the window", () => {
-    assert.deepEqual(
-      kinds(provider("JP", 2000, 2050, [holiday("2026-11-23", { kind: "national" })]))[0],
-      {
-        same: true,
-        kinds: ["national", "substitute"],
-      },
-    );
-  });
-  test("the kinds as written with other providers, and without a window", () => {
-    assert.equal(kinds([provider("JP", 2000, 2050), provider("X", 2000, 2050)])[0]!.same, true);
-    assert.equal(kinds(provider("X", 2000, 2050))[0]!.same, true);
-    assert.equal(kinds(provider("JP", 1800, 1900))[0]!.same, true);
-  });
-  test("the reading is decided once, on first use", () => {
-    let calls = 0;
-    const counting = provider("JP", 2000, 2050, [], {
-      holidaysInYear: () => {
-        calls++;
-        return [];
-      },
-    });
-    const ctx = contextOf(compiledOf({ holidayProvider: counting, recurringRules: rules }));
-    const kindsOf = createKindsOf(ctx);
-    assert.equal(calls, 0);
-    assert.deepEqual([...kindsOf(ctx.compiled.recurring[0]!)!], ["regular", "substitute"]);
-    const after = calls;
-    assert.ok(after > 0);
-    assert.deepEqual([...kindsOf(ctx.compiled.recurring[0]!)!], ["regular", "substitute"]);
-    assert.equal(calls, after);
-  });
-});
-
 describe("ruleCovers", () => {
-  const asWritten = (r: RecurringRuleCompiled<unknown>) => r.kinds;
   /** Whether the first rule covers the second, both compiled as rules of a schedule */
-  const covers = (
-    earlier: Record<string, unknown>,
-    later: Record<string, unknown>,
-    kindsOf = asWritten,
-  ) => {
+  const covers = (earlier: Record<string, unknown>, later: Record<string, unknown>) => {
     const [r, rule] = compiledOf({
       recurringRules: [earlier, later].map((e) => ({ value: "R", ...e })),
     }).recurring;
-    return ruleCovers(r!, rule!, kindsOf, patternBits);
+    return ruleCovers(r!, rule!, patternBits);
   };
   test("weekday and day-of-month rules: by their matching days", () => {
     assert.equal(covers({ weekday: 1 }, { weekday: 1, nth: [1, 3] }), true);
@@ -632,30 +567,6 @@ describe("ruleCovers", () => {
       false,
     );
     assert.equal(covers({ dayAfterHoliday: true }, { holiday: true }), false);
-  });
-  test("the kinds are read with the given reader", () => {
-    const regular = (r: RecurringRuleCompiled<unknown>) =>
-      r.kinds?.has("national") ? new Set(["regular"]) : r.kinds;
-    assert.equal(
-      covers({ holiday: true, kinds: ["regular"] }, { holiday: true, kinds: ["national"] }),
-      false,
-    );
-    assert.equal(
-      covers(
-        { holiday: true, kinds: ["regular"] },
-        { holiday: true, kinds: ["national"] },
-        regular,
-      ),
-      true,
-    );
-    assert.equal(
-      covers(
-        { dayAfterHoliday: true, kinds: ["national"] },
-        { dayAfterHoliday: true, kinds: ["regular"] },
-        regular,
-      ),
-      true,
-    );
   });
   test("day-after and day-before rules with rules of the same kind", () => {
     assert.equal(
@@ -735,7 +646,7 @@ describe("ruleCovers", () => {
       { businessDayOfMonth: [1, 2] },
       { businessDayOfMonth: 2 },
     ).recurring;
-    assert.equal(ruleCovers(first!, second!, asWritten, patternBits), true);
+    assert.equal(ruleCovers(first!, second!, patternBits), true);
   });
   test("the matching days are asked only for weekday and day-of-month rules", () => {
     let calls = 0;
@@ -751,9 +662,9 @@ describe("ruleCovers", () => {
         { businessDayOfMonth: 1, calendar },
       ].map((e) => ({ value: "R", ...e })),
     }).recurring;
-    ruleCovers(a!, b!, asWritten, counting);
-    ruleCovers(c!, c!, asWritten, counting);
-    ruleCovers(d!, d!, asWritten, counting);
+    ruleCovers(a!, b!, counting);
+    ruleCovers(c!, c!, counting);
+    ruleCovers(d!, d!, counting);
     assert.equal(calls, 0);
   });
 });
@@ -850,15 +761,6 @@ describe("reportRecurring", () => {
     assert.deepEqual(messagesOf(report({ recurringRules: national })), [
       "This rule matches no day: there are no holidays without a holiday provider",
     ]);
-    assert.deepEqual(
-      issuesOf(
-        report({
-          holidayProvider: provider("JP", 2000, 2050, [holiday("2026-11-23")]),
-          recurringRules: national,
-        }),
-      ),
-      [],
-    );
   });
   test("never-matches of nth-business-day rules: of a month and of a week", () => {
     const ctx = report({
@@ -909,18 +811,6 @@ describe("reportRecurring", () => {
       "This rule is never used: the earlier rule recurringRules[1] covers all of its days",
     );
     assert.deepEqual(unusedOf(ctx), ["recurringRules[2]", "recurringRules[3]"]);
-  });
-  test("shadowed of holiday rules reads national as regular with only the JP provider", () => {
-    const options = {
-      holidayProvider: provider("JP", 2000, 2050, [holiday("2026-11-23")]),
-      recurringRules: rules(
-        { holiday: true, kinds: ["regular"] },
-        { holiday: true, kinds: ["national"] },
-      ),
-    };
-    assert.deepEqual(issuesOf(report(options)), [
-      "warning shadowed recurringRules[1] <- recurringRules[0]",
-    ]);
   });
   test("nth-business-day rules are compared by shape", () => {
     const ctx = report({

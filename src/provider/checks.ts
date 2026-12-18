@@ -2,11 +2,11 @@
 // of their own so that unit tests can import them: a function exported from an entry file is public at run time.
 
 import { isValidDate, parseDate, type Weekday } from "../core/date.ts";
-import { renameKeys } from "../core/renamed.ts";
-import { describeValue, rangeError } from "../core/errors.ts";
+import { copyArray, readKeys, readKnown, reportUnknownKeys } from "../core/boundary.ts";
+import { describeValue, IssueCollector, rangeError } from "../core/errors.ts";
 import { copyNames } from "../core/names.ts";
 import { isOptionsObject } from "../core/options.ts";
-import { HOLIDAY_KEY_PATTERN, type Holiday } from "../core/types.ts";
+import { HOLIDAY_KEY_PATTERN, HOLIDAY_KEYS, type Holiday } from "../core/types.ts";
 import type { SubstituteDirection } from "./index.ts";
 
 /**
@@ -60,16 +60,21 @@ export function checkHolidays<Kind extends string>(holidays: unknown): CheckedHo
   if (!Array.isArray(holidays)) {
     throw rangeError("invalid-argument", "holidays must be an array of Holiday");
   }
+  const c = new IssueCollector();
+  const list = copyArray(c, "holidays", holidays, "invalid-argument");
+  c.throwFirstError();
   let year: number | undefined;
   const seen = new Set<string>();
   const copies: Holiday<Kind>[] = [];
   const given = new Map<Holiday<Kind>, Holiday<Kind>>();
-  // A hole in an array is checked as one entry too (forEach skips holes). The array is copied once
-  Array.from(holidays as unknown[]).forEach((h: unknown, i) => {
+  // A hole in an array is checked as one entry too
+  list!.forEach((h: unknown, i) => {
     if (typeof h !== "object" || h === null) {
       throw rangeError("invalid-argument", `holidays[${i}] is not an object`);
     }
-    const { date, name, nameEn, kind, confirmed, key, names } = h as Record<string, unknown>;
+    reportUnknownKeys(c, `holidays[${i}]`, h, HOLIDAY_KEYS, "invalid-argument");
+    c.throwFirstError();
+    const { date, name, nameEn, kind, confirmed, key, names } = readKeys(h, HOLIDAY_KEYS);
     if (!isValidDate(date)) {
       throw rangeError("invalid-date", `holidays[${i}] has an invalid date ${describeValue(date)}`);
     }
@@ -130,13 +135,12 @@ export interface CheckedOptions<Kind extends string> {
 }
 
 /**
- * Validates the options of {@link withSubstituteDays}; keys renamed in 0.30.0 are read.
+ * Validates the options of {@link withSubstituteDays}.
  * @param options - The options as given.
  * @returns The options with `directions` reduced to the weekdays that have a direction (undefined entries dropped).
  * @throws RangeError `invalid-argument` when options or `directions` is not a plain object, a direction is not "next"
  *   or "previous", all seven weekdays have a direction, `kind` is not a non-empty string, `renameSubstitute` is not a
- *   function, or `originalPolicy` is not "keep" or "drop"; `invalid-option` when an old key and its new name are
- *   both given; `invalid-weekday` for a key that is not 0-6.
+ *   function, or `originalPolicy` is not "keep" or "drop"; `invalid-weekday` for a key that is not 0-6.
  * @see decisions.md #6, #8, #13
  * @internal
  */
@@ -144,7 +148,9 @@ export function checkOptions<Kind extends string>(options: unknown): CheckedOpti
   if (!isOptionsObject(options)) {
     throw rangeError("invalid-argument", "options must be an object");
   }
-  const o = renameKeys("throw", ["substitute"], "options", options as Record<string, unknown>);
+  const c = new IssueCollector();
+  const o = readKnown(c, "options", options, SUBSTITUTE_OPTION_KEYS, "invalid-argument");
+  c.throwFirstError();
   const { directions: rules, kind, renameSubstitute: name, originalPolicy: original } = o;
   // Only a plain object is accepted (a Map or an array is not silently taken as empty. decisions.md #8)
   if (!isOptionsObject(rules)) {
@@ -153,15 +159,19 @@ export function checkOptions<Kind extends string>(options: unknown): CheckedOpti
       `options.directions must be an object of { [weekday]: "next" | "previous" }: ${describeValue(rules)}`,
     );
   }
-  // A weekday whose value is undefined equals omission (decisions.md #6)
-  const entries = Object.entries(rules).filter(([, direction]) => direction !== undefined);
-  for (const [weekday, direction] of entries) {
-    if (!/^[0-6]$/.test(weekday)) {
+  // A key that is not a weekday is an error before any value is read (invalid-weekday, as before 0.35.0); the
+  // weekdays are read once each, inherited ones included. A weekday whose value is undefined equals omission
+  // (decisions.md #6)
+  for (const weekday of Object.keys(rules)) {
+    if (!WEEKDAY_KEYS.includes(weekday)) {
       throw rangeError(
         "invalid-weekday",
         `options.directions has a weekday that is not 0 (Sunday) to 6 (Saturday): ${describeValue(weekday)}`,
       );
     }
+  }
+  const entries = Object.entries(readKeys(rules, WEEKDAY_KEYS));
+  for (const [weekday, direction] of entries) {
     if (direction !== "next" && direction !== "previous") {
       throw rangeError(
         "invalid-argument",
@@ -191,3 +201,10 @@ export function checkOptions<Kind extends string>(options: unknown): CheckedOpti
   }
   return { ...o, directions: Object.fromEntries(entries) } as unknown as CheckedOptions<Kind>;
 }
+
+/** @internal Known keys of the options of withSubstituteDays */
+export const SUBSTITUTE_OPTION_KEYS = ["directions", "kind", "renameSubstitute", "originalPolicy"];
+/** Known keys of `directions` (the weekdays) */
+const WEEKDAY_KEYS = ["0", "1", "2", "3", "4", "5", "6"];
+/** @internal Known keys of the result of renameSubstitute */
+export const RENAMED_HOLIDAY_KEYS = ["name", "nameEn"];

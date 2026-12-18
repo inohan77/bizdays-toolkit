@@ -301,7 +301,7 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
   ],
   [
     "businessDatesBetween: from after to (other days)",
-    () => thrown(() => UTC.listBusinessDays("2027-05-03", "2027-05-02")),
+    () => thrown(() => UTC.businessDatesBetween("2027-05-03", "2027-05-02")),
   ],
   // src/core/date.ts
   ["date string: slashes", () => thrown(() => addDays("2026/01/01" as never, 1))],
@@ -849,7 +849,7 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
   ["holidays-ignored (JP)", () => sch({ holidayProvider: jp }, "holidayPolicy")],
   ["holidays-ignored (UK)", () => sch({ holidayProvider: england }, "holidayPolicy")],
   [
-    "deprecated national with JP",
+    "national with JP",
     () =>
       cal(
         {
@@ -867,6 +867,13 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
         { closedRecurringRules: [{ weekday: 1, effectiveFrm: "2026-01-01" }] },
         "closedRecurringRules[0].effectiveFrm",
       ),
+  ],
+  ["unknown option with two suggestions", () => cal({ holi: 1 }, "holi")],
+  ["unknown option with four suggestions", () => cal({ clos: 1 }, "clos")],
+  ["unknown option: an old name gets its new name", () => cal({ holidays: jp }, "holidays")],
+  [
+    "unknown option: an old name gets its new name (schedule)",
+    () => sch({ holiday: "previous" }, "holiday"),
   ],
   // src/core/errors.ts
   ["unknown option", () => cal({ zzz: 1 }, "zzz")],
@@ -1094,39 +1101,10 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
         ] as never),
       ),
   ],
-  // src/core/renamed.ts
+  // The old value "weekday" of holidayPolicy is a wrong value (0.35.0)
   [
-    "renamed: both",
-    () =>
-      cal(
-        {
-          closedRecurringRules: [
-            { weekday: 1, onHolidayRule: "under-holiday", holidayOverlapPolicy: "under-holiday" },
-          ],
-        },
-        "closedRecurringRules[0].onHolidayRule",
-      ),
-  ],
-  [
-    "renamed: deprecated key",
-    () =>
-      cal(
-        { closedRecurringRules: [{ weekday: 1, onHolidayRule: "under-holiday" }] },
-        "closedRecurringRules[0].onHolidayRule",
-      ),
-  ],
-  [
-    "renamed: deprecated key (schedule)",
-    () => sch({ weekly: W7, weekdayValues: undefined }, "weekly"),
-  ],
-  ["renamed: deprecated value", () => sch({ holidayPolicy: "weekday" }, "holidayPolicy")],
-  [
-    "renamed: deprecated value (kinds)",
-    () =>
-      cal(
-        { holidayProvider: jp, closedRecurringRules: [{ holiday: true, kinds: ["national"] }] },
-        "closedRecurringRules[0].kinds[0]",
-      ),
+    "holidayPolicy: the old value weekday",
+    () => sch({ holidayPolicy: "weekday" }, "holidayPolicy"),
   ],
   // src/core/schedule.ts
   [
@@ -2168,7 +2146,21 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
           {
             directions: { 0: "next" },
             kind: "substitute",
-            renameSubstitute: () => ({ name: 1, nameEn: "x", note: "y" }),
+            renameSubstitute: () => ({ name: 1, nameEn: "x" }),
+          } as never,
+        ),
+      ),
+  ],
+  [
+    "withSubstituteDays: renameSubstitute returns (an unknown key)",
+    () =>
+      thrown(() =>
+        withSubstituteDays(
+          [{ date: "2027-01-03", name: "N", nameEn: "N", kind: "k", confirmed: true }],
+          {
+            directions: { 0: "next" },
+            kind: "substitute",
+            renameSubstitute: () => ({ name: "x", nameEn: "x", note: "y" }),
           } as never,
         ),
       ),
@@ -2329,4 +2321,183 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
     "northernIreland.holidaysInYear: year after the supported years",
     () => thrown(() => northernIreland.holidaysInYear(2200 as never)),
   ],
+  // The input boundary of 0.35.0 (src/core/boundary.ts and the places that read at it)
+  ["options: a provider as the options", () => cal(jp, "")],
+  [
+    "options: a spread provider as the options",
+    () => thrown(() => createSchedule({ ...jp, weekdayValues: W7 })),
+  ],
+  [
+    "array: length that is not an integer",
+    () => cal({ closedDates: lengthProxy("x") }, "closedDates"),
+  ],
+  ["array: length that is negative", () => sch({ dates: lengthProxy(-1) }, "dates")],
+  ["array: too long", () => cal({ closedDates: lengthProxy(3_287_183) }, "closedDates")],
+  [
+    "array: too long (other)",
+    () => cal({ closedWeekdays: lengthProxy(4_000_000) }, "closedWeekdays"),
+  ],
+  [
+    "method options: unknown key",
+    () =>
+      thrown(() => UTC.adjust("2026-01-01", { convention: "following", conventon: 1 } as never)),
+  ],
+  [
+    "method options: unknown key (other)",
+    () =>
+      thrown(() =>
+        UTC.dueDate("2026-01", { dayOfMonth: 1, convention: "following", day: 1 } as never),
+      ),
+  ],
+  [
+    "combineCalendars: calendars with a wrong length",
+    () => thrown(() => combineCalendars(lengthProxy(2.5), { open: "all" })),
+  ],
+  [
+    "diagnose options: unknown key",
+    () => thrown(() => diagnoseCalendar({}, { asof: "2026-01-01" } as never)),
+  ],
+  [
+    "date input: unknown key",
+    () =>
+      thrown(() => toDateString({ year: 2026, month: 1, day: 1, timeZone: "UTC" } as never, "UTC")),
+  ],
+  [
+    "date input: unknown key (other)",
+    () => thrown(() => toDateString({ epochMilliseconds: 0, offset: "+09:00" } as never, "UTC")),
+  ],
+  [
+    "provider data: unknown key",
+    () =>
+      cal(
+        {
+          holidayProvider: custom({
+            holidaysInYear: (y: number) => [
+              {
+                date: `${y}-01-01`,
+                name: "N",
+                nameEn: "N",
+                kind: "regular",
+                confirmed: true,
+                kye: "x",
+              },
+            ],
+          }),
+        },
+        "holidayProvider",
+      ),
+  ],
+  [
+    "provider data: unknown key (other)",
+    () =>
+      cal(
+        {
+          holidayProvider: custom({
+            holidaysInYear: (y: number) => [
+              {
+                date: `${y}-01-01`,
+                name: "N",
+                nameEn: "N",
+                kind: "regular",
+                confirmed: true,
+                note: 1,
+              },
+            ],
+          }),
+        },
+        "holidayProvider",
+      ),
+  ],
+  [
+    "provider data: too many holidays",
+    () =>
+      cal(
+        { holidayProvider: custom({ holidaysInYear: () => lengthProxy(367) }) },
+        "holidayProvider",
+      ),
+  ],
+  [
+    "provider data: too many holidays (other)",
+    () =>
+      cal(
+        { holidayProvider: custom({ holidaysInYear: () => lengthProxy(1000) }) },
+        "holidayProvider",
+      ),
+  ],
+  [
+    "provider data: length that is not an integer",
+    () =>
+      cal(
+        { holidayProvider: custom({ holidaysInYear: () => lengthProxy(Number.NaN) }) },
+        "holidayProvider",
+      ),
+  ],
+  [
+    "withSubstituteDays: holiday with an unknown key",
+    () =>
+      thrown(() =>
+        withSubstituteDays(
+          [
+            {
+              date: "2026-01-04",
+              name: "N",
+              nameEn: "N",
+              kind: "k",
+              confirmed: true,
+              kye: "a",
+            } as never,
+          ],
+          { directions: { 0: "next" }, kind: "substitute" },
+        ),
+      ),
+  ],
+  [
+    "withSubstituteDays: holiday with an unknown key (other)",
+    () =>
+      thrown(() =>
+        withSubstituteDays(
+          [
+            {
+              date: "2026-01-04",
+              name: "N",
+              nameEn: "N",
+              kind: "k",
+              confirmed: true,
+              note: 1,
+            } as never,
+          ],
+          { directions: { 0: "next" }, kind: "substitute" },
+        ),
+      ),
+  ],
+  [
+    "withSubstituteDays: options with an unknown key",
+    () =>
+      thrown(() =>
+        withSubstituteDays([], {
+          directions: { 0: "next" },
+          kind: "substitute",
+          rules: {},
+        } as never),
+      ),
+  ],
+  [
+    "withSubstituteDays: holidays with a wrong length",
+    () =>
+      thrown(() =>
+        withSubstituteDays(lengthProxy(-1), { directions: { 0: "next" }, kind: "substitute" }),
+      ),
+  ],
+  [
+    "migrate: array with a wrong length",
+    () => thrown(() => migrateCalendarOptions({ closedDates: lengthProxy("x") })),
+  ],
 ];
+
+/** An array whose length reads as the given value (a Proxy of an empty array; the elements are not read) */
+function lengthProxy(length: unknown): never {
+  return new Proxy([], {
+    get: (target, key, receiver) =>
+      key === "length" ? length : Reflect.get(target, key, receiver),
+  }) as never;
+}

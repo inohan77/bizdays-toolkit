@@ -75,11 +75,9 @@ test("スケジュールからのカレンダー: reason の対応（annual で�
     date: "2027-01-04",
     weekday: 1,
     open: true,
-    businessDay: true,
     reason: "open-annual",
     name: "仕事始め",
     optionPath: "annualDates[1]",
-    rulePath: "annualDates[1]",
   });
   assert.equal(calendar.dayInfoOn("2027-01-02").reason, "closed-annual");
   assert.equal(calendar.dayInfoOn("2026-10-20").reason, "closed-date");
@@ -154,11 +152,9 @@ test("スケジュールからのカレンダー: isOpen は値だけを受け�
     date: "2027-01-04",
     weekday: 1,
     open: true,
-    businessDay: true,
     reason: "open-annual",
     name: "仕事始め",
     optionPath: "annualDates[1]",
-    rulePath: "annualDates[1]",
     decidedBy: 0,
     decidedByPath: [0],
   });

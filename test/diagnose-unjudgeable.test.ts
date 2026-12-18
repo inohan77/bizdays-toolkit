@@ -44,16 +44,6 @@ test("判定できない月があっても、基準のカレンダーを持た�
   assert.deepEqual(brief({ ...base, recurringRules: [everyMonth, never] }), [
     ["warning", "never-matches", "recurringRules[1]"],
   ]);
-  // Written with old key names too, the paths of the diagnostics between rules use the new names (only
-  // deprecated-option uses the old names)
-  assert.deepEqual(
-    brief({ ...base, recurring: [everyMonth, { day: 31, months: [2], value: "x" }] }),
-    [
-      ["warning", "deprecated-option", "recurring"],
-      ["warning", "deprecated-option", "recurring[1].day"],
-      ["warning", "never-matches", "recurringRules[1]"],
-    ],
-  );
 });
 
 test("基準のカレンダーを持つ規則の never-matches・redundant は、有効期間に判定できない月があれば出さない", () => {

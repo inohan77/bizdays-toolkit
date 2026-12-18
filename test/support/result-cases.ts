@@ -7,7 +7,6 @@
 import {
   CALENDAR_REF,
   CONTEXTS,
-  beforeRename,
   picker,
   random,
   randomCalendarOptions,
@@ -92,21 +91,19 @@ export function rangeOf(providers: readonly ProviderName[]): [string, string] {
 }
 
 /**
- * The context (with providers or not; comparing with a version from before the rename or not). The name shows
- * in the names of the reachability tests of the generator
+ * The context (with providers or not). The name shows in the names of the reachability tests of the generator.
+ * With the Japanese provider the kind "national" is not made: it is the old name of "regular" there, an error
+ * from 0.35.0 (docs/decisions.md #10), and the comparison makes only options both versions can create (0.35.0
+ * detailed design, 6-4). Without it, "national" is an ordinary string of a kind and stays
  */
-export function contextOf(
-  withHolidays: boolean,
-  newShapes: boolean,
-): { name: string; ctx: Context } {
-  let ctx: Context = CONTEXTS["result-compare"];
-  if (!withHolidays) ctx = withoutHolidays(ctx);
-  if (!newShapes) ctx = beforeRename(ctx);
-  const notes = [
-    ...(newShapes ? [] : ["0.22.2 と比べる"]),
-    ...(withHolidays ? [] : ["提供元なし"]),
-  ];
-  return { name: `result-compare${notes.length > 0 ? `（${notes.join("・")}）` : ""}`, ctx };
+export function contextOf(withHolidays: boolean, withJp = false): { name: string; ctx: Context } {
+  const base = CONTEXTS["result-compare"];
+  const ctx: Context = withJp
+    ? { ...base, kinds: base.kinds.filter((k) => k !== "national") }
+    : base;
+  return withHolidays
+    ? { name: "result-compare", ctx }
+    : { name: "result-compare（提供元なし）", ctx: withoutHolidays(ctx) };
 }
 
 function providersOf(g: Gen): ProviderName[] {
@@ -123,17 +120,17 @@ function sourceOptions(g: Gen, providers: readonly ProviderName[]): Obj {
   return o;
 }
 
-export function calendarCase(g: Gen, id: string, newShapes: boolean): Case {
+export function calendarCase(g: Gen, id: string): Case {
   const providers = providersOf(g);
-  const { ctx } = contextOf(providers.length > 0, newShapes);
+  const { ctx } = contextOf(providers.length > 0, providers.includes("jp"));
   const options = { ...sourceOptions(g, providers), ...randomCalendarOptions(picker(g.next), ctx) };
   const [from, to] = rangeOf(providers);
   return { id, kind: "calendar", providers, options, from, to };
 }
 
-export function scheduleCase(g: Gen, id: string, newShapes: boolean): Case {
+export function scheduleCase(g: Gen, id: string): Case {
   const providers = providersOf(g);
-  const { ctx } = contextOf(providers.length > 0, newShapes);
+  const { ctx } = contextOf(providers.length > 0, providers.includes("jp"));
   const options = { ...sourceOptions(g, providers), ...randomScheduleOptions(picker(g.next), ctx) };
   const [from, to] = rangeOf(providers);
   return { id, kind: "schedule", providers, options, from, to };
@@ -143,22 +140,21 @@ export function scheduleCase(g: Gen, id: string, newShapes: boolean): Case {
  * The set of options decided by a seed (240 calendars and 100 schedules, times the scale; one in four is a pair
  * for a combination)
  */
-export function generateCases(seed: number, scale: number, newShapes: boolean): Case[] {
+export function generateCases(seed: number, scale: number): Case[] {
   const g = new Gen(seed);
   const cases: Case[] = [];
   const counts = { calendars: Math.round(240 * scale), schedules: Math.round(100 * scale) };
   for (let i = 0; i < counts.calendars; i++) {
-    const c = calendarCase(g, `calendar-${i}`, newShapes);
+    const c = calendarCase(g, `calendar-${i}`);
     if (g.chance(0.25)) {
       cases.push({
         ...c,
-        partner: calendarCase(g, `calendar-${i}-partner`, newShapes),
+        partner: calendarCase(g, `calendar-${i}-partner`),
         combine: g.pick(["all", "any"]),
       });
     } else cases.push(c);
   }
-  for (let i = 0; i < counts.schedules; i++)
-    cases.push(scheduleCase(g, `schedule-${i}`, newShapes));
+  for (let i = 0; i < counts.schedules; i++) cases.push(scheduleCase(g, `schedule-${i}`));
   return cases;
 }
 
@@ -200,25 +196,11 @@ export function fixedCases(): Case[] {
     to: "2026-12-31",
   });
   return [
-    // The old name "national" in a union matches only the annual holidays of the Japanese provider (not "regular"
-    // of other providers)
-    cal("fixed-union-national", ["jp", "england"], {
-      holidayPolicy: "open",
-      closedRecurringRules: [holiday(["national"])],
-    }),
     // "regular" in a union with Japan also matches Japan's national holidays (the rename widened its meaning;
     // allowed in etc/result-changes.json)
     cal("fixed-union-regular", ["jp", "england"], {
       holidayPolicy: "open",
       closedRecurringRules: [holiday(["regular"])],
-    }),
-    // With only the Japanese provider, the same rule with "regular" and with the old name "national" makes the
-    // later rule shadowed
-    cal("fixed-jp-regular-national", ["jp"], {
-      closedRecurringRules: [holiday(["regular"]), holiday(["national"])],
-    }),
-    cal("fixed-jp-national-regular", ["jp"], {
-      closedRecurringRules: [holiday(["national"]), holiday(["regular"])],
     }),
     // With a rule counting nth business days, specific dates and annual dates that change the count are not
     // redundant
@@ -247,7 +229,7 @@ export function fixedCases(): Case[] {
     }),
     // The basis calendar of an nth-business-day rule of a schedule inherits the schedule's outOfRangePolicy
     // (basisOutOfRangePolicy). An "ignore" basis does not throw outside the supported years, so the diagnostics
-    // create no unjudgeable month. In the old-name comparison it is passed as outOfRange.
+    // create no unjudgeable month.
     // The compared period extends outside Singapore's supported years (2020-2027) (inside them "ignore" and
     // "throw" give the same results)
     {
@@ -295,10 +277,6 @@ export function fixedCases(): Case[] {
     cal("fixed-counting-basis-shadowed-weekly", ["jp"], {
       closedWeekdays: [0, 6],
       closedRecurringRules: [{ businessDayOfMonth: 1 }, { weekday: 3 }, { weekday: 3 }],
-    }),
-    // `value` written in a specific date of a calendar is unknown-option (passed silently up to 0.30.7)
-    cal("fixed-calendar-date-with-value", ["jp"], {
-      closedDates: [{ date: "2026-12-01", value: true }],
     }),
     // 0.32.8: the diagnostics of options with a rule counting on the own options and specific dates (the same
     // options as test/diagnose-counting-dates.test.ts).
@@ -385,16 +363,6 @@ const dayCount = (from: string, to: string): number =>
 const isWeeklyRule = (r: Obj): boolean =>
   "weekday" in r && !("nth" in r) && !("interval" in r) && !("months" in r);
 
-/** The shape of a rule that depends on holidays (to compare rules of the same shape) */
-const holidayShape = (r: Obj): string | undefined =>
-  r["holiday"] === true
-    ? "holiday"
-    : r["dayAfterHoliday"] === true
-      ? "dayAfterHoliday"
-      : r["dayBeforeHoliday"] === true
-        ? "dayBeforeHoliday"
-        : undefined;
-
 /**
  * The outOfRangePolicy of the basis calendar (which replaces CALENDAR_REF) of an nth-business-day rule of a
  * schedule. It inherits the one of the schedule's options (the default "throw" when omitted). Used by how
@@ -409,7 +377,6 @@ export const basisOutOfRangePolicy = (c: Case): unknown => c.options["outOfRange
 export function traitsOfCase(one: Case): string[] {
   const traits = new Set<string>();
   const hasJp = one.providers.includes("jp");
-  const jpOnly = hasJp && one.providers.every((p) => p === "jp");
   // A calendar with a rule counting nth business days on its own options, and specific dates or annual dates
   // that change the count
   const counts = ["closedRecurringRules", "openRecurringRules"].some(
@@ -522,19 +489,6 @@ export function traitsOfCase(one: Case): string[] {
     )
   )
     traits.add("counting-rule-with-weekly-rule-as-closed-weekdays");
-  // An element of the specific dates or annual dates of a calendar has `value` (the way schedules write it). The
-  // diagnostics gain an unknown-option (0.30.8)
-  if (
-    one.kind === "calendar" &&
-    ["closedDates", "openDates", "closedAnnualDates"].some(
-      (k) =>
-        Array.isArray(one.options[k]) &&
-        (one.options[k] as unknown[]).some(
-          (e) => typeof e === "object" && e !== null && "value" in e,
-        ),
-    )
-  )
-    traits.add("calendar-date-with-value");
   for (const key of ["closedRecurringRules", "openRecurringRules", "recurringRules"]) {
     const list = one.options[key];
     if (!Array.isArray(list)) continue;
@@ -542,19 +496,6 @@ export function traitsOfCase(one: Case): string[] {
       Array.isArray(r["kinds"]) ? (r["kinds"] as string[]) : [];
     for (const r of list as Obj[]) {
       if (hasJp && kindsOf(r).includes("regular")) traits.add("kinds-regular-with-jp");
-      if (hasJp && !jpOnly && kindsOf(r).includes("national"))
-        traits.add("kinds-national-in-union-with-jp");
-      // Only when the same array also has a rule of the same shape with "regular" (a pair compared for covering)
-      const shape = holidayShape(r);
-      if (
-        jpOnly &&
-        shape !== undefined &&
-        kindsOf(r).includes("national") &&
-        (list as Obj[]).some(
-          (x) => x !== r && holidayShape(x) === shape && kindsOf(x).includes("regular"),
-        )
-      )
-        traits.add("kinds-national-and-regular-with-jp-only");
     }
   }
   return [...traits];
@@ -599,8 +540,8 @@ export const BASIS_MARK = Symbol.for("bizdays-toolkit.result-compare.basis");
  * compared built the same way, so a break here would be no difference; therefore it is here and checked directly
  * by test/tools/result-traits.test.ts
  */
-export function withCalendars(lib: BasisLib, c: Case, naming: "new" | "old", options: Obj): Obj {
-  const key = naming === "old" ? "recurring" : "recurringRules";
+export function withCalendars(lib: BasisLib, c: Case, options: Obj): Obj {
+  const key = "recurringRules";
   const list = options[key];
   if (!Array.isArray(list) || !list.some((r) => (r as Obj)["calendar"] === CALENDAR_REF))
     return options;
@@ -609,11 +550,11 @@ export function withCalendars(lib: BasisLib, c: Case, naming: "new" | "old", opt
     providers.length === 0
       ? {}
       : {
-          [naming === "old" ? "holidays" : "holidayProvider"]: providers,
+          holidayProvider: providers,
           timeZone: TIME_ZONES[c.providers[0]!],
         };
   const policy = basisOutOfRangePolicy(c);
-  if (policy !== undefined) source[naming === "old" ? "outOfRange" : "outOfRangePolicy"] = policy;
+  if (policy !== undefined) source["outOfRangePolicy"] = policy;
   const closed = basisClosedWeekdays(c);
   if (closed !== undefined) source["closedWeekdays"] = closed;
   (source as Record<symbol, unknown>)[BASIS_MARK] = true;

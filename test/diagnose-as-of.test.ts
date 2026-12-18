@@ -81,7 +81,7 @@ test("asOf: スケジュールでも同じ。redundant などとは独立に返�
   assert.deepEqual(brief(diagnoseSchedule(schedule, { asOf: "2026-01-01" })), []);
 });
 
-test("asOf: 対応年の外の基準日でも例外にならず（祝日を引かない）、知らないキーは無視、誤りは例外", () => {
+test("asOf: 対応年の外の基準日でも例外にならず（祝日を引かない）、知らないキーと誤りは例外", () => {
   assert.deepEqual(
     brief(
       diagnoseCalendar(
@@ -91,12 +91,10 @@ test("asOf: 対応年の外の基準日でも例外にならず（祝日を引�
     ),
     [["info", "expired", "closedDates[0]"]],
   );
-  assert.deepEqual(
-    brief(diagnoseCalendar({}, { asOf: "2026-10-23", future: true } as object)),
-    [],
-    "知らないキーは無視",
-  );
   const cases: [unknown, string][] = [
+    // An unknown key is invalid-argument (0.35.0; 0.34.x ignored it)
+    [{ asOf: "2026-10-23", future: true }, "invalid-argument"],
+    [{ future: undefined }, "invalid-argument"],
     ["2026-10-23", "invalid-argument"],
     [null, "invalid-argument"],
     [[1], "invalid-argument"],

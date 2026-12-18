@@ -34,8 +34,18 @@ test("RECORD_FORMS: 記録の値は日付かバージョンのある行、バー
     ),
     true,
   );
-  assert.equal(RECORD_FORMS["測った値の目安（実行時間）"]!("33", "約 33 秒"), true);
-  assert.equal(RECORD_FORMS["測った値の目安（実行時間）"]!("33", "33 件"), false);
+  assert.equal(RECORD_FORMS["測った値の目安（実行時間と、その比）"]!("33", "約 33 秒"), true);
+  assert.equal(RECORD_FORMS["測った値の目安（実行時間と、その比）"]!("33", "33 件"), false);
+  // 比（倍）も測った値の目安。数の中の "." はすべて文字として比べる（"1.2.5" の 2 つ目の "." を任意の文字にしない）
+  assert.equal(RECORD_FORMS["測った値の目安（実行時間と、その比）"]!("1.6", "約 1.6 倍遅い"), true);
+  assert.equal(RECORD_FORMS["測った値の目安（実行時間と、その比）"]!("1.2.5", "1.235 秒"), false);
+  assert.equal(
+    RECORD_FORMS["測った値（min+gzip のサイズの目安。測り方が check-size と違うので比べない）"]!(
+      "1.2.5",
+      "1.235 KB",
+    ),
+    false,
+  );
 });
 
 test("recordFormProblems: 記録の行だけを見て、分類にない理由・形に合わない数・年でない事実と同じ値を返す", () => {

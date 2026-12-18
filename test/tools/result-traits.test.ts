@@ -47,7 +47,7 @@ test("schedule-counting-basis-narrower-than-scan: 対応年が走査の範囲を
   );
 });
 
-test("withCalendars: 基準のカレンダーは、スケジュールの outOfRangePolicy を受け継ぐ（新しい名前と旧名の両方）", () => {
+test("withCalendars: 基準のカレンダーは、スケジュールの outOfRangePolicy を受け継ぐ", () => {
   // The current src is passed as the parts of a version (result-compare passes the dist of the previous and of
   // the current version)
   const lib = {
@@ -55,11 +55,11 @@ test("withCalendars: 基準のカレンダーは、スケジュールの outOfRa
     providers: new Map<string, unknown>([["sg", sg]]),
   };
   /** Asks the basis calendar about a day outside Singapore's supported years (2020-2027) (the error code when it throws) */
-  const outside = (c: Case, naming: "new" | "old"): string => {
-    const key = naming === "old" ? "recurring" : "recurringRules";
-    const options = naming === "old" ? { [key]: c.options["recurringRules"] } : c.options;
-    const made = withCalendars(lib, c, naming, options);
-    const basis = (made[key] as { calendar: { isBusinessDay(d: string): boolean } }[])[0]!.calendar;
+  const outside = (c: Case): string => {
+    const made = withCalendars(lib, c, c.options);
+    const basis = (
+      made["recurringRules"] as { calendar: { isBusinessDay(d: string): boolean } }[]
+    )[0]!.calendar;
     try {
       return String(basis.isBusinessDay("2018-03-01"));
     } catch (e) {
@@ -67,30 +67,27 @@ test("withCalendars: 基準のカレンダーは、スケジュールの outOfRa
       return `error ${e.code}`;
     }
   };
-  for (const naming of ["new", "old"] as const) {
-    assert.equal(
-      outside(schedule(["sg"], { outOfRangePolicy: "ignore" }), naming),
-      "true",
-      `${naming}: "ignore" の基準は対応年の外で投げない`,
-    );
-    assert.equal(
-      outside(schedule(["sg"]), naming),
-      "error out-of-range",
-      `${naming}: outOfRangePolicy がなければ、基準は対応年の外で投げる`,
-    );
-  }
+  assert.equal(
+    outside(schedule(["sg"], { outOfRangePolicy: "ignore" })),
+    "true",
+    '"ignore" の基準は対応年の外で投げない',
+  );
+  assert.equal(
+    outside(schedule(["sg"])),
+    "error out-of-range",
+    "outOfRangePolicy がなければ、基準は対応年の外で投げる",
+  );
 });
 
 /** Asks about the closed weekdays of the basis calendar (the current src is passed as the parts of a version) */
-const basisOf = (c: Case, naming: "new" | "old"): { isBusinessDay(d: string): boolean } => {
+const basisOf = (c: Case): { isBusinessDay(d: string): boolean } => {
   const lib = {
     createCalendar: (options: Record<string, unknown>) => createCalendar(options),
     providers: new Map<string, unknown>([["sg", sg]]),
   };
-  const key = naming === "old" ? "recurring" : "recurringRules";
-  const options = naming === "old" ? { [key]: c.options["recurringRules"] } : c.options;
-  const made = withCalendars(lib, c, naming, options);
-  return (made[key] as { calendar: { isBusinessDay(d: string): boolean } }[])[0]!.calendar;
+  const made = withCalendars(lib, c, c.options);
+  return (made["recurringRules"] as { calendar: { isBusinessDay(d: string): boolean } }[])[0]!
+    .calendar;
 };
 /**
  * The options with an id for which basisClosedWeekdays returns `want` (undefined when none is found: the choice
@@ -105,28 +102,26 @@ const caseWithBasis = (want: string): Case | undefined => {
   return undefined;
 };
 
-test("withCalendars: 基準のカレンダーは basisClosedWeekdays の定休日を持つ（新しい名前と旧名の両方）", () => {
+test("withCalendars: 基準のカレンダーは basisClosedWeekdays の定休日を持つ", () => {
   const weekend = caseWithBasis("[0,6]");
   const none = caseWithBasis("none");
   assert.ok(weekend !== undefined, "basisClosedWeekdays が土日を返す設定がない");
   assert.ok(none !== undefined, "basisClosedWeekdays が定休日を書かない設定がない");
-  for (const naming of ["new", "old"] as const) {
-    // 2026-01-03 is a Saturday (not a holiday in Singapore)
-    assert.equal(
-      basisOf(weekend, naming).isBusinessDay("2026-01-03"),
-      false,
-      `${naming}: 土日休みの基準で、土曜が営業日になった（定休日を渡していない）`,
-    );
-    assert.equal(
-      basisOf(none, naming).isBusinessDay("2026-01-03"),
-      true,
-      `${naming}: 定休日を書かない基準で、土曜が営業日でない`,
-    );
-  }
+  // 2026-01-03 is a Saturday (not a holiday in Singapore)
+  assert.equal(
+    basisOf(weekend).isBusinessDay("2026-01-03"),
+    false,
+    "土日休みの基準で、土曜が営業日になった（定休日を渡していない）",
+  );
+  assert.equal(
+    basisOf(none).isBusinessDay("2026-01-03"),
+    true,
+    "定休日を書かない基準で、土曜が営業日でない",
+  );
 });
 
 test("basisClosedWeekdays: CI の種の基準を持つスケジュールで、書かない・土日・そのほかの部分集合がそれぞれ 1 件以上出る", () => {
-  const withBasis = [...fixedCases(), ...generateCases(20261030, 1, true)].filter(
+  const withBasis = [...fixedCases(), ...generateCases(20261030, 1)].filter(
     (c) =>
       c.kind === "schedule" &&
       ((c.options["recurringRules"] ?? []) as Record<string, unknown>[]).some(

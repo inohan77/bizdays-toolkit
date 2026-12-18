@@ -35,7 +35,6 @@ test("祝前日: 翌日が祝日でその日自身は祝日でない日だけに
     reason: "recurring",
     name: "祝前日料金",
     optionPath: "recurringRules[0]",
-    rulePath: "recurringRules[0]",
   });
   // The day before New Year's Day (12-31 is not a holiday)
   assert.equal(eve.valueOn("2026-12-31"), "eve");

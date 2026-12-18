@@ -11,16 +11,14 @@
 
 import { addDays, lengthOfMonth, formatDate, type DateString, type Weekday } from "./date.ts";
 import {
-  checkUnknownKeys,
   internalError,
   IssueCollector,
   describeValue,
   rangeError,
-  withoutUndefined,
   type KnownErrorCode,
 } from "./errors.ts";
 import { isOptionsObject } from "./options.ts";
-import { renameKeys, writtenKey } from "./renamed.ts";
+import { copyArray, readKeys, readOptions, reportUnknownKeys, type Read } from "./boundary.ts";
 import {
   distinctTimeZones,
   parseTimeOfDaySeconds,
@@ -58,7 +56,7 @@ import {
   isWeekday,
   mapDays,
   RECURRING_RULE_KEYS,
-  jpUsage,
+  hasJpProvider,
   type CompiledSchedule,
   type DayOfMonth,
   type EffectivePeriod,
@@ -144,14 +142,6 @@ export interface CalendarOptions<Kind extends string = string> extends HolidaySo
    * day (nextClosedDay, previousClosedDay) one with code: "no-closed-day"
    */
   readonly searchDayLimit?: number;
-  /** @deprecated Renamed to closedAnnualDates in 0.30.0. Removed in 1.0.0 */
-  readonly closedAnnual?: readonly (AnnualDate | AnnualRange)[];
-  /** @deprecated Renamed to closedRecurringRules in 0.30.0. Removed in 1.0.0 */
-  readonly closedRecurring?: readonly RecurringRule<Kind>[];
-  /** @deprecated Renamed to openRecurringRules in 0.30.0. Removed in 1.0.0 */
-  readonly openRecurring?: readonly RecurringRule<Kind>[];
-  /** @deprecated Renamed to searchDayLimit in 0.30.0. Removed in 1.0.0 */
-  readonly maxSearchDays?: number;
 }
 
 /**
@@ -188,8 +178,6 @@ export interface DayInfo<Kind extends string = string> {
   readonly weekday: Weekday;
   /** Whether the day is a business day */
   readonly open: boolean;
-  /** @deprecated Renamed to open in 0.30.0 (same value). Removed in 1.0.0 */
-  readonly businessDay: boolean;
   /** The rule that decided the judgement */
   readonly reason: DayReason;
   /** Name of the rule that decided the judgement (name of the closed day, holiday name, ...) */
@@ -207,8 +195,6 @@ export interface DayInfo<Kind extends string = string> {
    * recurring rule (including the day it moved to); absent on days decided by a holiday or a closed weekday
    */
   readonly optionPath?: string;
-  /** @deprecated Renamed to optionPath in 0.30.0 (same value). Removed in 1.0.0 */
-  readonly rulePath?: string;
   /**
    * In a combined calendar (combineCalendars), the number of the calendar that decided the judgement (its
    * position in the array passed). reason, name, shiftedFrom and optionPath are that calendar's result. Absent
@@ -240,8 +226,6 @@ export interface CombineCalendarsOptions {
    * day (nextClosedDay, previousClosedDay) one with code: "no-closed-day"
    */
   readonly searchDayLimit?: number;
-  /** @deprecated Renamed to searchDayLimit in 0.30.0. Removed in 1.0.0 */
-  readonly maxSearchDays?: number;
 }
 
 /**
@@ -307,14 +291,11 @@ export interface Calendar<Kind extends string = string> extends HolidayLookup<Ki
    * @param input - A date input, converted to a calendar date in the calendar's time zone.
    * @returns A frozen DayInfo: whether the day is a business day, the rule that decided it, and the holiday on that
    *   day if any.
-   * @throws RangeError for an invalid input, or `out-of-range`, `unconfirmed-holiday`, `holiday-run-too-long` when
-   *   the judgement of that day throws.
+   * @throws RangeError `invalid-date`, `invalid-time`, TypeError `invalid-input` for an invalid input (as {@link
+   *   HolidayLookup.dateOf}); RangeError `out-of-range`, `unconfirmed-holiday`, `holiday-run-too-long` when the
+   *   judgement of that day throws.
    */
   dayInfoOn(input: DateInput): DayInfo<Kind>;
-  /**
-   * @deprecated Renamed to `dayInfoOn` in 0.30.0 (same behaviour). Removed in 1.0.0.
-   */
-  dayInfo(input: DateInput): DayInfo<Kind>;
   /**
    * The judgement of every day of a period.
    * @param from - First day.
@@ -337,7 +318,7 @@ export interface Calendar<Kind extends string = string> extends HolidayLookup<Ki
    * @param input - A date input.
    * @returns "YYYY-MM-DD".
    * @throws RangeError `no-business-day` when none is found within searchDayLimit days; `out-of-range` when the
-   *   search leaves the years 1000-9999; any error of judging a day on the way.
+   *   search leaves the years 1000-9999; any error of judging a day on the way; the errors of {@link HolidayLookup.dateOf} for an input.
    */
   nextBusinessDay(input: DateInput): DateString;
   /**
@@ -368,8 +349,8 @@ export interface Calendar<Kind extends string = string> extends HolidayLookup<Ki
    * @param options - `cutoff`: when the input's time (to the minute) is at or after it, the search starts from the
    *   next day.
    * @returns "YYYY-MM-DD".
-   * @throws RangeError `invalid-argument` for options that are not an object, or for `cutoff` with a date-only input;
-   *   `invalid-time` for an invalid `cutoff`; otherwise as {@link Calendar.nextBusinessDay}.
+   * @throws RangeError `invalid-argument` for options that are not an object or have an unknown key, or for `cutoff`
+   *   with a date-only input; `invalid-time` for an invalid `cutoff`; otherwise as {@link Calendar.nextBusinessDay}.
    */
   businessDayOnOrAfter(input: DateInput, options?: BusinessDayOnOrAfterOptions): DateString;
   /**
@@ -393,7 +374,8 @@ export interface Calendar<Kind extends string = string> extends HolidayLookup<Ki
    * @param from - A date input.
    * @param to - A date input.
    * @returns A non-negative count when `from` is not after `to`; otherwise the negated count of [to, from). Never -0.
-   * @throws The errors of judging any day of the range.
+   * @throws RangeError `out-of-range` when the range leaves the years 1000-9999; the errors of judging any day of the
+   *   range; the errors of {@link HolidayLookup.dateOf} for an input.
    */
   diffBusinessDays(from: DateInput, to: DateInput): number;
   /**
@@ -401,17 +383,10 @@ export interface Calendar<Kind extends string = string> extends HolidayLookup<Ki
    * @param from - First day.
    * @param to - Last day (inclusive).
    * @returns A frozen array of "YYYY-MM-DD" in date order.
-   * @throws RangeError `invalid-range` when `from` is after `to`; the errors of judging any day of the period.
+   * @throws RangeError `invalid-range` when `from` is after `to`; `out-of-range` when the period leaves the years
+   *   1000-9999; the errors of judging any day of the period; the errors of {@link HolidayLookup.dateOf} for an input.
    */
   businessDatesBetween(from: DateInput, to: DateInput): readonly DateString[];
-  /**
-   * @deprecated Renamed to `diffBusinessDays` in 0.30.0 (same behaviour). Removed in 1.0.0.
-   */
-  businessDaysBetween(from: DateInput, to: DateInput): number;
-  /**
-   * @deprecated Renamed to `businessDatesBetween` in 0.30.0 (same behaviour). Removed in 1.0.0.
-   */
-  listBusinessDays(from: DateInput, to: DateInput): readonly DateString[];
   /**
    * The input day when it is a business day, otherwise the business day chosen by the convention.
    * @param input - A date input.
@@ -421,10 +396,10 @@ export interface Calendar<Kind extends string = string> extends HolidayLookup<Ki
    * @returns "YYYY-MM-DD". For the modified conventions the month of the input day is searched first, in the
    *   convention's direction and then in the opposite direction; only when that month has no business day does the
    *   search cross the month in the convention's direction.
-   * @throws RangeError `invalid-argument` for options that are not an object or an unknown convention;
-   *   `no-business-day` when searchDayLimit days were examined without a business day, or when the business day
-   *   found in the month in the opposite direction lies beyond searchDayLimit days ("… in its month"); `out-of-range`;
-   *   any error of judging a day on the way.
+   * @throws RangeError `invalid-argument` for options that are not an object, have an unknown key or an unknown
+   *   convention; `no-business-day` when searchDayLimit days were examined without a business day, or when the
+   *   business day found in the month in the opposite direction lies beyond searchDayLimit days ("… in its month");
+   *   `out-of-range`; any error of judging a day on the way; the errors of {@link HolidayLookup.dateOf} for an input.
    * @see decisions.md #17, #21
    */
   adjust(input: DateInput, options: AdjustOptions): DateString;
@@ -439,10 +414,12 @@ export interface Calendar<Kind extends string = string> extends HolidayLookup<Ki
   nthBusinessDayOfMonth(month: MonthString, n: number): DateString;
   /**
    * The first business day of a month: `nthBusinessDayOfMonth(month, 1)`.
+   * @throws As {@link Calendar.nthBusinessDayOfMonth}.
    */
   firstBusinessDayOfMonth(month: MonthString): DateString;
   /**
    * The last business day of a month: `nthBusinessDayOfMonth(month, -1)`.
+   * @throws As {@link Calendar.nthBusinessDayOfMonth}.
    */
   lastBusinessDayOfMonth(month: MonthString): DateString;
   /**
@@ -451,9 +428,8 @@ export interface Calendar<Kind extends string = string> extends HolidayLookup<Ki
    * @param options - `dayOfMonth` (1-31, or -1 for the last day; a day the month does not have reads as its last day,
    *   before the adjustment) and `convention`.
    * @returns "YYYY-MM-DD".
-   * @throws RangeError `invalid-argument` for options that are not an object, an invalid `dayOfMonth` or convention;
-   *   `invalid-option` when `dayOfMonth` is given under both its old name (`day`) and its new name; `invalid-month`;
-   *   otherwise as {@link Calendar.adjust}.
+   * @throws RangeError `invalid-argument` for options that are not an object, have an unknown key, an invalid
+   *   `dayOfMonth` or convention; `invalid-month`; otherwise as {@link Calendar.adjust}.
    */
   dueDate(month: MonthString, options: DueDateOptions): DateString;
   /**
@@ -511,7 +487,7 @@ interface CompiledCalendar<Kind extends string> {
 /**
  * Validates business-calendar options and compiles them into schedule form (values are true for open, false for
  * closed).
- * @param c - Receives every problem found: errors, `unknown-option` and `deprecated-option` warnings.
+ * @param c - Receives every problem found (unknown keys are errors).
  * @param options - The options as given; any value.
  * @returns The compiled schedule and searchDayLimit (3660 when omitted or invalid); undefined when `options` is not
  *   an options object. A result is returned even when errors were recorded; callers must check `c`.
@@ -528,11 +504,8 @@ export function compileCalendarOptions<Kind extends string>(
     c.error("invalid-option", "", "options must be an object");
     return undefined;
   }
-  const written = options;
-  const places = ["source", "calendar"] as const;
-  const renamed = renameKeys(c, places, "", written);
-  checkUnknownKeys(c, "", renamed, CALENDAR_OPTION_KEYS);
-  const o = withoutUndefined(renamed);
+  const o = readOptions(c, options, CALENDAR_OPTION_KEYS);
+  if (o === undefined) return undefined;
   const source = compileHolidaySource<Kind>(c, o);
 
   const closedWeekdays = new Set<number>();
@@ -541,7 +514,7 @@ export function compileCalendarOptions<Kind extends string>(
     if (!Array.isArray(rawWeekdays)) {
       c.error("invalid-option", "closedWeekdays", "must be an array");
     } else {
-      Array.from(rawWeekdays as unknown[]).forEach((w: unknown, i) => {
+      (copyArray(c, "closedWeekdays", rawWeekdays, "invalid-option") ?? []).forEach((w, i) => {
         if (isWeekday(w)) closedWeekdays.add(w);
         else
           c.error(
@@ -589,8 +562,7 @@ export function compileCalendarOptions<Kind extends string>(
     () => OPEN,
     RECURRING_RULE_KEYS,
     "calendar",
-    writtenKey(places, written, "openRecurringRules"),
-    jpUsage(source),
+    hasJpProvider(source),
   );
   const closedRecurringRules = compileRecurringRules<boolean>(
     c,
@@ -599,8 +571,7 @@ export function compileCalendarOptions<Kind extends string>(
     () => CLOSED,
     RECURRING_RULE_KEYS,
     "calendar",
-    writtenKey(places, written, "closedRecurringRules"),
-    jpUsage(source),
+    hasJpProvider(source),
   );
 
   return {
@@ -689,14 +660,13 @@ export function dayInfoFromScheduleDay<Kind extends string>(
     date: day.date,
     weekday: day.weekday,
     open,
-    businessDay: open,
     reason,
   };
   // A day decided by its weekday gets no name (the holiday name is in `holiday`)
   if (day.name !== undefined && day.reason !== "weekday") result.name = day.name;
   if (day.holiday !== undefined) result.holiday = day.holiday;
   if (day.shiftedFrom !== undefined) result.shiftedFrom = day.shiftedFrom;
-  if (day.optionPath !== undefined) result.optionPath = result.rulePath = day.optionPath;
+  if (day.optionPath !== undefined) result.optionPath = day.optionPath;
   return Object.freeze(result);
 }
 
@@ -1048,20 +1018,14 @@ export function businessDatesIn(
  * Implements {@link Calendar.dueDate}.
  * @param core - Judgement and limit.
  * @param month - "YYYY-MM".
- * @param options - The options argument as given (old key names are read as the new ones).
+ * @param options - The options argument as given.
  * @returns The day `dayOfMonth` of the month (the last day when the month lacks it), adjusted by `convention`.
- * @throws RangeError `invalid-argument` for options that are not an object, a wrong `dayOfMonth` or a wrong
- *   `convention`; `invalid-option` when `dayOfMonth` is given under both its old and its new name; `invalid-month`;
- *   the errors of {@link adjustDate}.
+ * @throws RangeError `invalid-argument` for options that are not an object (omitted options included), an unknown
+ *   key, a wrong `dayOfMonth` or a wrong `convention`; `invalid-month`; the errors of {@link adjustDate}.
  * @internal
  */
 export function dueDateOf(core: CalendarCore, month: MonthString, options: unknown): DateString {
-  const o = optionsObject(
-    options,
-    "dueDate options",
-    (v) => renameKeys("throw", ["dueDate"], "", v),
-    true,
-  );
+  const o = optionsObject(options, "dueDate options", DUE_DATE_OPTION_KEYS, true);
   const day = o["dayOfMonth"];
   if (!isDayOfMonthValue(day)) {
     throw rangeError(
@@ -1100,20 +1064,16 @@ export function buildCalendar<Kind extends string>(
     providers: lookup.providers,
     outOfRangePolicy: lookup.outOfRangePolicy,
     unconfirmedHolidayPolicy: lookup.unconfirmedHolidayPolicy,
-    outOfRange: lookup.outOfRangePolicy,
-    unconfirmedHolidays: lookup.unconfirmedHolidayPolicy,
     dateOf,
     civilOf: lookup.civilOf,
     instantOf: lookup.instantOf,
     today: lookup.today,
     isHoliday: lookup.isHoliday,
     holidayOn: lookup.holidayOn,
-    getHoliday: lookup.holidayOn,
     holidaysInYear: lookup.holidaysInYear,
     holidaysBetween: lookup.holidaysBetween,
 
     dayInfoOn: (input) => info(dateOf(input)),
-    dayInfo: (input) => info(dateOf(input)),
     daysBetween: (from, to) => mapDays(dateOf(from), dateOf(to), info),
     isBusinessDay: (input) => isOpen(dateOf(input)),
     nextBusinessDay: (input) => searchDay(core, addDays(dateOf(input), 1), 1),
@@ -1121,7 +1081,11 @@ export function buildCalendar<Kind extends string>(
     nextClosedDay: (input) => searchDay(core, addDays(dateOf(input), 1), 1, false),
     previousClosedDay: (input) => searchDay(core, addDays(dateOf(input), -1), -1, false),
     businessDayOnOrAfter(input, options) {
-      const opts = optionsObject(options, "businessDayOnOrAfter options");
+      const opts = optionsObject(
+        options,
+        "businessDayOnOrAfter options",
+        BUSINESS_DAY_ON_OR_AFTER_OPTION_KEYS,
+      );
       return searchDay(core, startAfterCutoff(toCivil(input, lookup.timeZone), opts["cutoff"]), 1);
     },
     businessDayOnOrBefore: (input) => searchDay(core, dateOf(input), -1),
@@ -1162,8 +1126,6 @@ export function buildCalendar<Kind extends string>(
       return closingPeriodOfMonth(core, month, closingDayOfMonth, options);
     },
     dueDate: (month, options) => dueDateOf(core, month, options),
-    businessDaysBetween: (from, to) => calendar.diffBusinessDays(from, to),
-    listBusinessDays: (from, to) => calendar.businessDatesBetween(from, to),
   };
   parts.owner = calendar;
   Object.freeze(parts);
@@ -1171,49 +1133,64 @@ export function buildCalendar<Kind extends string>(
 }
 
 /**
- * Reads an options argument of a method or function.
+ * Reads an options argument of a method or function at the boundary: its unknown keys are errors (their values are
+ * not read) and the known keys are read once each.
  * @param options - The argument as given.
  * @param what - Name used in the error message.
- * @param rename - Applied to the object before use (renamed keys); default identity.
+ * @param known - The known keys of the argument.
  * @param required - true when the argument cannot be omitted.
  * @param code - Error code; default `invalid-argument` (creation functions pass `invalid-option`).
- * @returns `{}` for undefined when not required; otherwise a copy of the object without properties that are
- *   undefined.
+ * @returns An empty record for undefined when not required; otherwise the record of the known keys (without the
+ *   undefined ones).
  * @throws RangeError with `code` when the value is not an options object (null, numbers, arrays, Date, ...), or
- *   undefined when required.
+ *   undefined when required, or when it has an unknown key (the first one).
  * @internal
  * @see decisions.md #6, #8
  */
 export function optionsObject(
   options: unknown,
   what: string,
-  rename: (v: Record<string, unknown>) => Record<string, unknown> = (v) => v,
+  known: readonly string[],
   /**
    * Options that cannot be omitted (dueDate, combineCalendars, adjust, closingMonth, closingPeriod): undefined is
    * also reported as not being an object
    */
   required = false,
   code: KnownErrorCode = "invalid-argument",
-): Record<string, unknown> {
-  if (options === undefined && !required) return {};
+): Read {
+  if (options === undefined && !required) return Object.create(null) as Read;
   if (!isOptionsObject(options)) {
     throw rangeError(code, `${what} must be an object: ${describeValue(options)}`);
   }
-  return withoutUndefined(rename(options));
+  const c = new IssueCollector();
+  reportUnknownKeys(c, what, options, known, code);
+  c.throwFirstError();
+  return readKeys(options, known);
 }
+
+/** @internal Known keys of the options of adjust, closingMonth and closingPeriod */
+export const ADJUST_OPTION_KEYS = ["convention"];
+/** @internal Known keys of the options of dueDate */
+export const DUE_DATE_OPTION_KEYS = ["dayOfMonth", "convention"];
+/** @internal Known keys of the options of businessDayOnOrAfter */
+export const BUSINESS_DAY_ON_OR_AFTER_OPTION_KEYS = ["cutoff"];
+/** @internal Known keys of the options of combineCalendars */
+export const COMBINE_OPTION_KEYS = ["open", "searchDayLimit"];
+/** @internal Known keys of the options of createCalendarFromSchedule */
+export const FROM_SCHEDULE_OPTION_KEYS = ["searchDayLimit"];
 
 /**
  * Reads the required options object of adjust, closingMonth and closingPeriod.
- * @throws RangeError `invalid-argument` when it is not an options object.
+ * @throws RangeError `invalid-argument` when it is not an options object or has an unknown key.
  * @internal
  */
 export const adjustOptions = (options: unknown, what: string): AdjustOptions =>
-  optionsObject(options, what, undefined, true) as unknown as AdjustOptions;
+  optionsObject(options, what, ADJUST_OPTION_KEYS, true) as unknown as AdjustOptions;
 
 /**
  * Validates the arguments of {@link combineCalendars}.
  * @param calendars - The argument as given.
- * @param options - The argument as given (old key names are read as the new ones).
+ * @param options - The argument as given.
  * @returns `list`: a frozen copy of the calendars; `mode`; `searchDayLimit` (default 3660); `zone`: the common
  *   time zone (the name Intl returns for the first calendar).
  * @throws RangeError `invalid-argument` (not an array of two or more distinct calendars made by this copy of the
@@ -1234,10 +1211,17 @@ export function checkCombineArguments<Kind extends string>(
   // The array passed is copied and frozen first, and only the copy is checked and used from here on (its length too;
   // changing the array after creation does not change the combination. decisions.md #4). A hole is validated as an
   // undefined element (forEach skips holes. decisions.md #6)
-  const list = Array.isArray(calendars) ? Object.freeze(Array.from(calendars)) : undefined;
+  const copied = new IssueCollector();
+  const list = (
+    Array.isArray(calendars)
+      ? copyArray(copied, "calendars", calendars, "invalid-argument")
+      : undefined
+  ) as Calendar<Kind>[] | undefined;
+  copied.throwFirstError();
   if (list === undefined || list.length < 2) {
     throw rangeError("invalid-argument", "calendars must be an array of two or more calendars");
   }
+  Object.freeze(list);
   list.forEach((c, i) => {
     if (!isOwned(c, "calendar"))
       throw rangeError("invalid-argument", `calendars[${i}] is not ${MADE_CALENDAR}`);
@@ -1251,7 +1235,7 @@ export function checkCombineArguments<Kind extends string>(
   const o = optionsObject(
     options,
     "combineCalendars options",
-    (v) => renameKeys("throw", ["combine"], "", v),
+    COMBINE_OPTION_KEYS,
     true,
     "invalid-option",
   );
@@ -1336,7 +1320,6 @@ export function combinedDayInfo<Kind extends string>(
     date,
     weekday: decided.weekday,
     open,
-    businessDay: open,
     reason: decided.reason,
   };
   if (decided.name !== undefined) result.name = decided.name;
@@ -1345,7 +1328,7 @@ export function combinedDayInfo<Kind extends string>(
   const holiday = results.find((r) => r.holiday !== undefined)?.holiday;
   if (holiday !== undefined) result.holiday = holiday;
   if (decided.shiftedFrom !== undefined) result.shiftedFrom = decided.shiftedFrom;
-  if (decided.optionPath !== undefined) result.optionPath = result.rulePath = decided.optionPath;
+  if (decided.optionPath !== undefined) result.optionPath = decided.optionPath;
   result.decidedBy = decidedBy;
   // When the inner calendar is a combined one, its own number goes before that path (length 1 when not nested)
   result.decidedByPath = Object.freeze([decidedBy, ...(decided.decidedByPath ?? [])]);
@@ -1408,7 +1391,6 @@ export function combineCalendars<Kind extends string = string>(
     [PARTS]: parts,
     isHoliday: (input) => holidayOn(input) !== undefined,
     holidayOn,
-    getHoliday: holidayOn,
     holidaysInYear: lastOf((year: number) =>
       mergeHolidayLists(list.map((c) => c.holidaysInYear(year))),
     ),
@@ -1445,8 +1427,6 @@ export interface CalendarFromScheduleOptions {
    * day (nextClosedDay, previousClosedDay) one with code: "no-closed-day"
    */
   readonly searchDayLimit?: number;
-  /** @deprecated Renamed to searchDayLimit in 0.30.0. Removed in 1.0.0 */
-  readonly maxSearchDays?: number;
 }
 
 /**
@@ -1483,7 +1463,7 @@ export function createCalendarFromSchedule<Value, Kind extends string = string>(
   const o = optionsObject(
     options,
     "createCalendarFromSchedule options",
-    (v) => renameKeys("throw", ["fromSchedule"], "", v),
+    FROM_SCHEDULE_OPTION_KEYS,
     false,
     "invalid-option",
   );
@@ -1524,15 +1504,3 @@ export function createCalendarFromSchedule<Value, Kind extends string = string>(
     searchDayLimit,
   );
 }
-
-/**
- * @deprecated Renamed to CombineCalendarsOptions in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type CombineOptions = CombineCalendarsOptions;
-
-/**
- * @deprecated Renamed to BusinessDayOnOrAfterOptions in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type BusinessDayOptions = BusinessDayOnOrAfterOptions;

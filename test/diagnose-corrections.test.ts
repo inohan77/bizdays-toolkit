@@ -125,8 +125,8 @@ test("0.32.10 C2: redundant の relatedPath は、その規則が決めていた
   ]);
   // After the removal the later rule is closedRecurringRules[0]
   const c = createCalendar(withoutReported(partly, ["closedRecurringRules[0]"]) as CalendarOptions);
-  assert.equal(c.dayInfoOn("2002-01-02").rulePath, "closedRecurringRules[0]");
-  assert.equal(c.dayInfoOn("2001-01-03").rulePath, "closedDates[0]");
+  assert.equal(c.dayInfoOn("2002-01-02").optionPath, "closedRecurringRules[0]");
+  assert.equal(c.dayInfoOn("2001-01-03").optionPath, "closedDates[0]");
   // With a rule counting the own business days, the scan range is judged without specific dates (the proviso of
   // decisions.md #31): the rule points to the rule that decides the same days outside the long date
   const countingCovered = {
@@ -154,7 +154,7 @@ test("0.32.10 C2: redundant の relatedPath は、その規則が決めていた
   const d = createCalendar(withoutReported(counting, ["closedDates[0]"]) as CalendarOptions);
   // After the removal the later date is closedDates[0]
   for (const date of ["2030-01-01", "2035-06-15", "2040-12-31"])
-    assert.equal(d.dayInfoOn(date).rulePath, "closedDates[0]");
+    assert.equal(d.dayInfoOn(date).optionPath, "closedDates[0]");
 });
 
 test("0.32.10 C3: redundant の調べた年は実際に比べた日を含み、数える規則の never-matches は範囲の外に続くとき調べた年を添える", () => {
@@ -163,7 +163,7 @@ test("0.32.10 C3: redundant の調べた年は実際に比べた日を含み、�
   // The 6th business day of a week is decided on 1955-01-08 (a month around the specific date): 1955 is named
   const early = { ...COUNTING, openDates: [{ from: "1955-01-02", to: "1955-01-05" }] };
   assert.equal(
-    createCalendar(early as CalendarOptions).dayInfoOn("1955-01-08").rulePath,
+    createCalendar(early as CalendarOptions).dayInfoOn("1955-01-08").optionPath,
     "openRecurringRules[1]",
   );
   assert.equal(
@@ -181,7 +181,7 @@ test("0.32.10 C3: redundant の調べた年は実際に比べた日を含み、�
   // years are named
   const late = { ...COUNTING, openDates: [{ from: "2099-12-30", to: "2100-01-05" }] };
   assert.equal(
-    createCalendar(late as CalendarOptions).dayInfoOn("2100-01-09").rulePath,
+    createCalendar(late as CalendarOptions).dayInfoOn("2100-01-09").optionPath,
     "openRecurringRules[1]",
   );
   assert.deepEqual(items(late), ["warning never-matches openRecurringRules[1]"]);

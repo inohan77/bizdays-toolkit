@@ -724,8 +724,12 @@ export const LEVELS: readonly Level[] = [
     base: () => ({ calendarId: "japanese" }),
     baseIsError: true,
     calls: {
+      // The date is written into the object of the form (a spread would copy only the own enumerable keys and
+      // drop the calendarId of the inherited forms)
       "calendar.civilOf": (o) =>
-        outcomeOf(() => calendar.civilOf({ year: 2026, month: 11, day: 20, ...o } as never)),
+        outcomeOf(() =>
+          calendar.civilOf(Object.assign(o, { year: 2026, month: 11, day: 20 }) as never),
+        ),
     },
   },
   {

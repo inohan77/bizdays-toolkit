@@ -12,13 +12,7 @@
  */
 
 import type { Holiday, HolidayProvider } from "../core/types.ts";
-import {
-  CONFIRMED_THROUGH,
-  DATA_VERSION,
-  createUkProvider,
-  withWelsh,
-  type UkHolidayKind,
-} from "./rules.ts";
+import { createUkProvider, withWelsh, type UkHolidayKind } from "./rules.ts";
 
 export type { KnownUkHolidayKey, KnownUkHolidayKind, UkHolidayKind } from "./rules.ts";
 
@@ -62,18 +56,3 @@ export const northernIreland: HolidayProvider<UkHolidayKind> = createUkProvider(
   "GB-NIR",
   "northern-ireland",
 );
-
-/**
- * Year and month of the reflected GOV.UK data.
- * @deprecated Deprecated in 0.12.0. Use the provider's property (england.dataVersion, ...; the same value for
- *   the four providers; docs/migration.md). Removed in 1.0.0
- * @public
- */
-export const dataVersion: string = DATA_VERSION;
-/**
- * The last year for which GOV.UK publishes dates (later years are predicted by rule, confirmed: false).
- * @deprecated Deprecated in 0.12.0. Use the provider's property (england.confirmedThrough, ...; the same value
- *   for the four providers; docs/migration.md). Removed in 1.0.0
- * @public
- */
-export const confirmedThrough: number = CONFIRMED_THROUGH;

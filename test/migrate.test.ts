@@ -42,17 +42,22 @@ test("migrateCalendarOptions: 旧名のキーと値を書き換え、位置は�
     "普通のオブジェクトは複製",
   );
   assert.ok(!Object.isFrozen(options));
+  // Apart from the unknown key, the rewritten options are the options written with the new names (0.35.0 does not
+  // read the old names, so the migration is the only way to read them)
+  const { custom: _custom, ...known } = options as Record<string, unknown>;
+  assert.deepEqual(known, {
+    holidayProvider: jp,
+    closedAnnualDates: [{ date: "12-31" }],
+    closedRecurringRules: [
+      { dayOfMonth: 25, holidayOverlapPolicy: "after-holiday" },
+      { holiday: true, kinds: ["regular"] },
+    ],
+  });
   assert.deepEqual(
-    diagnoseCalendar(options).filter((d) => d.code === "deprecated-option"),
+    diagnoseCalendar(known as never).filter((d) => d.severity === "error"),
     [],
   );
-  // The rewritten options give the same results as the old-name options
-  const before = createCalendar(stored as never);
-  const after = createCalendar(options);
-  assert.deepEqual(
-    after.daysBetween("2026-01-01", "2026-12-31"),
-    before.daysBetween("2026-01-01", "2026-12-31"),
-  );
+  assert.equal(createCalendar(known as never).isBusinessDay("2026-12-31"), false);
   // Applying it again changes nothing (options with new names only have empty changes)
   const again = migrateCalendarOptions(options);
   assert.deepEqual(again.changes, []);
@@ -101,13 +106,8 @@ test("移行: 旧名と新しい名前のどちらかが明示的な undefined �
       [{ path: "closedAnnual", from: "closedAnnual", to: "closedAnnualDates" }],
       label,
     );
-    // Read like creation: the results of the rewritten options equal the original ones and no old-name
-    // diagnostic is left
-    assert.equal(
-      createCalendar(out).isBusinessDay("2026-12-31"),
-      createCalendar(options as never).isBusinessDay("2026-12-31"),
-      label,
-    );
+    // The rewritten options are read with the new name: 12-31 is closed
+    assert.equal(createCalendar(out).isBusinessDay("2026-12-31"), false, label);
     assert.deepEqual(
       diagnoseCalendar(out).map((d) => d.code),
       [],

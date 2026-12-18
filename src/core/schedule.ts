@@ -16,18 +16,16 @@ import {
   type Weekday,
 } from "./date.ts";
 import {
-  checkUnknownKeys,
   describeValue,
   internalError,
   IssueCollector,
   rangeError,
-  withoutUndefined,
   type KnownErrorCode,
   isBizdaysError,
 } from "./errors.ts";
 import { isOptionsObject } from "./options.ts";
+import { copyArray, readKnown, readOptions, type Read } from "./boundary.ts";
 import { readNames } from "./names.ts";
-import { RENAMED_VALUES, renameKeys, renameValue, writtenKey } from "./renamed.ts";
 import {
   distinctTimeZones,
   instantToCivil,
@@ -43,7 +41,7 @@ import {
 } from "./input.ts";
 
 export type { CivilDateTimeParts } from "./input.ts";
-import { HOLIDAY_KEY_PATTERN, type Holiday, type HolidayProvider } from "./types.ts";
+import { HOLIDAY_KEY_PATTERN, HOLIDAY_KEYS, type Holiday, type HolidayProvider } from "./types.ts";
 import type { Calendar } from "./calendar.ts";
 
 // The last calendar date converted to or from a day number. One judgement asks for the day number and weekday
@@ -592,8 +590,6 @@ export type RecurringRule<Kind extends string = string> = (
 ) &
   EffectivePeriod & {
     readonly name?: string;
-    /** @deprecated Renamed to holidayOverlapPolicy in 0.30.0. Removed in 1.0.0 */
-    readonly onHolidayRule?: HolidayOverlapPolicy;
   };
 
 /**
@@ -607,8 +603,6 @@ export type ScheduleRecurringRule<Value, Kind extends string = string> = (
 ) &
   EffectivePeriod & {
     readonly name?: string;
-    /** @deprecated Renamed to holidayOverlapPolicy in 0.30.0. Removed in 1.0.0 */
-    readonly onHolidayRule?: HolidayOverlapPolicy;
     readonly value: Value;
   };
 
@@ -666,12 +660,6 @@ export interface ScheduleDateRange<Value> {
 export interface HolidaySourceOptions<Kind extends string = string> {
   /** Holiday providers (e.g. jp). Several form a union */
   readonly holidayProvider?: HolidayProvider<Kind> | readonly HolidayProvider<Kind>[];
-  /** @deprecated Renamed to holidayProvider in 0.30.0. Removed in 1.0.0 */
-  readonly holidays?: HolidayProvider<Kind> | readonly HolidayProvider<Kind>[];
-  /** @deprecated Renamed to outOfRangePolicy in 0.30.0. Removed in 1.0.0 */
-  readonly outOfRange?: "throw" | "ignore";
-  /** @deprecated Renamed to unconfirmedHolidayPolicy in 0.30.0. Removed in 1.0.0 */
-  readonly unconfirmedHolidays?: "accept" | "throw";
   /**
    * Time zone in which date-time inputs (Date, strings with an offset, ...) are converted to a calendar date.
    * When omitted, the time zone of the holiday provider, or "UTC" without a provider. When written, it takes
@@ -717,12 +705,6 @@ export interface ScheduleOptions<
   readonly recurringRules?: readonly ScheduleRecurringRule<Value, Kind>[];
   /** Values for annual month-days */
   readonly annualDates?: readonly (ScheduleAnnualDate<Value> | ScheduleAnnualRange<Value>)[];
-  /** @deprecated Renamed to holidayPolicy in 0.30.0 (the value "weekday" is "ignore"). Removed in 1.0.0 */
-  readonly holiday?: ScheduleHolidayPolicy<Value> | "weekday";
-  /** @deprecated Renamed to recurringRules in 0.30.0. Removed in 1.0.0 */
-  readonly recurring?: readonly ScheduleRecurringRule<Value, Kind>[];
-  /** @deprecated Renamed to annualDates in 0.30.0. Removed in 1.0.0 */
-  readonly annual?: readonly (ScheduleAnnualDate<Value> | ScheduleAnnualRange<Value>)[];
   /** Values for specific dates */
   readonly dates?: readonly (ScheduleSpecificDate<Value> | ScheduleDateRange<Value>)[];
 }
@@ -762,12 +744,9 @@ export interface ScheduleDayInfo<Value, Kind extends string = string> {
   /**
    * Position in the options of the rule that decided the value (the same form as `path` of the diagnostics,
    * e.g. "recurringRules[0]"). Present only on days decided by dates, annualDates or recurringRules (including
-   * the day a rule moved to); absent on days decided by a holiday or a weekday.
-   * Options written with the old key names also return the position under the new names
+   * the day a rule moved to); absent on days decided by a holiday or a weekday
    */
   readonly optionPath?: string;
-  /** @deprecated Renamed to optionPath in 0.30.0 (same value). Removed in 1.0.0 */
-  readonly rulePath?: string;
 }
 
 /**
@@ -795,10 +774,6 @@ export interface HolidayLookup<Kind extends string = string> {
    * summary of the member calendars: "throw" when any is "throw". decisions.md #17)
    */
   readonly unconfirmedHolidayPolicy: "accept" | "throw";
-  /** @deprecated Renamed to outOfRangePolicy in 0.30.0 (same value). Removed in 1.0.0 */
-  readonly outOfRange: "throw" | "ignore";
-  /** @deprecated Renamed to unconfirmedHolidayPolicy in 0.30.0 (same value). Removed in 1.0.0 */
-  readonly unconfirmedHolidays: "accept" | "throw";
 
   /**
    * Converts a date input to the calendar date in this object's time zone.
@@ -851,10 +826,6 @@ export interface HolidayLookup<Kind extends string = string> {
    */
   holidayOn(input: DateInput): Holiday<Kind> | undefined;
   /**
-   * @deprecated Renamed to `holidayOn` in 0.30.0 (same behaviour). Removed in 1.0.0.
-   */
-  getHoliday(input: DateInput): Holiday<Kind> | undefined;
-  /**
    * The holidays of a year.
    * @param year - Integer from 1000 to 9999.
    * @returns A frozen array sorted by date; on a date with several providers' holidays, the first provider's.
@@ -869,7 +840,7 @@ export interface HolidayLookup<Kind extends string = string> {
    * @param to - Last day (inclusive).
    * @returns A frozen array sorted by date.
    * @throws RangeError `invalid-range` when `from` is after `to`; otherwise as {@link HolidayLookup.holidaysInYear}
-   *   for every year of the period.
+   *   for every year of the period; the errors of {@link HolidayLookup.dateOf} for an input.
    */
   holidaysBetween(from: DateInput, to: DateInput): readonly Holiday<Kind>[];
 }
@@ -899,10 +870,6 @@ export interface Schedule<Value, Kind extends string = string> extends HolidayLo
    *   policy is "throw".
    */
   dayInfoOn(input: DateInput): ScheduleDayInfo<Value, Kind>;
-  /**
-   * @deprecated Renamed to `dayInfoOn` in 0.30.0 (same behaviour). Removed in 1.0.0.
-   */
-  dayInfo(input: DateInput): ScheduleDayInfo<Value, Kind>;
   /**
    * The value and deciding rule of every day of a period.
    * @param from - First day.
@@ -1080,6 +1047,24 @@ export type RuleValueOf<Value> = (
 ) => { readonly value: Value } | undefined;
 
 /**
+ * Reads an element of the specific dates or the annual dates: a string (when `allowString`) is the record
+ * `{ date }`; an object is read at the boundary (its `value` is kept by `in`).
+ * @returns The record; undefined when the element is neither (no error is recorded).
+ * @internal
+ */
+export function elementOf(
+  c: IssueCollector,
+  path: string,
+  raw: unknown,
+  allowString: boolean,
+  keys: readonly string[],
+): Read | undefined {
+  if (allowString && typeof raw === "string") return { date: raw };
+  if (!isObject(raw)) return undefined;
+  return readKnown(c, path, raw, keys, "invalid-option", ["value"]);
+}
+
+/**
  * Validates and compiles specific dates.
  * @param c - Receives the problems.
  * @param path - Position of the array (e.g. "closedDates").
@@ -1101,7 +1086,7 @@ export function compileDateRules<Value>(
   allowString: boolean,
   /**
    * Whether `value` of an element is a known key (true for schedules; false for calendars, where writing it is
-   * unknown-option in the diagnostics)
+   * an unknown key)
    */
   valueKey: boolean,
 ): DateRule<Value>[] {
@@ -1110,12 +1095,14 @@ export function compileDateRules<Value>(
     c.error("invalid-option", path, "must be an array");
     return [];
   }
+  const list = copyArray(c, path, entries, "invalid-option");
+  if (list === undefined) return [];
   const rules: DateRule<Value>[] = [];
-  // A hole is validated as an undefined element (forEach skips holes. decisions.md #6)
-  Array.from(entries as unknown[]).forEach((raw: unknown, i) => {
+  // A hole is validated as an undefined element (decisions.md #6)
+  list.forEach((raw: unknown, i) => {
     const p = `${path}[${i}]`;
-    const entry: unknown = allowString && typeof raw === "string" ? { date: raw } : raw;
-    if (!isObject(entry)) {
+    const entry = elementOf(c, p, raw, allowString, valueKey ? DATE_KEYS_WITH_VALUE : DATE_KEYS);
+    if (entry === undefined) {
       c.error(
         "invalid-option",
         p,
@@ -1125,28 +1112,23 @@ export function compileDateRules<Value>(
     }
     const got = valueOf(entry, p);
     const name = checkName(c, p, entry["name"]);
-    // An explicit undefined in the properties that tell the two shapes apart (date; from and to) equals omission.
-    // An undefined in other properties equals omission when read, and stays for the unknown-key check
-    const defined = withoutUndefined(entry, DATE_SHAPE_KEYS);
     // Writing both a single day (date) and a period (from, to) throws: either choice could misread the intent
     // (decisions.md #8)
-    if ("date" in defined && ("from" in defined || "to" in defined)) {
+    if ("date" in entry && ("from" in entry || "to" in entry)) {
       c.error("invalid-option", p, 'cannot have both "date" and "from"/"to"');
       return;
     }
-    if ("date" in defined) {
-      checkUnknownKeys(c, p, defined, ["date", "name", ...(valueKey ? ["value"] : [])]);
+    if ("date" in entry) {
       const n = checkDate(c, `${p}.date`, entry["date"]);
       if (n !== undefined && got !== undefined)
         rules.push({ path: p, from: n, to: n, value: got.value, name });
       return;
     }
-    if (!("from" in defined) || !("to" in defined)) {
+    if (!("from" in entry) || !("to" in entry)) {
       c.error("invalid-option", p, 'must have "date" or both "from" and "to"');
       return;
     }
-    checkUnknownKeys(c, p, defined, ["from", "to", "name", ...(valueKey ? ["value"] : [])]);
-    // The checked strings are used in the message (the entry is not read again for it)
+    // The checked strings are used in the message
     const fromText = entry["from"];
     const toText = entry["to"];
     const from = checkDate(c, `${p}.from`, fromText);
@@ -1185,7 +1167,7 @@ export function compileAnnualRules<Value>(
   allowString: boolean,
   /**
    * Whether `value` of an element is a known key (true for schedules; false for calendars, where writing it is
-   * unknown-option in the diagnostics)
+   * an unknown key)
    */
   valueKey: boolean,
 ): AnnualRule<Value>[] {
@@ -1194,12 +1176,20 @@ export function compileAnnualRules<Value>(
     c.error("invalid-option", path, "must be an array");
     return [];
   }
+  const list = copyArray(c, path, entries, "invalid-option");
+  if (list === undefined) return [];
   const rules: AnnualRule<Value>[] = [];
-  // A hole is validated as an undefined element (forEach skips holes. decisions.md #6)
-  Array.from(entries as unknown[]).forEach((raw: unknown, i) => {
+  // A hole is validated as an undefined element (decisions.md #6)
+  list.forEach((raw: unknown, i) => {
     const p = `${path}[${i}]`;
-    const entry: unknown = allowString && typeof raw === "string" ? { date: raw } : raw;
-    if (!isObject(entry)) {
+    const entry = elementOf(
+      c,
+      p,
+      raw,
+      allowString,
+      valueKey ? ANNUAL_KEYS_WITH_VALUE : ANNUAL_KEYS,
+    );
+    if (entry === undefined) {
       c.error(
         "invalid-option",
         p,
@@ -1210,39 +1200,23 @@ export function compileAnnualRules<Value>(
     const got = valueOf(entry, p);
     const name = checkName(c, p, entry["name"]);
     const period = checkPeriod(c, p, entry);
-    // An explicit undefined in the properties that tell the two shapes apart (date; from and to) equals omission.
-    // An undefined in other properties equals omission when read, and stays for the unknown-key check
-    const defined = withoutUndefined(entry, DATE_SHAPE_KEYS);
     // Writing both a single day (date) and a period (from, to) throws: either choice could misread the intent
     // (decisions.md #8)
-    if ("date" in defined && ("from" in defined || "to" in defined)) {
+    if ("date" in entry && ("from" in entry || "to" in entry)) {
       c.error("invalid-option", p, 'cannot have both "date" and "from"/"to"');
       return;
     }
-    if ("date" in defined) {
-      checkUnknownKeys(c, p, defined, [
-        "date",
-        "name",
-        ...(valueKey ? ["value"] : []),
-        ...PERIOD_KEYS,
-      ]);
+    if ("date" in entry) {
       const md = checkMonthDay(c, `${p}.date`, entry["date"]);
       if (md !== undefined && got !== undefined && period) {
         rules.push({ path: p, from: md, to: md, value: got.value, name, ...period });
       }
       return;
     }
-    if (!("from" in defined) || !("to" in defined)) {
+    if (!("from" in entry) || !("to" in entry)) {
       c.error("invalid-option", p, 'must have "date" or both "from" and "to"');
       return;
     }
-    checkUnknownKeys(c, p, defined, [
-      "from",
-      "to",
-      "name",
-      ...(valueKey ? ["value"] : []),
-      ...PERIOD_KEYS,
-    ]);
     const from = checkMonthDay(c, `${p}.from`, entry["from"]);
     const to = checkMonthDay(c, `${p}.to`, entry["to"]);
     if (from !== undefined && to !== undefined && got !== undefined && period) {
@@ -1296,11 +1270,6 @@ export interface RecurringRuleCompiled<Value> extends CompiledPeriod {
   readonly holiday: boolean;
   /** Kinds that filter a holiday, day-after or day-before rule (null means every holiday) */
   readonly kinds: ReadonlySet<string> | null;
-  /**
-   * Whether the old name "national" in kinds also matches holidays of kind "regular" returned by the Japanese
-   * provider (docs/decisions.md #10)
-   */
-  readonly nationalOfJp: boolean;
   /** Keys that filter a holiday, day-after or day-before rule (null means every holiday) */
   readonly keys: ReadonlySet<string> | null;
   /** Weekdays that filter a holiday, day-after or day-before rule (null means every weekday) */
@@ -2095,16 +2064,15 @@ export function checkSkipWeekdays(
 
 /**
  * Validates and compiles one entry of recurring rules. The checks run in a fixed order (the order of the
- * reported problems): renamed and unknown keys, kinds "national", value, name, exactly one pattern key (stops
+ * reported problems): unknown keys, kinds "national", value, name, exactly one pattern key (stops
  * there otherwise), the pattern, the filters, holidayOverlapPolicy, skipWeekdays, the effective period.
  * @param c - Receives the problems.
- * @param p - Position of the entry under its new name.
- * @param written - Position as the user wrote it (old key name).
+ * @param p - Position of the entry.
  * @param rawEntry - The entry.
  * @param valueOf - Extracts the value of the entry.
  * @param keys - Known keys of an entry.
  * @param context - "calendar" or "schedule".
- * @param jp - How the Japanese provider is used.
+ * @param jp - Whether a provider with ID "JP" is used ("national" in `kinds` is an error).
  * @returns The frozen compiled rule, or undefined when the entry is not an object or a check of the pattern,
  *   filters, policy, skipWeekdays, period or value failed (a wrong `name` alone still returns the rule; the
  *   error is in the collector).
@@ -2114,24 +2082,27 @@ export function checkSkipWeekdays(
 export function compileRecurringRule<Value>(
   c: IssueCollector,
   p: string,
-  written: string,
   rawEntry: unknown,
   valueOf: RuleValueOf<Value>,
   keys: readonly string[],
   context: "calendar" | "schedule",
-  jp: JpUsage,
+  jp: boolean,
 ): RecurringRuleCompiled<Value> | undefined {
   if (!isObject(rawEntry)) {
     c.error("invalid-option", p, "must be an object");
     return undefined;
   }
-  const renamedEntry = renameKeys(c, ["rule"], written, rawEntry);
-  checkUnknownKeys(c, p, renamedEntry, keys);
-  const entry = withoutUndefined(renamedEntry);
-  // kinds is copied once: the old value "national" is found in the same copy that becomes the set of the rule
-  if (Array.isArray(entry["kinds"])) entry["kinds"] = Array.from(entry["kinds"] as unknown[]);
-  const nationalOfJp =
-    jp !== "none" && reportNational(c, `${written}.kinds`, entry["kinds"], jp === "mixed");
+  const entry = readKnown(c, p, rawEntry, keys, "invalid-option", ["value"]);
+  // The arrays of the rule are copied once here; the checks below use the copies
+  for (const key of RULE_ARRAY_KEYS) {
+    const v = entry[key];
+    if (Array.isArray(v)) {
+      const copy = copyArray(c, `${p}.${key}`, v, "invalid-option");
+      if (copy === undefined) return undefined;
+      entry[key] = copy;
+    }
+  }
+  if (jp) rejectNational(c, `${p}.kinds`, entry["kinds"]);
   const got = valueOf(entry, p);
   const name = checkName(c, p, entry["name"]);
   const shape = ruleShapeOf(entry);
@@ -2169,7 +2140,6 @@ export function compileRecurringRule<Value>(
     dayBeforeHoliday: shape.before,
     holiday: shape.holiday,
     kinds: draft.kinds,
-    nationalOfJp,
     keys: draft.keys,
     weekdays: draft.weekdays,
     months: draft.months,
@@ -2183,14 +2153,13 @@ export function compileRecurringRule<Value>(
 /**
  * Validates and compiles recurring rules.
  * @param c - Receives the problems.
- * @param path - Position of the array under its new name.
+ * @param path - Position of the array.
  * @param entries - undefined or an array of rule objects.
  * @param valueOf - Extracts the value of an entry.
  * @param keys - Known keys of an entry.
  * @param context - "calendar" (a `calendar` basis is not allowed) or "schedule" (nth-business-day rules require
  *   `calendar`).
- * @param writtenPath - Position as the user wrote it (old key name), for deprecation warnings.
- * @param jp - How the Japanese provider is used; decides the handling of kinds "national".
+ * @param jp - Whether a provider with ID "JP" is used ("national" in `kinds` is an error).
  * @returns One compiled rule per valid entry ({@link compileRecurringRule}), in array order. An entry must have
  *   exactly one of weekday, dayOfMonth, businessDayOfMonth, businessDayOfWeek, dayAfterHoliday,
  *   dayBeforeHoliday, holiday or cycle; the other keys are accepted only with the shapes named in their error
@@ -2205,27 +2174,19 @@ export function compileRecurringRules<Value>(
   valueOf: RuleValueOf<Value>,
   keys: readonly string[],
   context: "calendar" | "schedule",
-  writtenPath: string = path,
-  jp: JpUsage = "none",
+  jp = false,
 ): RecurringRuleCompiled<Value>[] {
   if (entries === undefined) return [];
   if (!Array.isArray(entries)) {
     c.error("invalid-option", path, "must be an array");
     return [];
   }
+  const list = copyArray(c, path, entries, "invalid-option");
+  if (list === undefined) return [];
   const rules: RecurringRuleCompiled<Value>[] = [];
-  // A hole is validated as an undefined element (forEach skips holes. decisions.md #6)
-  Array.from(entries as unknown[]).forEach((rawEntry: unknown, i) => {
-    const rule = compileRecurringRule(
-      c,
-      `${path}[${i}]`,
-      `${writtenPath}[${i}]`,
-      rawEntry,
-      valueOf,
-      keys,
-      context,
-      jp,
-    );
+  // A hole is validated as an undefined element (decisions.md #6)
+  list.forEach((rawEntry: unknown, i) => {
+    const rule = compileRecurringRule(c, `${path}[${i}]`, rawEntry, valueOf, keys, context, jp);
     if (rule) rules.push(rule);
   });
   return rules;
@@ -2238,9 +2199,6 @@ export function compileRecurringRules<Value>(
  */
 export type HolidayOf = (date: DateString) => Holiday<string> | undefined;
 
-/** @internal Whether the holiday of the day (as returned by HolidayOf) comes from a provider whose ID is "JP" */
-export type FromJp = (date: DateString) => boolean;
-
 /**
  * Whether the shape of a recurring rule matches a date. The effective period is not considered.
  * @param rule - A compiled rule.
@@ -2248,7 +2206,6 @@ export type FromJp = (date: DateString) => boolean;
  * @param holidayOf - Holiday lookup; without it, holiday-based rules never match.
  * @param basis - Counting basis used when the rule has none of its own; without either, nth-business-day rules never
  *   match.
- * @param fromJp - Whether the holiday on a date comes from the "JP" provider (for kinds "national").
  * @returns true when the date is in the rule's months and: the nth business day of its month or week (positive or
  *   negative index); a holiday, or the first non-holiday day after or before a run of holidays (and skipWeekdays),
  *   whose nearest holiday passes kinds and keys; a position of the day cycle; the weekday with its nth or interval;
@@ -2262,7 +2219,6 @@ export function matchPattern(
   date: DateString,
   holidayOf?: HolidayOf,
   basis?: BasisOfMonth,
-  fromJp?: FromJp,
 ): boolean {
   const { year, month, day } = parseDate(date);
   if (rule.months && !rule.months.has(month)) return false;
@@ -2295,9 +2251,7 @@ export function matchPattern(
     if (holidayOf === undefined) return false;
     if (rule.weekdays && !rule.weekdays.has(weekdayOfDate(date))) return false;
     const selected = (h: Holiday<string>): boolean =>
-      (rule.kinds === null ||
-        rule.kinds.has(h.kind) ||
-        (rule.nationalOfJp && h.kind === "regular" && fromJp?.(h.date) === true)) &&
+      (rule.kinds === null || rule.kinds.has(h.kind)) &&
       (rule.keys === null || (h.key !== undefined && rule.keys.has(h.key)));
     if (rule.holiday) {
       const h = holidayOf(date);
@@ -2343,9 +2297,8 @@ export function matchRecurring(
   date: DateString,
   holidayOf: HolidayOf,
   basis?: BasisOfMonth,
-  fromJp?: FromJp,
 ): boolean {
-  return inPeriod(rule, dayNumberOf(date)) && matchPattern(rule, date, holidayOf, basis, fromJp);
+  return inPeriod(rule, dayNumberOf(date)) && matchPattern(rule, date, holidayOf, basis);
 }
 
 /**
@@ -2494,59 +2447,39 @@ export interface HolidaySource<Kind extends string> {
 }
 
 /**
- * @internal How the Japanese holiday provider (ID "JP", wrapped ones included) is used (decides the handling of
- * the old name "national" in kinds). "mixed" means options that use it together with providers of other IDs
- */
-export type JpUsage = "none" | "only" | "mixed";
-
-/**
- * Records a `deprecated-option` warning for every "national" in `kinds` (renamed to "regular" for the Japanese
- * provider in 0.30.0). The value is not rewritten.
- * @param c - Receives the warnings.
+ * Records an `invalid-option` error for every "national" in `kinds` of options that use a provider with ID "JP".
+ * The Japanese provider has no holiday of kind "national" (its national holidays are "regular"), and `kinds` is a
+ * free string, so a rule with "national" would match no holiday without an error.
+ * @param c - Receives the errors.
  * @param path - Position of `kinds`.
- * @param kinds - The value as written.
- * @param mixed - true when other providers are used with the Japanese one (the warning is marked for a longer
- *   message).
- * @returns Whether "national" was found.
+ * @param kinds - The copy of `kinds` (any value; a value that is not an array is checked elsewhere).
  * @internal
  * @see decisions.md #10
  */
-export function reportNational(
-  c: IssueCollector,
-  path: string,
-  kinds: unknown,
-  mixed: boolean,
-): boolean {
-  if (!Array.isArray(kinds)) return false;
-  const { from, to } = RENAMED_VALUES.find((r) => r.key === "kinds")!;
-  let found = false;
+export function rejectNational(c: IssueCollector, path: string, kinds: unknown): void {
+  if (!Array.isArray(kinds)) return;
   kinds.forEach((v, i) => {
-    if (v !== from) return;
-    found = true;
-    c.issues.push({
-      severity: "warning",
-      code: "deprecated-option",
-      path: `${path}[${i}]`,
-      message: `"${from}" was renamed to "${to}" in 0.30.0`,
-      ...(mixed ? { nationalInUnion: true } : {}),
-    });
+    if (v === "national")
+      c.error(
+        "invalid-option",
+        `${path}[${i}]`,
+        'the provider with ID "JP" has no holiday of kind "national" (its national holidays are "regular")',
+      );
   });
-  return found;
 }
 
 /**
- * How the provider with ID "JP" is used: "none", "only" (every provider is "JP") or "mixed".
+ * Whether the options use a provider whose ID is "JP" (wrapped ones included).
  * @internal
  */
-export function jpUsage(source: HolidaySource<string>): JpUsage {
-  const jp = source.providers.filter((p) => p.id === "JP").length;
-  return jp === 0 ? "none" : jp === source.providers.length ? "only" : "mixed";
+export function hasJpProvider(source: HolidaySource<string>): boolean {
+  return source.providers.some((p) => p.id === "JP");
 }
 
 /**
  * Validates the provider and time zone options.
  * @param c - Receives the problems.
- * @param options - Options with renamed keys already read and undefined properties removed.
+ * @param options - The options read at the boundary (no property for an omitted or undefined value).
  * @returns Providers (a provider object given twice is kept once; `providerIndexes` holds the positions as written),
  *   the time zone (the `timeZone` option; otherwise the providers' common zone, "UTC" without providers; providers in
  *   different zones are a `time-zone-conflict`), outOfRangePolicy (default "throw") and unconfirmedHolidayPolicy
@@ -2559,10 +2492,15 @@ export function compileHolidaySource<Kind extends string>(
   options: Record<string, unknown>,
 ): HolidaySource<Kind> {
   const raw = options["holidayProvider"];
-  const list: unknown[] = raw === undefined ? [] : Array.isArray(raw) ? raw : [raw];
+  const list: unknown[] =
+    raw === undefined
+      ? []
+      : Array.isArray(raw)
+        ? (copyArray(c, "holidayProvider", raw, "invalid-option") ?? [])
+        : [raw];
   const providers: ProviderRecord<Kind>[] = [];
   const providerIndexes: number[] = [];
-  Array.from(list).forEach((p, i) => {
+  list.forEach((p, i) => {
     const path = Array.isArray(raw) ? `holidayProvider[${i}]` : "holidayProvider";
     // The same provider object is counted once (decisions.md #24)
     if (providers.some((r) => r.provider === p)) return;
@@ -2655,6 +2593,9 @@ export interface ProviderDataProblem {
   readonly remembered: boolean;
 }
 
+/** @internal The most holidays a provider may return for one year (one per day) */
+export const MAX_HOLIDAYS_IN_YEAR = 366;
+
 /**
  * Calls a provider for a year and validates what it returns. A decision of this library is returned, not thrown, so
  * that nothing thrown elsewhere (by another calendar that the provider uses, or a stack overflow) can be taken for it.
@@ -2686,11 +2627,36 @@ export function loadProviderYear<Kind extends string>(
   try {
     const list: unknown = callProvider(provider, year);
     if (!Array.isArray(list)) fail("holidaysInYear must return an array", true);
+    // The array is read at the boundary: its length once, then every index once (a hole is an undefined item)
+    const length: unknown = (list as unknown[]).length;
+    if (typeof length !== "number" || !Number.isInteger(length) || length < 0)
+      fail("holidaysInYear must return an array whose length is a non-negative integer", true);
+    if ((length as number) > MAX_HOLIDAYS_IN_YEAR)
+      fail(
+        `holidaysInYear must return at most ${MAX_HOLIDAYS_IN_YEAR} holidays (got ${length as number})`,
+        true,
+      );
+    const items: unknown[] = [];
+    for (let i = 0; i < (length as number); i++) items.push((list as unknown[])[i]);
     const seen = new Set<string>();
-    // A hole in an array is checked as one entry too (map skips holes)
-    return Array.from(list as unknown[], (h: unknown, i) => {
-      if (!isObject(h)) fail(`item ${i} is not an object`, true);
-      const { date, name, nameEn, kind, confirmed } = h;
+    return items.map((item: unknown, i) => {
+      if (!isObject(item)) fail(`item ${i} is not an object`, true);
+      // An unknown key is an error, and its value is not read (basic design, principle 5)
+      const unknown = Object.keys(item).find((k) => !HOLIDAY_KEYS.includes(k));
+      if (unknown !== undefined)
+        fail(`item ${i} has an unknown key ${JSON.stringify(unknown)}`, true);
+      // Each known key once, by an ordinary read (inherited included), straight into a variable: this runs for every
+      // holiday of every year a calendar loads, and building a record of the keys first (readKeys) made creating a
+      // calendar with the Japanese provider and judging a few days about 1.5 times slower than 0.34.2 on the
+      // implementer's machine
+      const holidayItem = item as Readonly<Record<string, unknown>>;
+      const date = holidayItem["date"];
+      const name = holidayItem["name"];
+      const nameEn = holidayItem["nameEn"];
+      const kind = holidayItem["kind"];
+      const confirmed = holidayItem["confirmed"];
+      const names = holidayItem["names"];
+      const key = holidayItem["key"];
       if (!isValidDate(date) || parseDate(date).year !== year) {
         fail(`item ${i} has an invalid date ${describeValue(date)}`, true);
       }
@@ -2710,7 +2676,6 @@ export function loadProviderYear<Kind extends string>(
         confirmed,
       };
       // names and key are read once each, like the other members (decisions.md #4)
-      const names = h["names"];
       if (names !== undefined) {
         const read = readNames(names);
         // Not remembered, whatever the problem of names: the check asks Intl for the language tags, and an error of Intl
@@ -2718,7 +2683,6 @@ export function loadProviderYear<Kind extends string>(
         if (typeof read === "string") fail(`item ${i} (${date}) names: ${read}`, false);
         holiday.names = Object.freeze(Object.fromEntries(read));
       }
-      const key = h["key"];
       if (key !== undefined) {
         if (typeof key !== "string" || !HOLIDAY_KEY_PATTERN.test(key)) {
           fail(
@@ -2754,8 +2718,8 @@ export type ProviderMemo<Kind extends string> = Map<number, readonly Holiday<Kin
  *   returned by {@link loadProviderYear} for this call is remembered, and only when it is marked `remembered`. Nothing
  *   else is: what a provider's code threw (another calendar's error passed on by the provider included), a stack
  *   overflow, a decision that asked Intl. The provider is called again the next time.
- * @returns `map`: holidays by date (on a shared date the provider passed first wins); `jpDates`: the dates whose
- *   remaining holiday comes from a provider whose ID is "JP"; `sources`: the provider of each remaining holiday
+ * @returns `map`: holidays by date (on a shared date the provider passed first wins); `sources`: the provider of
+ *   each remaining holiday
  *   (so that an error about it does not call the providers again; decisions.md #24).
  * @throws RangeError `out-of-range` when the year is outside a provider's supported years and the policy is
  *   "throw", before any provider is called (with "ignore" that provider is skipped); `invalid-provider-data`; what a
@@ -2769,7 +2733,6 @@ export function mergeProviderYear<Kind extends string>(
   memo: ProviderMemo<Kind>,
 ): {
   map: Map<DateString, Holiday<Kind>>;
-  jpDates: Set<DateString>;
   sources: Map<DateString, ProviderRecord<Kind>>;
 } {
   const outside = (p: ProviderRecord<Kind>): boolean =>
@@ -2783,7 +2746,6 @@ export function mergeProviderYear<Kind extends string>(
     );
   }
   const map = new Map<DateString, Holiday<Kind>>();
-  const jpDates = new Set<DateString>();
   const sources = new Map<DateString, ProviderRecord<Kind>>();
   providers.forEach((provider, i) => {
     if (outside(provider)) return;
@@ -2804,10 +2766,9 @@ export function mergeProviderYear<Kind extends string>(
       if (map.has(h.date)) continue;
       map.set(h.date, h);
       sources.set(h.date, provider);
-      if (provider.id === "JP") jpDates.add(h.date);
     }
   });
-  return { map, jpDates, sources };
+  return { map, sources };
 }
 
 /**
@@ -2838,7 +2799,7 @@ export function unconfirmedHolidayError<Kind extends string>(
  * Creates the holiday lookup and time zone conversion shared by schedules and calendars.
  * @param source - Validated providers, time zone and policies.
  * @returns The HolidayLookup members, plus `holidayOfDate(date, allowUnconfirmed)` (the internal lookup by date
- *   string) and `fromJp(date)`. Provider data is loaded and validated once per year and cached.
+ *   string). Provider data is loaded and validated once per year and cached.
  * @internal
  */
 export function createHolidayLookup<Kind extends string>(
@@ -2849,7 +2810,6 @@ export function createHolidayLookup<Kind extends string>(
    * judgement whose result does not depend on holidays)
    */
   holidayOfDate(date: DateString, allowUnconfirmed?: boolean): Holiday<Kind> | undefined;
-  fromJp: FromJp;
 } {
   const { providers, timeZone, outOfRangePolicy, unconfirmedHolidayPolicy } = source;
   const yearCache = new Map<number, Map<DateString, Holiday<Kind>>>();
@@ -2857,11 +2817,6 @@ export function createHolidayLookup<Kind extends string>(
   const sourceCache = new Map<number, Map<DateString, ProviderRecord<Kind>>>();
   /** Per provider, what was found for a year whose merged holidays are not in yearCache yet */
   const memo: ProviderMemo<Kind> = providers.map(() => new Map());
-  /**
-   * Per year, the dates whose remaining holiday comes from a provider whose ID is "JP" (when several providers
-   * have a holiday on the same day, the earlier provider's holiday remains)
-   */
-  const jpCache = new Map<number, Set<DateString>>();
 
   /**
    * Holidays of a year by date, loaded from every provider on first use. On a shared date the earlier provider wins.
@@ -2875,7 +2830,6 @@ export function createHolidayLookup<Kind extends string>(
       map = merged.map;
       // yearCache is the way in, so it is written last: a failure in between (a stack overflow) leaves the year
       // unread rather than read without its sources (decisions.md #24)
-      jpCache.set(year, merged.jpDates);
       sourceCache.set(year, merged.sources);
       yearCache.set(year, map);
       for (const m of memo) m.delete(year);
@@ -2933,10 +2887,7 @@ export function createHolidayLookup<Kind extends string>(
     providers: source.shown ?? Object.freeze(providers.map((p) => p.provider)),
     outOfRangePolicy,
     unconfirmedHolidayPolicy,
-    outOfRange: outOfRangePolicy,
-    unconfirmedHolidays: unconfirmedHolidayPolicy,
     holidayOfDate,
-    fromJp: (date) => jpCache.get(parseDate(date).year)?.has(date) === true,
     dateOf,
     civilOf: ((input: DateInput) =>
       toDateTimeParts(input, timeZone)) as HolidayLookup<Kind>["civilOf"],
@@ -2951,7 +2902,6 @@ export function createHolidayLookup<Kind extends string>(
     },
     isHoliday: (input) => holidayOfDate(dateOf(input)) !== undefined,
     holidayOn: (input) => holidayOfDate(dateOf(input)),
-    getHoliday: (input) => holidayOfDate(dateOf(input)),
     holidaysInYear,
     holidaysBetween(from, to) {
       const a = dateOf(from);
@@ -2986,8 +2936,8 @@ export interface CompiledScheduleOptions<Value, Kind extends string> extends Com
   Kind
 > {
   /**
-   * Whether `holidayPolicy` is written (also under its old name; an explicit undefined is the same as omitting it),
-   * as read in the copy of the options (the diagnostics tell an omitted policy from "ignore")
+   * Whether `holidayPolicy` is written (an explicit undefined is the same as omitting it), as read in the copy of the
+   * options (the diagnostics tell an omitted policy from "ignore")
    */
   readonly holidayPolicyWritten: boolean;
 }
@@ -3006,9 +2956,15 @@ export const SCHEDULE_OPTION_KEYS = [
 ];
 /** Properties that tell apart the two shapes of specific dates and annual month-days ({ date } and { from, to }) */
 const DATE_SHAPE_KEYS = ["date", "from", "to"];
+/** @internal Keys of an element of the specific dates (without and with `value`) */
+export const DATE_KEYS = [...DATE_SHAPE_KEYS, "name"];
+export const DATE_KEYS_WITH_VALUE = [...DATE_KEYS, "value"];
 
 /** @internal Keys of an effective period */
 export const PERIOD_KEYS = ["effectiveFrom", "effectiveTo"];
+/** @internal Keys of an element of the annual dates (without and with `value`) */
+export const ANNUAL_KEYS = [...DATE_KEYS, ...PERIOD_KEYS];
+export const ANNUAL_KEYS_WITH_VALUE = [...ANNUAL_KEYS, "value"];
 /** @internal Keys of a recurring rule */
 export const RECURRING_RULE_KEYS = [
   "weekday",
@@ -3035,6 +2991,12 @@ export const RECURRING_RULE_KEYS = [
   ...PERIOD_KEYS,
 ];
 
+/** Keys of a recurring rule whose value can be an array (copied at the boundary; not `calendar` or `value`) */
+const RULE_ARRAY_KEYS = RECURRING_RULE_KEYS.filter((k) => k !== "calendar");
+
+/** @internal Keys of holidayPolicy written as an object */
+export const HOLIDAY_POLICY_KEYS = ["sameAs", "value"];
+
 /**
  * Validates schedule options and compiles them.
  * @param c - Receives every problem found.
@@ -3053,52 +3015,42 @@ export function compileScheduleOptions<Value, Kind extends string>(
     c.error("invalid-option", "", "options must be an object");
     return undefined;
   }
-  const written = options;
-  const renamed = renameKeys(c, ["source", "schedule"], "", written);
-  checkUnknownKeys(c, "", renamed, SCHEDULE_OPTION_KEYS);
-  const o = withoutUndefined(renamed);
+  const o = readOptions(c, options, SCHEDULE_OPTION_KEYS);
+  if (o === undefined) return undefined;
   const source = compileHolidaySource<Kind>(c, o);
 
-  // The copy is checked and used (its length can differ from the length read first). The length is compared before
-  // copying, so a length that is not 7 is not converted to a number (as in 0.34.1)
   const weeklyRaw = o["weekdayValues"];
-  const weeklyCopy =
-    Array.isArray(weeklyRaw) && weeklyRaw.length === 7
-      ? Array.from(weeklyRaw as unknown[])
-      : undefined;
+  const weeklyCopy = Array.isArray(weeklyRaw)
+    ? copyArray(c, "weekdayValues", weeklyRaw, "invalid-option")
+    : undefined;
   let weekly: readonly Value[] = [];
-  if (weeklyCopy === undefined || weeklyCopy.length !== 7) {
-    c.error(
-      "invalid-option",
-      "weekdayValues",
-      "must have 7 values ([Sunday, Monday, ..., Saturday])",
-    );
+  if (weeklyCopy?.length !== 7) {
+    if (!Array.isArray(weeklyRaw) || weeklyCopy !== undefined)
+      c.error(
+        "invalid-option",
+        "weekdayValues",
+        "must have 7 values ([Sunday, Monday, ..., Saturday])",
+      );
   } else {
     weekly = Object.freeze(weeklyCopy as Value[]);
   }
 
   let holiday: ScheduleHolidayPolicy<Value> = "ignore";
-  const holidayRaw = renameValue(
-    c,
-    "schedule",
-    "holidayPolicy",
-    writtenKey(["source", "schedule"], written, "holidayPolicy"),
-    o["holidayPolicy"],
-  );
-  // An unknown key inside the object (a typo of sameAs, ...) is reported by the diagnostics like other options
-  // (decisions.md #8)
-  if (isObject(holidayRaw)) checkUnknownKeys(c, "holidayPolicy", holidayRaw, ["sameAs", "value"]);
+  const holidayRaw = o["holidayPolicy"];
   // An explicit undefined for sameAs equals omission (decisions.md #6). For `value`, undefined is a value too,
-  // so the presence of the key is examined
-  const hasSameAs = isObject(holidayRaw) && holidayRaw["sameAs"] !== undefined;
-  const hasValue = isObject(holidayRaw) && "value" in holidayRaw;
+  // so the presence of the key is examined (with `in` on the object given)
+  const policy = isObject(holidayRaw)
+    ? readKnown(c, "holidayPolicy", holidayRaw, HOLIDAY_POLICY_KEYS, "invalid-option", ["value"])
+    : undefined;
+  const hasSameAs = policy !== undefined && "sameAs" in policy;
+  const hasValue = policy !== undefined && "value" in policy;
   if (holidayRaw === undefined || holidayRaw === "ignore") {
     holiday = "ignore";
   } else if (hasSameAs && hasValue) {
     // Options with both throw: either choice could misread the intent (decisions.md #8)
     c.error("invalid-option", "holidayPolicy", 'cannot have both "sameAs" and "value"');
   } else if (hasSameAs) {
-    const sameAs = (holidayRaw as Record<string, unknown>)["sameAs"];
+    const sameAs = policy["sameAs"];
     if (isWeekday(sameAs)) holiday = Object.freeze({ sameAs });
     else
       c.error(
@@ -3107,7 +3059,7 @@ export function compileScheduleOptions<Value, Kind extends string>(
         "must be an integer from 0 (Sunday) to 6 (Saturday)",
       );
   } else if (hasValue) {
-    holiday = Object.freeze({ value: (holidayRaw as Record<string, unknown>)["value"] as Value });
+    holiday = Object.freeze({ value: policy["value"] as Value });
   } else {
     c.error(
       "invalid-option",
@@ -3139,8 +3091,7 @@ export function compileScheduleOptions<Value, Kind extends string>(
     requiredValue<Value>(c),
     [...RECURRING_RULE_KEYS, "value"],
     "schedule",
-    writtenKey(["source", "schedule"], written, "recurringRules"),
-    jpUsage(source),
+    hasJpProvider(source),
   );
   // The basis calendar of an nth-business-day rule must have the schedule's time zone (for the same reason as
   // combining: the calendar date of an instant would differ). Options whose time zone could not be decided (a
@@ -3414,7 +3365,6 @@ export function createDateRuleFinder<Value>(
  * @param rule - An "after-holiday" rule.
  * @param date - The day being judged.
  * @param holidayOf - The holiday on a day; a neighbouring day throws like the lookup (out-of-range with "throw").
- * @param fromJp - Whether the holiday of a day comes from a provider whose ID is "JP".
  * @param onLostShift - Called when the original day is out of reach.
  * @returns The original date when the rule matches a day of the run within MAX_HOLIDAY_RUN (31) days before
  *   `date`; otherwise undefined. When the run is longer, `onLostShift` is called if a matching day lies further
@@ -3426,7 +3376,6 @@ export function shiftedOriginOf<Value, Kind extends string>(
   rule: RecurringRuleCompiled<Value>,
   date: DateString,
   holidayOf: (date: DateString) => Holiday<Kind> | undefined,
-  fromJp: FromJp,
   onLostShift: LostShiftHandler<Value>,
 ): DateString | undefined {
   // Days are walked back by day number (a date string is built once per day. 0.32.7)
@@ -3437,7 +3386,7 @@ export function shiftedOriginOf<Value, Kind extends string>(
     // original day
     if (holidayOf(prev) === undefined && !rule.skipWeekdays?.has(weekdayOfDayNumber(self - k)))
       return undefined;
-    if (matchRecurring(rule, prev, holidayOf, undefined, fromJp)) return prev;
+    if (matchRecurring(rule, prev, holidayOf)) return prev;
   }
   // Holidays (and skipped weekdays) lasted up to the limit. The move is out of reach, but so that it is not
   // silently lost the search goes back to the start of the run, for detection only, and reports when an
@@ -3454,7 +3403,7 @@ export function shiftedOriginOf<Value, Kind extends string>(
     const prev = dateOfDayNumber(n);
     if (holidayOf(prev) === undefined && !rule.skipWeekdays?.has(weekdayOfDayNumber(n)))
       return undefined;
-    if (matchRecurring(rule, prev, holidayOf, undefined, fromJp)) {
+    if (matchRecurring(rule, prev, holidayOf)) {
       onLostShift(rule, date, prev);
       return undefined;
     }
@@ -3534,7 +3483,7 @@ export function createResolver<Value, Kind extends string>(
       if (name !== undefined) result.name = name;
       if (holiday !== undefined) result.holiday = holiday;
       if (shiftedFrom !== undefined) result.shiftedFrom = shiftedFrom;
-      if (rule !== null) result.optionPath = result.rulePath = rule.path;
+      if (rule !== null) result.optionPath = rule.path;
       return { day: Object.freeze(result), rule };
     };
 
@@ -3549,7 +3498,7 @@ export function createResolver<Value, Kind extends string>(
       const over = recurring.find(
         (r) =>
           r.holidayOverlapPolicy === "over-holiday" &&
-          matchRecurring(r, date, holidayOfNeighbour, basis, lookup.fromJp),
+          matchRecurring(r, date, holidayOfNeighbour, basis),
       );
       if (over) return make(over.value, "recurring", over, over.name);
       // 4. Holiday
@@ -3562,7 +3511,7 @@ export function createResolver<Value, Kind extends string>(
       const under = recurring.find(
         (r) =>
           r.holidayOverlapPolicy === "under-holiday" &&
-          matchRecurring(r, date, holidayOfNeighbour, basis, lookup.fromJp),
+          matchRecurring(r, date, holidayOfNeighbour, basis),
       );
       if (under) return make(under.value, "recurring", under, under.name);
       return make(weekly[weekday] as Value, "weekday", null, undefined);
@@ -3573,10 +3522,10 @@ export function createResolver<Value, Kind extends string>(
     for (const rule of recurring) {
       // Not applied on a weekday of skipWeekdays (moved, as on a holiday)
       if (rule.skipWeekdays?.has(weekday)) continue;
-      if (matchRecurring(rule, date, holidayOfNeighbour, basis, lookup.fromJp))
+      if (matchRecurring(rule, date, holidayOfNeighbour, basis))
         return make(rule.value, "recurring", rule, rule.name);
       if (hasShift && rule.holidayOverlapPolicy === "after-holiday") {
-        const origin = shiftedOriginOf(rule, date, holidayOfNeighbour, lookup.fromJp, onLostShift);
+        const origin = shiftedOriginOf(rule, date, holidayOfNeighbour, onLostShift);
         if (origin !== undefined) return make(rule.value, "recurring", rule, rule.name, origin);
       }
     }
@@ -3737,15 +3686,12 @@ export function buildSchedule<Value, Kind extends string>(
     providers: lookup.providers,
     outOfRangePolicy: lookup.outOfRangePolicy,
     unconfirmedHolidayPolicy: lookup.unconfirmedHolidayPolicy,
-    outOfRange: lookup.outOfRangePolicy,
-    unconfirmedHolidays: lookup.unconfirmedHolidayPolicy,
     dateOf: lookup.dateOf,
     civilOf: lookup.civilOf,
     instantOf: lookup.instantOf,
     today: lookup.today,
     isHoliday: lookup.isHoliday,
     holidayOn: lookup.holidayOn,
-    getHoliday: lookup.holidayOn,
     holidaysInYear: lookup.holidaysInYear,
     holidaysBetween: lookup.holidaysBetween,
     // A judgement for the value only does not throw for an unconfirmed holiday when the result does not depend
@@ -3753,7 +3699,6 @@ export function buildSchedule<Value, Kind extends string>(
     // createResolver)
     valueOn: (input) => resolve(lookup.dateOf(input), false).day.value,
     dayInfoOn: (input) => info(lookup.dateOf(input)),
-    dayInfo: (input) => info(lookup.dateOf(input)),
     daysBetween: (from, to) => mapDays(lookup.dateOf(from), lookup.dateOf(to), info),
   };
   parts.owner = schedule;
@@ -3779,66 +3724,3 @@ export function createSchedule<Value, Kind extends string = string>(
   c.throwFirstError();
   return buildSchedule(compiled!);
 }
-
-/**
- * @deprecated Renamed to ScheduleHolidayPolicy in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type HolidayValueRule<Value> = ScheduleHolidayPolicy<Value> | "weekday";
-
-/**
- * @deprecated Renamed to HolidayOverlapPolicy in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type OnHolidayRule = HolidayOverlapPolicy;
-
-/**
- * @deprecated Renamed to ScheduleRecurringRule in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type RecurringValue<Value, Kind extends string = string> = ScheduleRecurringRule<
-  Value,
-  Kind
->;
-
-/**
- * @deprecated Renamed to ScheduleAnnualDate in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type AnnualValue<Value> = ScheduleAnnualDate<Value>;
-
-/**
- * @deprecated Renamed to ScheduleAnnualRange in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type AnnualRangeValue<Value> = ScheduleAnnualRange<Value>;
-
-/**
- * @deprecated Renamed to ScheduleSpecificDate in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type DateValue<Value> = ScheduleSpecificDate<Value>;
-
-/**
- * @deprecated Renamed to ScheduleDateRange in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type DateRangeValue<Value> = ScheduleDateRange<Value>;
-
-/**
- * @deprecated Renamed to ScheduleDayInfo in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type ScheduleDay<Value, Kind extends string = string> = ScheduleDayInfo<Value, Kind>;
-
-/**
- * @deprecated Renamed to ScheduleDayReason in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type ScheduleReason = ScheduleDayReason;
-
-/**
- * @deprecated Renamed to KnownScheduleDayReason in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type KnownScheduleReason = KnownScheduleDayReason;

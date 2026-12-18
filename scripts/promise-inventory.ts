@@ -13,7 +13,7 @@ import "./strict-warnings.ts";
  * with years chosen per options) with providers of several lengths of supported years, outOfRangePolicy "throw"
  * and "ignore", unconfirmedHolidayPolicy "throw", rules counting business days, specific dates and effective
  * periods inside, across and outside the diagnostic range, schedule values that are objects and arrays, basis
- * calendars with rules and dates, the old kind "national", long runs of holidays, and calendars closed on every
+ * calendars with rules and dates, the kind "national" of a provider other than the Japanese one, long runs of holidays, and calendars closed on every
  * weekday.
  * The library is loaded from src (so that scripts/check-promise-coverage.ts can measure which lines of
  * src/core/diagnose.ts the promise checks reach).
@@ -694,18 +694,26 @@ function buildBase(p: Picker, group: Group): Made {
     append(RK[0]!, [
       { dayOfMonth: 1, months: [5], holidayOverlapPolicy: "after-holiday", ...val() },
     ]);
-  // With only the Japanese provider, the old kind "national" is read as "regular" when no holiday of the kind
-  // "national" is examined; two holiday rules make the diagnostics compare their kinds
+  // With only the Japanese provider, two holiday rules make the diagnostics compare their kinds (the old kind
+  // "national" of the Japanese provider is an error from 0.35.0, so the first rule names "regular")
   if (name === "jp" && p.chance(0.6))
     append(RK[0]!, [
-      { holiday: true, kinds: ["national"], ...val() },
+      { holiday: true, kinds: ["regular"], ...val() },
       { holiday: true, kinds: p.pick([["regular"], ["regular", "substitute"]]), ...val() },
     ]);
   if (name !== "none" && p.chance(0.5))
     append(RK[0]!, [
       {
         ...p.pick<Obj>([
-          { holiday: true, kinds: p.pick([["national"], ["national", "regular"], ["regular"]]) },
+          // "national" is a kind of the provider "R" (runs); with the Japanese provider it is an error from 0.35.0
+          {
+            holiday: true,
+            kinds: p.pick(
+              name.includes("jp")
+                ? [["regular"]]
+                : [["national"], ["national", "regular"], ["regular"]],
+            ),
+          },
           { weekday: p.int(0, 6), holidayOverlapPolicy: "after-holiday" },
           { weekday: p.int(1, 5), holidayOverlapPolicy: "after-holiday", skipWeekdays: [0, 6] },
         ]),

@@ -26,7 +26,13 @@ import {
 } from "../core/date.ts";
 import { describeValue, rangeError } from "../core/errors.ts";
 import type { Holiday } from "../core/types.ts";
-import { checkHolidays, checkMonth, checkOptions, checkYear } from "./checks.ts";
+import {
+  checkHolidays,
+  checkMonth,
+  checkOptions,
+  checkYear,
+  RENAMED_HOLIDAY_KEYS,
+} from "./checks.ts";
 
 /**
  * Easter Sunday of a year (Gregorian calendar). Good Friday is 2 days before, Easter Monday 1 day after, Ascension
@@ -152,10 +158,6 @@ export interface WithSubstituteDaysOptions<Kind extends string> {
    * it (Japan, Singapore); "drop" leaves only the substitute (the GOV.UK list omits the weekend day)
    */
   readonly originalPolicy?: "keep" | "drop";
-  /** @deprecated Renamed to renameSubstitute in 0.30.0. Removed in 1.0.0 */
-  readonly name?: (holiday: Holiday<Kind>) => { readonly name: string; readonly nameEn: string };
-  /** @deprecated Renamed to originalPolicy in 0.30.0. Removed in 1.0.0 */
-  readonly original?: "keep" | "drop";
 }
 
 /**
@@ -181,8 +183,7 @@ export interface WithSubstituteDaysOptions<Kind extends string> {
  *   in the adjacent year (December 31 on a Sunday moves to January 1); a provider must return it for the year it
  *   falls in. Country-specific rules (a day between two holidays) are not included.
  * @throws RangeError `invalid-argument`, `invalid-date`, `invalid-weekday` for invalid arguments or an invalid result
- *   of `renameSubstitute`; `invalid-option` when a key renamed in 0.30.0 is given under both its old and its new
- *   name; `out-of-range` when a substitute falls outside the years 1000-9999.
+ *   of `renameSubstitute`; `out-of-range` when a substitute falls outside the years 1000-9999.
  * @public
  * @see decisions.md #4, #26
  */
@@ -217,6 +218,16 @@ export function withSubstituteDays<Kind extends string>(
     // The names returned by the caller's function are checked too (so that a mistake does not surface only after
     // the result is used as a provider. decisions.md #26); the values checked are the values used
     const isObject = typeof named === "object" && named !== null;
+    // An unknown key of the result is an error, and its value is not read (basic design, principle 5)
+    const unknown =
+      isObject && !Array.isArray(named)
+        ? Object.keys(named).find((k) => !RENAMED_HOLIDAY_KEYS.includes(k))
+        : undefined;
+    if (unknown !== undefined)
+      throw rangeError(
+        "invalid-argument",
+        `options.renameSubstitute must return { name, nameEn } (for ${h.date}): ${JSON.stringify(unknown)} is not a known key`,
+      );
     // name is read first, and nameEn only when name is a string (as in 0.34.1)
     const newName: unknown = isObject ? named.name : undefined;
     const newNameEn: unknown = typeof newName === "string" ? named!.nameEn : undefined;
@@ -250,21 +261,3 @@ export function withSubstituteDays<Kind extends string>(
   // The returned array is frozen too (everything returned is frozen. decisions.md #4)
   return Object.freeze(result.sort((a, b) => (a.date < b.date ? -1 : 1)));
 }
-
-/**
- * @deprecated Renamed to withSubstituteDays in 0.30.0. Removed in 1.0.0
- * @public
- */
-export const substituteDays: typeof withSubstituteDays = withSubstituteDays;
-
-/**
- * @deprecated Renamed to lengthOfMonth in 0.30.0. Removed in 1.0.0
- * @public
- */
-export const daysInMonth: typeof lengthOfMonth = lengthOfMonth;
-
-/**
- * @deprecated Renamed to WithSubstituteDaysOptions in 0.30.0. Removed in 1.0.0
- * @public
- */
-export type SubstituteDaysOptions<Kind extends string> = WithSubstituteDaysOptions<Kind>;

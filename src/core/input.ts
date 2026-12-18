@@ -365,31 +365,23 @@ export function parseString(value: string, timeZone: string): CivilDateTime {
 }
 
 /**
- * Whether an object has a numeric `epochMilliseconds` (Temporal.Instant or ZonedDateTime shape).
- * @internal
+ * @internal Known keys of an object given as a date input: the ones read (epochMilliseconds of Temporal.Instant and
+ * ZonedDateTime; year, month, day, calendarId, hour and minute of PlainDate and PlainDateTime) and the parts below the
+ * minute, which are dropped without being read. Any other own enumerable key is an error (basic design, principle 8)
  */
-export function isInstantLike(value: object): value is TemporalInstantLike {
-  return typeof (value as { epochMilliseconds?: unknown }).epochMilliseconds === "number";
-}
-
-/**
- * The `year`, `month` and `day` of an object when all three are numbers (Temporal.PlainDate or PlainDateTime
- * shape). Each is read once (in this order, and not after one that is not a number), and the values returned are
- * the values checked.
- * @returns The three numbers, or undefined for another shape.
- * @internal
- */
-export function dateFieldsOf(
-  value: object,
-): { readonly year: number; readonly month: number; readonly day: number } | undefined {
-  const v = value as Partial<Record<"year" | "month" | "day", unknown>>;
-  const year = v.year;
-  if (typeof year !== "number") return undefined;
-  const month = v.month;
-  if (typeof month !== "number") return undefined;
-  const day = v.day;
-  return typeof day === "number" ? { year, month, day } : undefined;
-}
+export const DATE_INPUT_KEYS = [
+  "epochMilliseconds",
+  "year",
+  "month",
+  "day",
+  "calendarId",
+  "hour",
+  "minute",
+  "second",
+  "millisecond",
+  "microsecond",
+  "nanosecond",
+];
 
 /**
  * Whether a value is a Date, including one created in another realm (not instanceof). The Object.prototype.toString
@@ -415,9 +407,10 @@ export function isDate(value: unknown): value is Date {
  * @param input - A string ({@link parseString}), a Date, an object with `epochMilliseconds`, or an object with
  *   `year`, `month`, `day` and optionally `hour`, `minute`. Checked in this order.
  * @param timeZone - A valid time zone.
- * @returns `{ date, minutes }`; `minutes` is null for a date-only input (a date-like object without `hour`, even if
- *   it has `minute`).
- * @throws TypeError `invalid-input` for any other value or a `calendarId` other than "iso8601"; RangeError
+ * @returns `{ date, minutes }`; `minutes` is null for a date-only input (a date-like object without `hour` and
+ *   `minute`; with one of them, the other is 0).
+ * @throws TypeError `invalid-input` for any other value, an object with an unknown key or a `calendarId` other than
+ *   "iso8601"; RangeError
  *   `invalid-date` (including a year outside 1000-9999 in a date-like object), `invalid-time` or `out-of-range` as
  *   for the input kind.
  * @internal
@@ -427,15 +420,26 @@ export function toCivil(input: DateInput, timeZone: string): CivilDateTime {
   if (typeof input === "string") return parseString(input, timeZone);
   if (isDate(input)) return instantToCivil(Date.prototype.getTime.call(input), timeZone);
   if (typeof input === "object" && input !== null) {
-    // epochMilliseconds is read again, and instantToCivil checks the value it uses (a finite number)
-    if (isInstantLike(input)) return instantToCivil(input.epochMilliseconds, timeZone);
-    // The values checked are the values used: year, month, day and calendarId are read once (decisions.md #6; hour
-    // and minute are read again, and wallTime checks the values it uses)
-    const fields = dateFieldsOf(input);
-    if (fields !== undefined) {
-      const { year, month, day } = fields;
-      const like = input as TemporalDateLike;
-      const calendarId = like.calendarId;
+    // An unknown key is an error before any value is read (a Temporal object has no own keys)
+    const unknown = Object.keys(input).find((k) => !DATE_INPUT_KEYS.includes(k));
+    if (unknown !== undefined) {
+      // invalid-input is a TypeError as on the other paths (decisions.md #3)
+      throw typeError(
+        "invalid-input",
+        `Unsupported date input: ${JSON.stringify(unknown)} is not a key of a date input (year, month, day, hour, minute, second, millisecond, microsecond, nanosecond, calendarId, epochMilliseconds)`,
+      );
+    }
+    // Every key is read once, and the values checked are the values used (decisions.md #6). The order decides the
+    // shape: epochMilliseconds first (Temporal.Instant, ZonedDateTime), then year, month and day (not read after one
+    // that is not a number)
+    const v = input as unknown as Record<string, unknown>;
+    const epochMilliseconds = v["epochMilliseconds"];
+    if (typeof epochMilliseconds === "number") return instantToCivil(epochMilliseconds, timeZone);
+    const year = v["year"];
+    const month = typeof year === "number" ? v["month"] : undefined;
+    const day = typeof month === "number" ? v["day"] : undefined;
+    if (typeof year === "number" && typeof month === "number" && typeof day === "number") {
+      const calendarId = v["calendarId"];
       if (calendarId !== undefined && calendarId !== "iso8601") {
         // invalid-input is a TypeError as on the other paths (decisions.md #3)
         throw typeError(
@@ -466,13 +470,18 @@ export function toCivil(input: DateInput, timeZone: string): CivilDateTime {
         );
       }
       const date = formatDate(year, month, day);
-      // A shape with an hour has a time. An hour that is null, a string, ... is invalid-time like the minute
-      // (null is a wrong value, not omission. decisions.md #6). A shape with a minute but no hour is read as a
-      // calendar date (the type allows it; a real PlainDate has neither)
-      if (like.hour !== undefined) {
+      // A shape with an hour or a minute has a time; the missing one is 0 (basic design, principle 8). An hour
+      // that is null, a string, ... is invalid-time like the minute (null is a wrong value, not omission.
+      // decisions.md #6)
+      const hour = v["hour"];
+      const minute = v["minute"];
+      if (hour !== undefined || minute !== undefined) {
         return {
           date,
-          minutes: wallTime(like.hour, like.minute === undefined ? 0 : like.minute),
+          minutes: wallTime(
+            (hour === undefined ? 0 : hour) as number,
+            (minute === undefined ? 0 : minute) as number,
+          ),
         };
       }
       return { date, minutes: null };

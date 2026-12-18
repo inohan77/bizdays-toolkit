@@ -5,7 +5,7 @@
 // Options written with old names are brought to the new names first (old values such as "national" stay).
 
 import { DIAGNOSTIC_YEARS } from "../../src/core/diagnose.ts";
-import { RENAMED_KEYS } from "../../src/core/renamed.ts";
+import { RENAMED_KEYS } from "../../src/core/migrate.ts";
 
 type Obj = Record<string, unknown>;
 

@@ -90,12 +90,11 @@ function calendarOf(
     compileRecurringRule(
       c,
       `closedRecurringRules[${i}]`,
-      `closedRecurringRules[${i}]`,
       entry,
       () => ({ value: false }),
       RECURRING_RULE_KEYS,
       "calendar",
-      "none",
+      false,
     )!,
   );
   assert.deepEqual(issuesOf(c), []);
@@ -809,7 +808,7 @@ describe("dropUnsure", () => {
 describe("analyze", () => {
   const run = (compiled: CompiledSchedule<unknown, string>, isCalendar = false) => {
     const c = new IssueCollector();
-    c.warning("unknown-option", "extra", "recorded before");
+    c.warning("shadowed", "extra", "recorded before");
     analyze(c, compiled, isCalendar);
     return issuesOf(c).slice(1);
   };
@@ -1011,12 +1010,11 @@ describe("resolverIn", () => {
     const shifting = compileRecurringRule(
       c,
       "r",
-      "r",
       { dayOfMonth: 20, months: [1], holidayOverlapPolicy: "after-holiday" },
       () => ({ value: false }),
       RECURRING_RULE_KEYS,
       "calendar",
-      "none",
+      false,
     )!;
     const own = calendarOf(
       { ...rules, dates: [{ date: "2040-06-15", value: false }] },
