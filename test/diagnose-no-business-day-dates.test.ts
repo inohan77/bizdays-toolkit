@@ -149,7 +149,7 @@ test("端まで続く臨時休業日: 出さない設定（端に届かない、
     "数える規則",
   );
   // The days between the dates are closed by the rules, but a rule counting the own business days skips that
-  // check: the dates move the count (the example of the plan)
+  // check: the dates move the count
   assert.equal(
     nbd({
       closedRecurringRules: [everyDayTo("2030-12-31"), { businessDayOfMonth: 1 }],

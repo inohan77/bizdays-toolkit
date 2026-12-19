@@ -1,6 +1,6 @@
 // The parts of the checks that keep the promises of the diagnostics (scripts/promise-parts.ts): the dimensions of
 // the promise inventory and their table, the table of lines the promise checks do not reach, and the table of
-// what is not verified. Each check is shown to fail on the mistake it is for (G7 of the plan)
+// what is not verified. Each check is shown to fail on the mistake it is for (docs/development-log.md, 0.32.9)
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";

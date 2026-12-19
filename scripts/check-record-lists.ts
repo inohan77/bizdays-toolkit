@@ -1,15 +1,15 @@
 import "./strict-warnings.ts";
 /**
- * Checks that the record lists of the inspection tools only get shorter (rule 2 of chapter 4 of the design of the
- * inspection tools): a row whose key is not in the list of the base fails. The base is origin/main (the branch an
+ * Checks that the record lists of the inspection tools only get shorter (RELEASING.md, "品質の確認"): a row whose key is not in the list of the base fails. The base is origin/main (the branch an
  * import goes into) when git can read it, otherwise the latest release tag. A list the base does not have is new and
- * passes (the tool that writes it was added by this change).
+ * passes (the tool that writes it was added by this change). A list the base has and the tree does not fails: a list
+ * keeps its file when it has no rows, so a missing file is not "every row was removed".
  * Adding a row means a new place the library reads twice, a new gap of @throws, ...: it is written with its reason
- * in the design document, and this check is then passed by the maintainer's decision (it fails until the base has
+ * (the reason of the row), and this check is then passed by the maintainer's decision (it fails until the base has
  * the row).
  *
  *   node scripts/check-record-lists.ts [--base <git ref>]
- * Exit code: 0 = pass (or skipped without git), 1 = a row was added.
+ * Exit code: 0 = pass (or skipped without git), 1 = a row was added, a list was removed or the base cannot be read.
  */
 
 import { execFileSync } from "node:child_process";
@@ -87,28 +87,36 @@ export function baseText(
   return run(["show", `${base}:${file}`]) ?? "unreadable";
 }
 
-function main(): number {
-  const at = process.argv.indexOf("--base");
-  let base = at >= 0 ? process.argv[at + 1] : undefined;
-  if (base === undefined) {
-    if (git(["rev-parse", "--verify", "--quiet", "origin/main^{commit}"]) !== undefined)
-      base = "origin/main";
-    else base = git(["describe", "--tags", "--abbrev=0"])?.trim() || undefined;
-  }
-  if (base === undefined) {
-    console.log(`SKIP record lists: ${skipWhen("no-release-tag", true)}`);
-    return 0;
-  }
+/**
+ * Compares each list of {@link LISTS} with the list at the base.
+ * @param base - The git ref of the base (for the messages).
+ * @param nowText - The text of a list in the tree, or undefined when it has no file.
+ * @param baseOf - The text of a list at the base ({@link baseText}).
+ * @returns The problems, and the numbers of rows of each list.
+ */
+export function compareLists(
+  base: string,
+  nowText: (file: string) => string | undefined,
+  baseOf: (file: string) => string | "new" | "unreadable",
+): { problems: string[]; counts: string[] } {
   const problems: string[] = [];
   const counts: string[] = [];
   for (const [file, keyOf] of Object.entries(LISTS)) {
-    const before = baseText(file, base);
+    const before = baseOf(file);
     if (before === "unreadable") {
       problems.push(`${file}: the list at ${base} cannot be read (git ls-tree or git show failed)`);
       continue;
     }
-    // A list without a file now has no rows (every row was removed)
-    const now = existsSync(file) ? rowsOf(readFileSync(file, "utf8")) : [];
+    const text = nowText(file);
+    if (text === undefined) {
+      if (before === "new") counts.push(`${file} absent`);
+      else
+        problems.push(
+          `${file}: the list is in ${base} and not in the tree (a list with no rows keeps its file)`,
+        );
+      continue;
+    }
+    const now = rowsOf(text);
     if (before === "new") {
       counts.push(`${file} ${now.length} (new since ${base})`);
       continue;
@@ -118,6 +126,27 @@ function main(): number {
     for (const key of addedKeys(now, baseRows, keyOf))
       problems.push(`${file}: a row added since ${base}: ${key}`);
   }
+  return { problems, counts };
+}
+
+function main(): number {
+  const at = process.argv.indexOf("--base");
+  let base = at >= 0 ? process.argv[at + 1] : undefined;
+  if (base === undefined) {
+    if (git(["rev-parse", "--verify", "--quiet", "origin/main^{commit}"]) !== undefined)
+      base = "origin/main";
+    else base = git(["describe", "--tags", "--abbrev=0"])?.trim() || undefined;
+  }
+  if (base === undefined) {
+    console.log(`SKIP record lists: ${skipWhen("no-base-for-record-lists", true)}`);
+    return 0;
+  }
+  const from = base;
+  const { problems, counts } = compareLists(
+    from,
+    (file) => (existsSync(file) ? readFileSync(file, "utf8") : undefined),
+    (file) => baseText(file, from),
+  );
   for (const p of problems) console.error(`NG   ${p}`);
   if (problems.length > 0) return 1;
   console.log(`OK   record lists only get shorter (base ${base}): ${counts.join(", ")}`);

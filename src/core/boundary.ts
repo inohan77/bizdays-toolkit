@@ -1,5 +1,5 @@
 /**
- * The input boundary (basic design, principles 1-3 and 5): the values the caller passes are read here once, into
+ * The input boundary (docs/decisions.md #6 and #8): the values the caller passes are read here once, into
  * records, and the rest of the library uses only the records.
  *
  * - A known key is read once with an ordinary read (inherited properties, getters on the prototype and
@@ -113,7 +113,6 @@ export function readKnown(
  * @param path - Position of the array.
  * @param value - An array (Array.isArray is true; a Proxy of an array included).
  * @param code - The code of the error.
- * @param max - The most elements (default {@link MAX_ARRAY_LENGTH}).
  * @returns The copy; undefined after recording an error (the elements are not read).
  * @internal
  */
@@ -122,15 +121,14 @@ export function copyArray(
   path: string,
   value: readonly unknown[],
   code: KnownErrorCode,
-  max: number = MAX_ARRAY_LENGTH,
 ): unknown[] | undefined {
   const length: unknown = value.length;
   if (typeof length !== "number" || !Number.isInteger(length) || length < 0) {
     c.error(code, path, "must be an array whose length is a non-negative integer");
     return undefined;
   }
-  if (length > max) {
-    c.error(code, path, `must have at most ${max} elements (got ${length})`);
+  if (length > MAX_ARRAY_LENGTH) {
+    c.error(code, path, `must have at most ${MAX_ARRAY_LENGTH} elements (got ${length})`);
     return undefined;
   }
   const out: unknown[] = [];
@@ -139,13 +137,40 @@ export function copyArray(
 }
 
 /**
+ * Records the error of a holiday provider, a calendar or a schedule given as settings or options: they all have
+ * `holidaysInYear`, which is read once, before the unknown keys, because a provider written as a class has it on its
+ * prototype, not as its own key (decisions.md #8).
+ * @param c - Receives the error.
+ * @param options - The settings or options object.
+ * @param what - What the object is, for the message ("options" for the settings, "dueDate options", ...).
+ * @param code - The code of the place (the code of its unknown keys).
+ * @param hint - Added to the message (the settings say where a provider goes).
+ * @returns Whether the error was recorded.
+ * @internal
+ */
+export function notOptionsValue(
+  c: IssueCollector,
+  options: object,
+  what: string,
+  code: KnownErrorCode,
+  hint = "",
+): boolean {
+  if ((options as Read)["holidaysInYear"] === undefined) return false;
+  c.error(
+    code,
+    "",
+    `a holiday provider, a calendar or a schedule cannot be the ${what} (it has "holidaysInYear")${hint}`,
+  );
+  return true;
+}
+
+/**
  * Reads the options of a calendar or a schedule. `holidaysInYear`, which a holiday provider, a calendar and a
- * schedule all have, is a key that only undefined may have: it is read first, before the unknown keys, because a
- * provider written as a class has it on its prototype, not as its own key (0.35.0 detailed design, 4-4).
+ * schedule all have, is a key that only undefined may have: it is read first, before the unknown keys
+ * ({@link notOptionsValue}; decisions.md #8).
  * @param c - Receives the errors.
  * @param options - The options object.
  * @param known - The table of the known keys (without `holidaysInYear`).
- * @param kept - As {@link readKeys}.
  * @returns The record; undefined when the options are a provider, a calendar or a schedule (only that error is
  *   recorded).
  * @internal
@@ -154,17 +179,18 @@ export function readOptions(
   c: IssueCollector,
   options: object,
   known: readonly string[],
-  kept: readonly string[] = [],
 ): Read | undefined {
-  if ((options as Read)["holidaysInYear"] !== undefined) {
-    c.error(
+  if (
+    notOptionsValue(
+      c,
+      options,
+      "options",
       "invalid-option",
-      "",
-      'a holiday provider, a calendar or a schedule cannot be the options (it has "holidaysInYear"); pass a holiday provider in "holidayProvider"',
-    );
+      '; pass a holiday provider in "holidayProvider"',
+    )
+  )
     return undefined;
-  }
   // holidaysInYear (undefined here) is not an error, but never the key a typo or an old name meant: it is not offered
   reportUnknownKeys(c, "", options, known, "invalid-option", ["holidaysInYear"]);
-  return readKeys(options, known, kept);
+  return readKeys(options, known);
 }

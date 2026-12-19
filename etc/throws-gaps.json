@@ -1,4 +1,4 @@
 {
-  "note": "公開の関数・メソッドに誤った値を渡して投げた code のうち、説明の @throws（as {@link …}・errors of {@link …} の先を含む）にないもの（test/throws-documented.test.ts。検査の道具の T-1）。0.34.2 の今の姿を記録し、0.35.0 の @throws の説明の直しで行を消す",
+  "note": "公開の関数・メソッドに誤った値を渡して投げた code のうち、説明の @throws（as {@link …}・errors of {@link …} の先を含む）にないもの（test/throws-documented.test.ts。RELEASING.md の「品質の確認」の T-1）。0.34.2 の今の姿を記録し、0.35.0 の @throws の説明の直しで行を消す",
   "rows": []
 }

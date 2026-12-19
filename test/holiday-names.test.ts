@@ -1,6 +1,6 @@
 /**
  * The names of every holiday of the bundled providers in every supported year (name, nameEn and names), against the table
- * test/fixtures/holiday-names.json (item 5 of the plan of 0.32.10: the messages and names users get are compared in
+ * test/fixtures/holiday-names.json (docs/development-log.md, 0.32.10: the messages and names users get are compared in
  * full). The table was written from the providers. The official data in the repository have no English names of
  * Japan and France (the Cabinet Office CSV has the dates and Japanese names; data.gouv.fr the French names), so
  * the table is the expected list for them; the names of the United Kingdom, Singapore and France are also compared

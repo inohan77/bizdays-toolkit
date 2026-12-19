@@ -1,22 +1,25 @@
-// The places of the caller's values that one public call reads (gets) twice or more (T-2 of the design of the
-// inspection tools; basic design, chapter 6 (a)-(h)).
+// The places of the caller's values that one public call reads (gets) twice or more (T-2 of
+// RELEASING.md, "品質の確認"; the way of counting is in test/support/read-count.ts).
 // Every public function and method of etc/api.md (the deprecated ones excepted: they are on their way out) is called with
 // its inputs (test/support/public-calls.ts: the sample, the sample with dates of other forms, the rich samples, the
 // calendars and schedules made from the caller's provider, options of the catalog, and the paths of the errors),
 // wrapped by test/support/read-count.ts. A place read twice or more must be a row of etc/read-twice.json, with its
 // count, and a row of the list must be observed: a new place, a changed count and a stale row fail.
 // The places are put together over the elements of an array and the results of the calls (the largest count).
-// 0.34.2 reads many places twice (the P1 row of basic design 5-3, K-h (6), L-1); 0.35.0 removes the rows marked
+// 0.34.2 reads many places twice (the causes P1, K-h(6) and L-1 of test/support/record-lists.ts); 0.35.0 removes the rows marked
 // "remove" by reading every value once at the boundary.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { HOLIDAY_KEYS } from "../src/core/types.ts";
+import { createCalendar } from "../src/index.ts";
 import { type Input, inputsOf, publicEntries, SAMPLES } from "./support/public-calls.ts";
 import {
   countedCall,
   keyText,
   normalizedPlace,
   OPERATIONS,
+  readCounter,
   type Counts,
 } from "./support/read-count.ts";
 import { listDifference, markProblems, type Marked } from "./support/record-lists.ts";
@@ -41,11 +44,11 @@ const list = JSON.parse(readFileSync(new URL(`../${LIST}`, import.meta.url), "ut
 /**
  * Places of an input that a correct call may leave unread ("docName place", the place normalized; a place ending in
  * ".*" covers what is under it), with the reason. A key of an input that no call reads makes the input useless as a
- * sample (chapter 6 (g)), so every other key must be read.
+ * sample, so every other key must be read.
  */
 const UNREAD: Readonly<Record<string, string>> = {
   "diagnose/migrateCalendarOptions arg1.holidayProvider.*":
-    "移行の関数は、提供元を参照のまま写し、そのメンバーを読まない（振る舞いの値。基本設計の原則 4）",
+    "移行の関数は、提供元を参照のまま写し、そのメンバーを読まない（振る舞いの値。decisions.md の 4 番）",
 };
 
 const unreadAllowed = (docName: string, place: string): boolean => {
@@ -155,7 +158,7 @@ test(`読む回数: 1 回の呼び出しで 2 回以上読む場所は、どれ�
   const recorded = new Map(list.rows.map((r) => [`${r.entry}\t${r.place}`, `get ${r.count}`]));
   const seen = new Map([...observed.twice].map(([k, n]) => [k, `get ${n}`]));
   const { added, stale, changed } = listDifference(seen, recorded);
-  // The other operations are given for reference (they decide nothing; chapter 6 (a))
+  // The other operations are given for reference (they decide nothing: only [[Get]] is counted)
   console.log(`2 回以上読む場所 ${seen.size}、ほかの操作の合計 ${JSON.stringify(observed.others)}`);
   // The three are shown together (a stale row and a changed count of the same change are read side by side)
   assert.deepEqual({ added, changed, stale }, { added: [], changed: [], stale: [] });
@@ -167,4 +170,50 @@ test(`読む回数: ${LIST} の行には、原因の印と 0.35.0 での扱い�
     [],
   );
   for (const r of list.rows) assert.equal(r.operation, "get", `${r.entry} ${r.place}`);
+});
+
+// The holidays a provider returns are read key by key (loadProviderYear of src/core/schedule.ts writes the keys of
+// HOLIDAY_KEYS out by hand, for speed): a key added to the table and not read, or a read left out, would pass silently
+// otherwise (the check of the unknown keys uses the table, the reads do not)
+test("読む回数: 提供元が返す祝日の項目は、知っているキー（HOLIDAY_KEYS）をどれも 1 回ずつ読み、ほかのキーは読まない", () => {
+  const holiday = {
+    date: "2026-05-05",
+    name: "休日",
+    nameEn: "Holiday",
+    kind: "regular",
+    confirmed: true,
+    names: { ja: "休日" },
+    key: "holiday",
+  };
+  // The sample has every known key (a key of the table missing from the sample would not be read either)
+  assert.deepEqual(Object.keys(holiday).sort(), [...HOLIDAY_KEYS].sort());
+  const counter = readCounter({ iterator: false });
+  const provider = counter.wrap(
+    {
+      id: "R",
+      dataVersion: "1",
+      timeZone: "Asia/Tokyo",
+      supportedYears: { from: 2026, to: 2026 },
+      confirmedThrough: 2026,
+      holidaysInYear: () => [holiday],
+    },
+    "p",
+  );
+  assert.equal(createCalendar({ holidayProvider: provider }).isBusinessDay("2026-05-05"), false);
+  /** Call → key → gets of the item */
+  const calls = new Map<string, Map<string, number>>();
+  for (const [place, counts] of counter.places) {
+    const m = /^p\.holidaysInYear\(\)#(\d+)\[0\]\.(\w+)$/.exec(place);
+    if (m === null || counts.get === 0) continue;
+    const keys = calls.get(m[1]!) ?? new Map<string, number>();
+    keys.set(m[2]!, counts.get);
+    calls.set(m[1]!, keys);
+  }
+  assert.ok(calls.size > 0, "holidaysInYear was not called");
+  for (const [call, keys] of calls)
+    assert.deepEqual(
+      [...keys].sort(([a], [b]) => a.localeCompare(b)),
+      [...HOLIDAY_KEYS].sort().map((k) => [k, 1]),
+      `call #${call}`,
+    );
 });

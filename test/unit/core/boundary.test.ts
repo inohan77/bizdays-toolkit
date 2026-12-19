@@ -4,6 +4,7 @@ import { describe, test } from "node:test";
 import {
   copyArray,
   MAX_ARRAY_LENGTH,
+  notOptionsValue,
   readKeys,
   readKnown,
   readOptions,
@@ -131,13 +132,57 @@ describe("copyArray", () => {
         String(length),
       );
     }
+  });
+  test("exactly the most elements is accepted", () => {
     const c = new IssueCollector();
-    assert.equal(copyArray(c, "p", [1, 2], "invalid-provider-data", 1), undefined);
-    assert.match(c.issues[0]!.message, /at most 1 elements \(got 2\)/);
-    // Exactly the most elements is accepted
-    const atMost = new IssueCollector();
-    assert.deepEqual(copyArray(atMost, "p", [1, 2], "invalid-provider-data", 2), [1, 2]);
-    assert.deepEqual(atMost.issues, []);
+    const copy = copyArray(c, "p", { length: MAX_ARRAY_LENGTH } as never, "invalid-argument");
+    assert.equal(copy?.length, MAX_ARRAY_LENGTH);
+    assert.deepEqual(c.issues, []);
+  });
+});
+
+describe("notOptionsValue", () => {
+  test("holidaysInYear that is not undefined (own or inherited) is one error with the code and the name of the place", () => {
+    for (const value of [
+      { holidaysInYear: () => [] },
+      Object.create({ holidaysInYear: 0 }) as object,
+    ]) {
+      const c = new IssueCollector();
+      assert.equal(notOptionsValue(c, value, "dueDate options", "invalid-argument"), true);
+      assert.deepEqual(
+        c.issues.map((i) => [i.code, i.path, i.message]),
+        [
+          [
+            "invalid-argument",
+            "",
+            'a holiday provider, a calendar or a schedule cannot be the dueDate options (it has "holidaysInYear")',
+          ],
+        ],
+      );
+    }
+    const c = new IssueCollector();
+    notOptionsValue(c, { holidaysInYear: null }, "options", "invalid-option", "; hint");
+    assert.deepEqual(
+      c.issues.map((i) => i.message),
+      [
+        'a holiday provider, a calendar or a schedule cannot be the options (it has "holidaysInYear"); hint',
+      ],
+    );
+  });
+  test("undefined or no holidaysInYear records nothing, and the key is read once", () => {
+    let reads = 0;
+    const counted = {
+      get holidaysInYear() {
+        reads++;
+        return undefined;
+      },
+    };
+    for (const value of [{}, { holidaysInYear: undefined }, counted]) {
+      const c = new IssueCollector();
+      assert.equal(notOptionsValue(c, value, "options", "invalid-option"), false);
+      assert.deepEqual(c.issues, []);
+    }
+    assert.equal(reads, 1);
   });
 });
 

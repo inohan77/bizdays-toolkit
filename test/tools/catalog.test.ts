@@ -1,11 +1,10 @@
 // Checks that the catalog (test/support/catalog.ts) agrees with the public types (etc/api.md) and that the
-// generator produces every key of the catalog per context of the callers and per rule shape (T2 of the test
-// expansion plan). Adding a rule shape, an option key or a choice value without adding it to the catalog stops
+// generator produces every key of the catalog per context of the callers and per rule shape (docs/development-log.md,
+// 0.30.4). Adding a rule shape, an option key or a choice value without adding it to the catalog stops
 // here.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { RENAMED_KEYS } from "../../src/core/migrate.ts";
 import {
   COMMON_RULE_KEYS,
   EXCLUDED_KEYS,
@@ -27,26 +26,17 @@ import { CONTEXT_USES, siteTrials } from "../support/sites.ts";
 import { SITES } from "../support/features-compare.ts";
 
 const api = readFileSync("etc/api.md", "utf8");
-/**
- * The old names of the rename (per place, so that `holiday` of a rule and the old name `holiday` of schedules
- * are not confused)
- */
-const oldNames = (places: readonly string[]) =>
-  new Set(RENAMED_KEYS.filter((r) => places.includes(r.place)).map((r) => r.from));
-
 /** The definition of a type in etc/api.md (the ```ts block) */
 function definition(name: string): string {
   const m = new RegExp(`^### ${name} \\(.*\\n\\n\`\`\`ts\\n([\\s\\S]*?)^\`\`\``, "m").exec(api);
   assert.ok(m, `etc/api.md に ${name} がない`);
   return m[1]!;
 }
-/** The keys of a type definition that are not never (old names of that place's rename left out) */
-const keysOf = (name: string, places: readonly string[] = ["rule"]): string[] => {
-  const old = oldNames(places);
-  return [...definition(name).matchAll(/readonly (\w+)\??: ([^;]+);/g)]
-    .filter((m) => m[2]!.trim() !== "never" && !old.has(m[1]!))
+/** The keys of a type definition that are not never */
+const keysOf = (name: string): string[] =>
+  [...definition(name).matchAll(/readonly (\w+)\??: ([^;]+);/g)]
+    .filter((m) => m[2]!.trim() !== "never")
     .map((m) => m[1]!);
-};
 /** The values of a string union */
 const literalsOf = (text: string): string[] => [...text.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
 
@@ -86,14 +76,14 @@ const produced = (() => {
 })();
 
 /** The keys checked per type (the keys of the public type that have a meaning in that place) */
-const TYPES: readonly [type: string, places: readonly string[]][] = [
-  ["CalendarOptions", ["calendar", "source"]],
-  ["HolidaySourceOptions", ["source"]],
-  ["ScheduleOptions", ["schedule", "source"]],
-  ["ScheduleHolidayPolicy", ["schedule"]],
-  ["ScheduleRecurringRule", ["rule"]],
-  ["EffectivePeriod", ["rule"]],
-  ...SHAPES.map((s): [string, readonly string[]] => [s.pattern, ["rule"]]),
+const TYPES: readonly string[] = [
+  "CalendarOptions",
+  "HolidaySourceOptions",
+  "ScheduleOptions",
+  "ScheduleHolidayPolicy",
+  "ScheduleRecurringRule",
+  "EffectivePeriod",
+  ...SHAPES.map((s) => s.pattern),
 ];
 
 test("目録: 繰り返しの規則の形が、公開の型（RecurringPattern の合併）とそろっている", () => {
@@ -122,9 +112,9 @@ test("目録: 規則の形ごとのキーが、公開の型のキーとそろっ
 
 test("目録: 公開の型のキーを、呼び出し側が作るか、「型.キー」で理由付きで除外している", () => {
   const missing: string[] = [];
-  for (const [type, places] of TYPES) {
+  for (const type of TYPES) {
     const made = produced.get(type) ?? new Set<string>();
-    for (const key of keysOf(type, places))
+    for (const key of keysOf(type))
       if (!made.has(key) && !(`${type}.${key}` in EXCLUDED_KEYS)) missing.push(`${type}.${key}`);
   }
   assert.deepEqual(missing, [], "呼び出し側が作らず、除外の理由もないキー");
@@ -135,7 +125,7 @@ test("目録: 除外した「型.キー」は公開の型に実在し、呼び�
   for (const entry of Object.keys(EXCLUDED_KEYS)) {
     const [type, key] = entry.split(".") as [string, string];
     const m = new RegExp(`^### ${type} \\(`, "m").exec(api);
-    if (!m || !keysOf(type, ["calendar", "schedule", "source", "rule"]).includes(key))
+    if (!m || !keysOf(type).includes(key))
       problems.push(`${entry}: etc/api.md の ${type} にこのキーがない（古い除外）`);
     else if (produced.get(type)?.has(key))
       problems.push(

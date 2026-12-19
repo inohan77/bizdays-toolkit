@@ -1,8 +1,13 @@
-// The check that the record lists of the inspection tools only get shorter (scripts/check-record-lists.ts; rule 2
-// of chapter 4 of the design of the inspection tools)
+// The check that the record lists of the inspection tools only get shorter (scripts/check-record-lists.ts)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addedKeys, baseText, LISTS, rowsOf } from "../../scripts/check-record-lists.ts";
+import {
+  addedKeys,
+  baseText,
+  compareLists,
+  LISTS,
+  rowsOf,
+} from "../../scripts/check-record-lists.ts";
 import { inGitWorkTree } from "../../scripts/git-work-tree.ts";
 import { skipWhen } from "../support/skip.ts";
 
@@ -35,6 +40,40 @@ test("check-record-lists: 基準にファイルがない一覧は新しい一覧
   assert.equal(baseText(LIST, "origin/main", run(undefined, undefined)), "unreadable");
   assert.equal(baseText(LIST, "origin/main", run(`${LIST}\n`, undefined)), "unreadable");
   assert.equal(baseText(LIST, "origin/main", run(`${LIST}\n`, '{"rows":[]}')), '{"rows":[]}');
+});
+
+test("check-record-lists: 基準にあって今の木にない一覧は失敗（行が 0 の一覧もファイルを残す）。基準にも今の木にもない一覧は通る", () => {
+  const lists = Object.keys(LISTS);
+  const empty = '{"rows":[]}';
+  const all = compareLists(
+    "origin/main",
+    () => empty,
+    () => empty,
+  );
+  assert.deepEqual(all.problems, []);
+  assert.equal(all.counts.length, lists.length);
+  const removed = lists[0]!;
+  const gone = compareLists(
+    "origin/main",
+    (file) => (file === removed ? undefined : empty),
+    () => empty,
+  );
+  assert.deepEqual(gone.problems, [
+    `${removed}: the list is in origin/main and not in the tree (a list with no rows keeps its file)`,
+  ]);
+  const neither = compareLists(
+    "origin/main",
+    (file) => (file === removed ? undefined : empty),
+    (file) => (file === removed ? "new" : empty),
+  );
+  assert.deepEqual(neither.problems, []);
+  assert.ok(neither.counts.includes(`${removed} absent`));
+  const unreadable = compareLists(
+    "origin/main",
+    () => empty,
+    () => "unreadable",
+  );
+  assert.equal(unreadable.problems.length, lists.length);
 });
 
 test(

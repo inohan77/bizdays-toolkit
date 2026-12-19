@@ -1,4 +1,4 @@
-// The parts of the expression list (scripts/expression-inventory.ts; T-3 of the design of the inspection tools)
+// The parts of the expression list (scripts/expression-inventory.ts; T-3 of RELEASING.md, "品質の確認")
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { instrumentSource, reachedOf, type Site } from "../../scripts/expression-inventory.ts";

@@ -2,7 +2,11 @@
 // test/tools/generator-features.test.ts).
 // Features are as fine as needed to tell apart the forms of options the generator makes: rule shape, keys,
 // elements of values, array lengths, the era of dates, the years of effective periods, the kind of wrong input.
-// Options written with old names are brought to the new names first (old values such as "national" stay).
+// Options written with old names are brought to the new names first (old values such as "national" stay). The
+// record (test/fixtures/generator-features-0.30.3/) is made from the callers of v0.30.3, whose result-compare also
+// wrote the options with the old names (and the old value "weekday" of holidayPolicy); the callers of this version
+// write only the new names. Brought to one name, the same option gives the same features in both
+// (scripts/record-generator-features.ts).
 
 import { DIAGNOSTIC_YEARS } from "../../src/core/diagnose.ts";
 import { RENAMED_KEYS } from "../../src/core/migrate.ts";

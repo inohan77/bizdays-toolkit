@@ -1,4 +1,4 @@
-// Paths that reach the catch clauses of the diagnostics (T3 of the test expansion plan;
+// Paths that reach the catch clauses of the diagnostics (docs/development-log.md, 0.30.6;
 // scripts/check-catch-coverage.ts checks that the catch clauses of src/core are taken by the tests).
 // A provider that starts throwing part-way (throwingAfter of test/support/faulty.ts) is outside the provider
 // contract (the same result for the same year), so the content of the diagnostics is undefined (the section of

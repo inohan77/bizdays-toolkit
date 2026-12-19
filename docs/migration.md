@@ -12,7 +12,7 @@
 
 英語の手順は CHANGELOG の 0.35.0 の Migration にあります（同じ内容）。このバージョンには破壊的変更があります。作業が要るのは、次のいずれかに当たる場合です。
 
-- **保存した設定に 0.30.0 の旧名がある**: 設定を `migrateCalendarOptions`・`migrateScheduleOptions`（`bizdays-toolkit/diagnose`）に 1 回通して、結果を保存し直します。0.35.0 からは、旧名を読むのは移行の関数だけです。旧名のキーは知らないキーとして `invalid-option`（`dueDate` と `withSubstituteDays` のオプションでは `invalid-argument`）、スケジュールの `holidayPolicy` の `"weekday"` は値の誤りとして `invalid-option` になります。コードに書いた設定は、新しい名前に書き換えます。日本の提供元とほかの提供元を合わせた設定の `kinds` の `"national"` は、移行の関数が書き換えません（新しい名前で同じ意味を書けないため）。日本の国民の祝日の `keys` を書いた `holiday: true` の規則か、別の規則に書き換えます。ID `"JP"` の提供元を含む設定の `"national"` は `invalid-option` です
+- **保存した設定に 0.30.0 の旧名がある**: 設定を `migrateCalendarOptions`・`migrateScheduleOptions`（`bizdays-toolkit/diagnose`）に 1 回通して、結果を保存し直します。0.35.0 からは、旧名を読むのは移行の関数だけです。旧名のキーは知らないキーとして `invalid-option`（`dueDate` と `withSubstituteDays` のオプションでは `invalid-argument`）、スケジュールの `holidayPolicy` の `"weekday"` は値の誤りとして `invalid-option` になります。コードに書いた設定は、新しい名前に書き換えます。日本の提供元とほかの提供元を合わせた設定の `kinds` の `"national"` は、移行の関数が書き換えません（新しい名前で同じ意味を書けないため）。日本の国民の祝日の `keys` を書いた `holiday: true` の規則か、別の規則に書き換えます。ID `"JP"` の提供元を含む設定の `"national"` は `invalid-option` です。移行の関数は、配列の穴を `undefined` の要素として写します（0.34.2 までは穴のまま写していました）。穴のある配列は、作成のときに今までどおり誤りになります
 - **非推奨の関数・定数・メソッド・型・返す項目を使っている**: 下の表の移行先に書き換えます。診断コード `deprecated-option`・`unknown-option` で分岐するコードとテストの期待値を外します。知らないキーは、作成と同じ `invalid-option` の `error` になります
 - **設定・オプションに、ライブラリの知らないキーがある**: 独自の項目（メモ・ID など）を取り除いてから渡します。値が `undefined` でも誤りです。入口をまたいでオプションを使い回さないでください（`dueDate` のオプションを `adjust`・`closingPeriod` に渡さず、`{ convention }` だけを渡す。カレンダーの設定を `createCalendarFromSchedule` に渡さない）。新しいバージョンのための設定を、古いバージョンに渡せなくなります
 - **祝日の提供元・カレンダー・スケジュールを、設定として渡している**（`createCalendar(jp)`、`{ ...jp, weekdayValues }`）: 提供元は `holidayProvider` に渡します
@@ -148,11 +148,13 @@ code; // "invalid-date"
 
 - **`withSubstituteDays` の戻り値**: 凍結した `readonly` の配列になりました。`push` などで変えていれば、`[...result]` で複製してから変えます。TypeScript で可変の配列の型（`Holiday[]`）に代入していれば、`readonly Holiday[]` にします
 - **`code` で分岐しているコード**: 新しい `no-closed-day`（`nextClosedDay`・`previousClosedDay`）を「その他」の分岐で受けられるか確かめます（作業は要らないことが多い）
-- 作業の要らない変更: `cutoff` に `"HH:mm:ss"` が書けます。休業日の探索 `nextClosedDay`・`previousClosedDay` を足しました。旧名は 1.0.0 まで引き続き受け付けます
+- 作業の要らない変更: `cutoff` に `"HH:mm:ss"` が書けます。休業日の探索 `nextClosedDay`・`previousClosedDay` を足しました。0.31.0〜0.34.x は、旧名を引き続き受け付けていました（0.35.0 で削除）
 
 ## 0.30.0
 
-0.30.0 は、公開する名前を 1 つの規則（`etc/naming.md`。decisions.md の 9 番）に合わせて改めたバージョンです。0.23.0〜0.29.0 は欠番です。旧名は 1.0.0 まで実行時に受け付けます。ただし、次の 5 つは 0.30.0 に上げた時点で対応が要ります: 返す値の変更（下の「返す値」）、日本の提供元とほかの提供元を合わせた設定の `kinds` の `"regular"`（「返す値」の注 2）、対応年の端の挙動（「対応年の端で隣の日を見る規則」）、TypeScript で必須のキーの旧名（「設定のキーと値」の 2 つ目の箇条）、`dayInfoOn` の結果を丸ごと比べるテスト（「関数・メソッド・型・返す項目」の表の下）。営業日カレンダー・スケジュールの設定の旧名は、TypeScript の取り消し線と診断の `deprecated-option` が書き換え先を示します。`combineCalendars`・`createCalendarFromSchedule`・`dueDate`・`withSubstituteDays` の設定の旧名は診断の対象外で、JavaScript では 1.0.0 で `invalid-option` になるまで黙って動くので、`businessDay:`・`maxSearchDays`・`rules:`・`original:` と、`dueDate` の呼び出しの `day:`、`withSubstituteDays` の呼び出しの `name:` を検索して書き換えてください。保存した設定（JSON など）は `migrateCalendarOptions`・`migrateScheduleOptions`（`bizdays-toolkit/diagnose`）で書き換えられます。
+> 0.35.0 で旧名をすべて削除しました。0.35.0 以降へ上げる場合、この節の旧名はどれも使えません（設定の旧名は誤り、関数・型・返す項目の旧名はありません）。この節の対応の表で新しい名前に書き換えるか、保存してある設定は `migrateCalendarOptions`・`migrateScheduleOptions` を通します（0.35.0 の節）。
+
+0.30.0 は、公開する名前を 1 つの規則（`etc/naming.md`。decisions.md の 9 番）に合わせて改めたバージョンです。0.23.0〜0.29.0 は欠番です。0.30.0〜0.34.x は、旧名を実行時に受け付けていました。ただし、次の 5 つは 0.30.0 に上げた時点で対応が要ります: 返す値の変更（下の「返す値」）、日本の提供元とほかの提供元を合わせた設定の `kinds` の `"regular"`（「返す値」の注 2）、対応年の端の挙動（「対応年の端で隣の日を見る規則」）、TypeScript で必須のキーの旧名（「設定のキーと値」の 2 つ目の箇条）、`dayInfoOn` の結果を丸ごと比べるテスト（「関数・メソッド・型・返す項目」の表の下）。0.30.0〜0.34.x では、営業日カレンダー・スケジュールの設定の旧名は、TypeScript の取り消し線と診断の `deprecated-option` が書き換え先を示していました。`combineCalendars`・`createCalendarFromSchedule`・`dueDate`・`withSubstituteDays` の設定の旧名は診断の対象外で、JavaScript では 0.34.x まで黙って動いていました（0.35.0 からは `invalid-option`。`dueDate`・`withSubstituteDays` の設定では `invalid-argument`）。`businessDay:`・`maxSearchDays`・`rules:`・`original:` と、`dueDate` の呼び出しの `day:`、`withSubstituteDays` の呼び出しの `name:` を検索して書き換えてください。保存した設定（JSON など）は `migrateCalendarOptions`・`migrateScheduleOptions`（`bizdays-toolkit/diagnose`）で書き換えられます。
 
 ### 設定のキーと値
 
@@ -170,7 +172,7 @@ code; // "invalid-date"
 | `withSubstituteDays`                      | `rules`・`name`・`original`                                         | `directions`・`renameSubstitute`・`originalPolicy`                                  |
 
 - 旧名と新しい名前の両方を書くと `invalid-option` です（どちらを使うか読み取れないため）
-- TypeScript の型が旧名を持つのは、省略可能なキーだけです。必須のキー（スケジュールの `weekly`・合成の `businessDay`・期日の `day`・振替の `rules`）と規則の `day` は、型では新しい名前に書き換える必要があります（実行時は受け付けます）。旧名の `onHolidayRule` に `skipWeekdays` を組み合わせた規則も同じです（`skipWeekdays` は `holidayOverlapPolicy: "after-holiday"` とだけ書けるため）
+- 0.30.0〜0.34.x の TypeScript の型が旧名を持っていたのは、省略可能なキーだけでした。必須のキー（スケジュールの `weekly`・合成の `businessDay`・期日の `day`・振替の `rules`）と規則の `day` は、型では新しい名前に書き換える必要がありました（実行時は 0.34.x まで受け付けていました）。旧名の `onHolidayRule` に `skipWeekdays` を組み合わせた規則も同じでした（`skipWeekdays` は `holidayOverlapPolicy: "after-holiday"` とだけ書けるため）
 - `kinds` の `"national"` を扱うのは、ID が `"JP"` の提供元（包んだ `jp` を含む。ID は大文字・小文字を区別して比べる）を使う設定だけです。その設定では、0.22.x と同じく「種別が `"national"` の祝日と、日本の提供元が返した `"regular"` の祝日」に当てます（0.30.0 では日本と他国の提供元を合わせた設定で他国の `"regular"` にも当たっていました。0.30.1 で直しました）
 - 日本の提供元だけの設定では、`"national"` を `"regular"` に書き換えれば同じ結果です。`migrate…` もこの場合だけ書き換えます。保存した設定に提供元が入っていなければ書き換えないので、読み込み時に付ける提供元を入れてから呼び、保存の前に外します（ガイドの「0.30.0 より前に保存した設定」）
 - 日本の提供元とほかの提供元を合わせた設定では、`"regular"` がほかの提供元の祝日にも当たるので、`"national"` は新しい名前では書けず、`migrate…` も書き換えません（自動では移行できません）。1.0.0 では ID `"JP"` の提供元を含む設定の `"national"` は `invalid-option` になるので、日本の提供元を包んで種別を付け替えてください。自作の提供元が `"national"` を返している場合は、その種別の名前を変えてください:
@@ -212,7 +214,7 @@ code; // "invalid-date"
 | `RecurringValue`・`AnnualValue`・`AnnualRangeValue`・`DateValue`・`DateRangeValue`              | `ScheduleRecurringRule`・`ScheduleAnnualDate`・`ScheduleAnnualRange`・`ScheduleSpecificDate`・`ScheduleDateRange` |
 | `ScheduleDay`・`ScheduleReason`・`KnownScheduleReason`                                          | `ScheduleDayInfo`・`ScheduleDayReason`・`KnownScheduleDayReason`                                                  |
 
-旧名は `@deprecated` の別名として残り、新しい名前と同じ結果を返します。`DayInfo` などの返す項目は 1.0.0 より前のバージョンでは新旧の両方を同じ値で持つので、`dayInfoOn` の結果を `deepEqual` で比べているテストは、期待値に `open` と、`rulePath` があれば `optionPath` を足し、`reason` が `"regular"` なら `"default"`（`createCalendarFromSchedule` のカレンダーでは `"open-weekday"`）に直す必要があります。
+0.30.0〜0.34.x は、旧名を `@deprecated` の別名として残し、新しい名前と同じ結果を返していました。`DayInfo` などの返す項目も、0.30.0〜0.34.x は新旧の両方を同じ値で持っていたので、`dayInfoOn` の結果を `deepEqual` で比べているテストは、期待値に `open` と、`rulePath` があれば `optionPath` を足し、`reason` が `"regular"` なら `"default"`（`createCalendarFromSchedule` のカレンダーでは `"open-weekday"`）に直す必要があります。
 
 ### 引数の名前
 
@@ -228,13 +230,13 @@ code; // "invalid-date"
 
 2 つの値を同時には返せないので、次の値は 0.30.0 で変わります。TypeScript では `KnownDayReason`・`KnownJpHolidayKind`・`KnownErrorCode` から旧値が消えて型エラーになります。JavaScript では `"regular"`・`"national"`・`"invalid-month-day"` を検索してください。
 
-| 変わるもの                                                            | 0.22.x                   | 0.30.0                                                                                                          |
-| --------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| 営業日カレンダーの `reason`（どの設定にも当たらなかった営業日）       | `"regular"`              | `"default"`                                                                                                     |
-| `createCalendarFromSchedule` の `reason`（曜日の値で営業日）          | `"regular"`              | `"open-weekday"`                                                                                                |
-| 日本の祝日の `kind`（国民の祝日。下の注 1・注 2）                     | `"national"`             | `"regular"`                                                                                                     |
-| エラーコード（毎年の月日 `"MM-DD"` の誤り）                           | `"invalid-month-day"`    | `"invalid-annual-date"`                                                                                         |
-| 設定の中の位置（`optionPath`・診断の `path`・例外のメッセージの先頭） | `"closedAnnual[0]"` など | `"closedAnnualDates[0]"` など（旧名で書いた設定でも新しい名前。`deprecated-option` の `path` だけは旧名の位置） |
+| 変わるもの                                                            | 0.22.x                   | 0.30.0                                                                                                                            |
+| --------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| 営業日カレンダーの `reason`（どの設定にも当たらなかった営業日）       | `"regular"`              | `"default"`                                                                                                                       |
+| `createCalendarFromSchedule` の `reason`（曜日の値で営業日）          | `"regular"`              | `"open-weekday"`                                                                                                                  |
+| 日本の祝日の `kind`（国民の祝日。下の注 1・注 2）                     | `"national"`             | `"regular"`                                                                                                                       |
+| エラーコード（毎年の月日 `"MM-DD"` の誤り）                           | `"invalid-month-day"`    | `"invalid-annual-date"`                                                                                                           |
+| 設定の中の位置（`optionPath`・診断の `path`・例外のメッセージの先頭） | `"closedAnnual[0]"` など | `"closedAnnualDates[0]"` など（旧名で書いた設定でも新しい名前。0.30.0〜0.34.x の `deprecated-option` の `path` だけは旧名の位置） |
 
 注 1: 日本の提供元を包んで `id` を変えている場合（`{ ...jp, id: "JP-company" }` など）、`kinds` の `"national"` は扱いの対象にならず、何にも当たらなくなります。`"regular"` に書き換えてください。診断では `never-matches` で見つかり、そのメッセージが改名の可能性を示します。
 
@@ -269,7 +271,7 @@ tokyoAndLondon.isBusinessDay("2026-05-25"); // false（英国の Spring bank hol
 
 ### 型の整理
 
-規則の形ごとに受ける項目を型で分けました（実行時の検証はこれまでどおり）。0.22.x では型が通って実行時に `invalid-option` になっていた次の書き方が、型エラーになります: 祝日・祝日の前後の規則の `holidayOverlapPolicy`、周期・第 n 営業日の `"after-holiday"`、`"after-holiday"` のない `skipWeekdays`、カレンダーの第 n 営業日の規則の `calendar`。スケジュールの第 n 営業日の規則は、型でも `calendar` が必須です。この型の約束は新しい名前についてのもので、旧名の `onHolidayRule` は形を問わず受けます（1.0.0 で削除）。
+規則の形ごとに受ける項目を型で分けました（実行時の検証はこれまでどおり）。0.22.x では型が通って実行時に `invalid-option` になっていた次の書き方が、型エラーになります: 祝日・祝日の前後の規則の `holidayOverlapPolicy`、周期・第 n 営業日の `"after-holiday"`、`"after-holiday"` のない `skipWeekdays`、カレンダーの第 n 営業日の規則の `calendar`。スケジュールの第 n 営業日の規則は、型でも `calendar` が必須です。この型の約束は新しい名前についてのもので、旧名の `onHolidayRule` は形を問わず受けていました（0.35.0 で削除）。
 
 ### 新しい機能
 

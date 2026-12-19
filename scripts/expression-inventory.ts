@@ -1,6 +1,6 @@
 import "./strict-warnings.ts";
 /**
- * Lists the expressions of src that an object of the caller reaches (T-3 of the design of the inspection tools; the
+ * Lists the expressions of src that an object of the caller reaches (T-3 of RELEASING.md, "品質の確認"; the
  * expression list of reviewer B, instrument.mjs, made a check).
  * A copy of src is instrumented: every `${…}` of a template, every operand of < > <= >=, the operands of a string +,
  * the argument of String( and Number( and the receiver of .join( are wrapped in __s(value, id), which notes whether
@@ -264,7 +264,7 @@ function main(): number {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
-    // A child that failed or wrote nothing must not pass (rule 4 of chapter 4)
+    // A child that failed or wrote nothing must not pass
     if (run.status !== 0 || !existsSync(result)) {
       console.error(`NG   the run failed (exit ${String(run.status)}):\n${run.stderr}`);
       return 1;

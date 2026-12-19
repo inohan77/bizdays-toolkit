@@ -1,6 +1,6 @@
 import "./strict-warnings.ts";
 /**
- * Checks the numbers in the prose of the documents (items 9 and 10 of the plan of 0.32.10; RELEASING.md, "品質の確認").
+ * Checks the numbers in the prose of the documents (docs/development-log.md, 0.32.10; RELEASING.md, "品質の確認").
  * Every number of the prose (outside code spans and fenced code blocks; scripts/doc-check-parts.ts) has a row in
  * etc/doc-numbers.json, found by the text around it, with its kind:
  *   - "fact": a value of the implementation or of the data; the row names a fact of FACTS below, and the number must
@@ -42,7 +42,7 @@ import {
 import { markProblems } from "../test/support/record-lists.ts";
 
 const TABLE = "etc/doc-numbers.json";
-/** The rows of the kind "record" whose form does not fit their reason (T-4) */
+/** The rows of the kind "record" whose form does not fit their reason */
 const FORMS_LIST = "etc/doc-number-forms.json";
 type Kind = "fact" | "count" | "example" | "record";
 /** One row of the table: the text around the number, its kind, and the fact or the reason */
@@ -771,7 +771,7 @@ const FACTS: Readonly<Record<string, number | string>> = {
   "file-retry: tries": numberIn(fileRetry, /^export const WRITE_ATTEMPTS = (\d+);$/m),
   "file-retry: wait (ms)": numberIn(fileRetry, /^export const WRITE_WAIT_MS = (\d+);$/m),
   "data-watch: time of the schedule (Japan time)": dataWatchTime,
-  // K-g of the 0.35.0 design: values of the implementation and of the scripts that the documents state
+  // Values of the implementation and of the scripts that the documents state
   "date-time fraction digits: fewest": fractionDigits.fewest,
   "date-time fraction digits: most": fractionDigits.most,
   "date-time fraction digits: rejected from": fractionDigits.rejectedFrom,
@@ -926,8 +926,7 @@ export function documentNumberLines(
 }
 
 /**
- * The reasons a row of the kind "record" may have, each with the form its number must have (T-4 of the design of
- * the inspection tools): a version is written as a version; a recorded value (a count or a time measured or
+ * The reasons a row of the kind "record" may have, each with the form its number must have: a version is written as a version; a recorded value (a count or a time measured or
  * decided at a time) is written in a line with the date or the version it belongs to; a number of a standard follows
  * the name of the standard; a size is in KB; a time has its unit; a year of a document is a year; a day is a date.
  * The description of an outside source or runtime has no form of its own.
@@ -963,7 +962,7 @@ export interface FormProblem {
 /**
  * The rows of the kind "record" whose reason is not one of RECORD_FORMS, whose number does not have the form of the
  * reason, or whose number equals the value of a fact of 100 or more that is not a year (a value of the implementation
- * is a fact; K-g of the 0.35.0 design).
+ * is a fact).
  * @param lines - Result of {@link documentNumberLines}.
  * @param table - File → rows.
  * @param facts - The facts (name → value).

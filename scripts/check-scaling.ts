@@ -1,6 +1,6 @@
 import "./strict-warnings.ts";
 /**
- * Checks how the time grows with the size of the input, shape by shape (design of 0.33.3, T-4; run by the bench job
+ * Checks how the time grows with the size of the input, shape by shape (docs/development-log.md, 0.33.3; run by the bench job
  * of CI after the bench, not by pnpm check: it measures time). Each shape is measured at a size and at a larger
  * size, and the ratio of the times is compared with a threshold: a time that grows with the size gives about the
  * ratio of the sizes, one that grows with its square gives about the square of it. 0.33.2 missed a part of NV-1
@@ -21,8 +21,8 @@ import "./strict-warnings.ts";
  *   dates in the written order (design decisions 16, 41)
  * - the diagnostics of the same shape: the redundancy check removes the dates one by one and goes through the group
  *   each time (design decisions 31)
- * - the diagnostics of a schedule with a removal chain of specific dates, and with overlapping annual ranges (the
- *   third security audit, NV-A and R-1; design decisions 31; design of 0.33.4, T-4)
+ * - the diagnostics of a schedule with a removal chain of specific dates, and with overlapping annual ranges (found by
+ *   the third security audit; design decisions 31; docs/development-log.md, 0.33.4)
  *
  *   node scripts/check-scaling.ts [--package <dir>]
  *
@@ -121,8 +121,8 @@ for (const [name, make] of Object.entries(DATE_SHAPES)) {
   });
 }
 /**
- * The redundancy check of the diagnostics of a schedule, in two shapes known to grow faster than linearly (the third
- * security audit, NV-A and R-1; design decisions 31). Both are measured at small sizes to keep the run short.
+ * The redundancy check of the diagnostics of a schedule, in two shapes known to grow faster than linearly (found by the
+ * third security audit; design decisions 31; docs/development-log.md, 0.33.4). Both are measured at small sizes to keep the run short.
  * - a removal chain: each specific date can be removed only after the next one is, so each pass of the check
  *   removes one date and judges all the rest again (about the cube of the number of dates)
  * - overlapping annual ranges in July to December, shortest first: two passes, but each removal judges again the

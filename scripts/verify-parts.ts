@@ -13,7 +13,7 @@
  * Format characters (Unicode category Cf: the bidirectional controls, zero-width characters, the byte order mark)
  * and spaces other than U+0020 (category Zs: the no-break space, the ideographic space) are escaped too: they cannot
  * break the line, but they can reorder or hide the text around them, and a character that looks like another can be
- * the cause of a difference the report shows (design of 0.33.4, T-2).
+ * the cause of a difference the report shows (docs/development-log.md, 0.33.4).
  * @param text - A line made from fetched data.
  * @returns The text with control characters (U+0000-U+001F, U+007F-U+009F), U+2028, U+2029, format characters
  *   (category Cf), spaces other than U+0020 (category Zs) and "`" escaped. A character outside the BMP is escaped
@@ -48,7 +48,7 @@ function escapeUnits(c: string): string {
 
 /**
  * The lines the data watch adds to the GOV.UK report for the latest commits to the data in alphagov/frontend (the
- * JSON of the GitHub API "list commits"; design of 0.33.4, T-1). The subject of a commit is text written outside
+ * JSON of the GitHub API "list commits"; docs/development-log.md, 0.33.4). The subject of a commit is text written outside
  * this repository, so it is put in an inline code span after {@link reportLine}: it cannot end the span, start a
  * line, or be read as Markdown. Until 0.33.3 the workflow made these lines with a jq expression of gh, which a
  * missing message stopped.

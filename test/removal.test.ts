@@ -524,7 +524,7 @@ test("取り除いて比べる（カレンダー）: 同梱の提供元でも、
 });
 
 /**
- * The period compared (T2 of the proposal. 0.32.6): the supported years plus 28 years before and after each
+ * The period compared (the development log, 0.32.6): the supported years plus 28 years before and after each
  * boundary taken directly from the options (the start of a rule's effective period and the day after its end,
  * the ends of the supported years of an "ignore" provider). The scan range of the diagnostics (rulesScanWindow)
  * is not used: comparing only the range the diagnostics use cannot catch mistakes outside it (the three families

@@ -1,6 +1,6 @@
 import "./strict-warnings.ts";
 /**
- * The promise inventory (G4 of the plan; RELEASING.md, "Checks that keep the promises of the diagnostics"): random
+ * The promise inventory (docs/development-log.md, 0.32.9; RELEASING.md, "Checks that keep the promises of the diagnostics"): random
  * options over many dimensions, on which the two promises of the diagnostics are checked directly.
  *
  *   (1) removing all reported rules together (shadowed, never-matches, redundant, the out-of-range items of rules
@@ -1262,8 +1262,7 @@ function conditionsOf(
 }
 
 /**
- * The name of the provider (or the two providers) of options, read from the providers (19-2 item 7 (g) of the plan of
- * 0.32.10): the names of {@link SOURCES}. The providers of the inventory are told apart by their ID and supported
+ * The name of the provider (or the two providers) of options, read from the providers (docs/development-log.md, 0.32.10): the names of {@link SOURCES}. The providers of the inventory are told apart by their ID and supported
  * years (JP and SG are the bundled ones, R is the provider with runs of holidays).
  * @param provider - The holidayProvider option.
  * @returns The name.
@@ -1296,7 +1295,7 @@ function providerNameOf(provider: unknown): string {
 const DEEP_CONDITION = 1000;
 
 /**
- * The kind of an object value of a schedule, read from the value (19-2 item 7 (g) of the plan of 0.32.10): the
+ * The kind of an object value of a schedule, read from the value (docs/development-log.md, 0.32.10): the
  * names of {@link VALUE_KINDS}. Whether a value is a proxy cannot be told in JavaScript, so a value whose
  * prototype cannot be read (Object.getPrototypeOf throws) is "a proxy whose reading throws"; a value with an own
  * accessor property is "a getter that throws". Then: a Date, a value nested deeper than DEEP_CONDITION, an object

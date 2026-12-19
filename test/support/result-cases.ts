@@ -93,8 +93,8 @@ export function rangeOf(providers: readonly ProviderName[]): [string, string] {
 /**
  * The context (with providers or not). The name shows in the names of the reachability tests of the generator.
  * With the Japanese provider the kind "national" is not made: it is the old name of "regular" there, an error
- * from 0.35.0 (docs/decisions.md #10), and the comparison makes only options both versions can create (0.35.0
- * detailed design, 6-4). Without it, "national" is an ordinary string of a kind and stays
+ * from 0.35.0 (docs/decisions.md #10), and the comparison makes only options both versions can create
+ * (scripts/result-compare.ts). Without it, "national" is an ordinary string of a kind and stays
  */
 export function contextOf(withHolidays: boolean, withJp = false): { name: string; ctx: Context } {
   const base = CONTEXTS["result-compare"];

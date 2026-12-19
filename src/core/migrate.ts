@@ -1,7 +1,8 @@
 /**
  * Rewrites saved options to the names introduced in 0.30.0 (bizdays-toolkit/diagnose).
- * The rename table is here: only these functions and the explanation that the diagnostics add to never-matches use
- * it (the library does not read the old names; docs/decisions.md #10). Does not validate (the diagnostics examine
+ * The rename table is here: only these functions and two parts of the diagnostics use it, the suggestions for an
+ * unknown option key and the explanation added to never-matches (the library does not read the old names;
+ * docs/decisions.md #10). Does not validate (the diagnostics examine
  * wrong options).
  */
 
@@ -287,7 +288,8 @@ export function renameValues(
  * @returns A frozen `{ options, changes }`; `options` is a new unfrozen object, `changes` is frozen. Paths in
  *   `changes` use the names as written.
  * @throws RangeError `invalid-argument` when `input` is not an options object, or the part {@link clone} copies has a
- *   cycle.
+ *   cycle or an array whose `length` is not a non-negative integer or is over the limit (the array of providers
+ *   included). An unknown key is not an error: it is copied as written.
  * @internal
  */
 export function migrate<Options>(

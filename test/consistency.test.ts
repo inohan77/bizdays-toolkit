@@ -1,4 +1,4 @@
-// Consistency between APIs (T5 of the test expansion plan). With the options of the catalog generator
+// Consistency between APIs (docs/development-log.md, 0.30.6). With the options of the catalog generator
 // (test/support/catalog.ts), checks that asking the same thing through different APIs gives the same answer. The
 // options include calendars and schedules, a home-made provider with few supported years (2025-2027) and no
 // provider.

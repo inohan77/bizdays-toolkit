@@ -1,9 +1,9 @@
 /**
- * Reads the error codes that the TSDoc of the public functions and methods lists under @throws (T-1 of the design of
- * the inspection tools; the plan of 0.35.0, 3.1). Used by test/throws-documented.test.ts.
+ * Reads the error codes that the TSDoc of the public functions and methods lists under @throws (T-1 of
+ * RELEASING.md, "品質の確認"; docs/development-log.md, 0.35.0). Used by test/throws-documented.test.ts.
  * - A listed code is a value of KnownErrorCode in backquotes in the text of an @throws tag.
  * - A link is followed only in the forms "as {@link X}" and "errors of {@link X}" (a link that does not mean "the
- *   same errors", such as {@link isProviderThrown}, is not; E-c of the 0.35.0 design). A link broken over two lines is
+ *   same errors", such as {@link isProviderThrown}, is not). A link broken over two lines is
  *   read (E-a).
  * - The text of a tag ends at the next tag or at the end of the comment (the end mark is removed first, so a last
  *   @throws is read too).

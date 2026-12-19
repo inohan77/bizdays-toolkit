@@ -1,4 +1,4 @@
-// The parts of the @throws check (scripts/throws-parts.ts; T-1 of the design of the inspection tools)
+// The parts of the @throws check (scripts/throws-parts.ts; T-1 of RELEASING.md, "品質の確認")
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";

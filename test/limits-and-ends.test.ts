@@ -1,5 +1,5 @@
 /**
- * Limits and ends of the calculations (T8-T15, T17 and T18 of the plan of 0.32.10): each test fixes a behaviour that
+ * Limits and ends of the calculations (T8-T15, T17 and T18 of docs/development-log.md, 0.32.10): each test fixes a behaviour that
  * a one-character change of src was found to change without any test failing in 0.32.9.
  */
 

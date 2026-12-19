@@ -1,14 +1,16 @@
 // The rules of the record lists of the inspection tools (etc/read-twice.json, etc/input-forms.json,
-// etc/throws-gaps.json, etc/expressions.json, etc/doc-number-forms.json; chapter 4 of the design of the inspection
-// tools).
+// etc/throws-gaps.json, etc/expressions.json, etc/doc-number-forms.json;
+// RELEASING.md, "品質の確認").
 // Every row has the mark of its cause and whether 0.35.0 removes it; a row that stays after 0.35.0 has a reason.
 // That a list only gets shorter is checked by scripts/check-record-lists.ts against the main branch.
 
 /**
- * The marks of a cause: R1, R2, R4, R6 (basic design 8-2), P1 (the P1 row of 5-3), K-h(6) (the migration functions
- * of 5-3), L-1 (the length of an array), A-2 (a code missing in @throws; the plan of 0.35.0, 3.1), K-g (a row of
- * the table of numbers of the documents whose form does not fit its kind; K-g of the 0.35.0 design), 設計どおり (by
- * design) and 範囲の外 (out of the scope of 0.35.0)
+ * The marks of a cause, the causes of 0.34.2 that 0.35.0 removed (docs/development-log.md, 0.35.0): R1 (no input
+ * boundary: the values were read at each stage), R2 (whether a key is written was seen differently at each stage),
+ * R4 (the known keys were not in one table), R6 (the library read the old names), P1 (a value read again only to
+ * check it), K-h(6) (the migration functions read an element twice), L-1 (the length of an array), A-2 (a code
+ * missing in @throws; docs/development-log.md, 0.35.0), K-g (a row of the table of numbers of the documents whose form does
+ * not fit its kind), 設計どおり (by design) and 範囲の外 (out of the scope of 0.35.0)
  */
 export const CAUSES = [
   "R1",

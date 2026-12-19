@@ -1,6 +1,6 @@
 /**
- * Prints the lines of the latest commits to the GOV.UK data for the report of the data watch (design of 0.33.4,
- * T-1): reads the JSON that `gh api` saved and writes commitLines (scripts/verify-parts.ts) of it, one line each.
+ * Prints the lines of the latest commits to the GOV.UK data for the report of the data watch (docs/development-log.md,
+ * 0.33.4): reads the JSON that `gh api` saved and writes commitLines (scripts/verify-parts.ts) of it, one line each.
  * Until 0.33.3 a jq expression of gh made these lines; the expression ran in gh's own jq, which no test here
  * could run, and a commit without a message stopped it.
  *

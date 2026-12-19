@@ -1,4 +1,4 @@
-// The catalog of rules and options (T2 of the test expansion plan). The random tests, the oracle and the
+// The catalog of rules and options (docs/development-log.md, 0.30.4). The random tests, the oracle and the
 // generator of result-compare build their options from here.
 // test/tools/catalog.test.ts checks that every option key, rule shape and choice value of the public types
 // (etc/api.md) is here or excluded with a reason. A new rule shape or key is added here too (otherwise pnpm check

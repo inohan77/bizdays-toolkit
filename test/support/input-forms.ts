@@ -1,5 +1,5 @@
-// How the library treats a value depending on how it is passed (T-6 of the design of the inspection tools; basic
-// design 8-3, principles 2, 3, 5 and 8).
+// How the library treats a value depending on how it is passed (T-6 of RELEASING.md, "品質の確認";
+// docs/decisions.md #6 and #8).
 // A level is a place of the inputs (the options of a calendar, an element of closedDates, a rule, the options of a
 // method, a date input, a holiday a provider returns, ...). Its known keys come from the public types of
 // etc/api.md; each key gets a value that changes the result (VALUES of the level) and is passed in every form
@@ -137,7 +137,7 @@ const scheduleElement = (key: string, days: readonly string[] = DAYS) => ({
 /** A basis of counting that differs from the schedule's own weekdays (Mondays closed too) */
 const MONDAYS_CLOSED = root.createCalendar({ closedWeekdays: [0, 1, 6] });
 
-/** The elements of a schedule (T-6 of the 9th edition: they were missing) */
+/** The elements of a schedule */
 const SCHEDULE_ELEMENT_LEVELS: readonly Level[] = [
   {
     name: "スケジュールの個別の日付",
@@ -264,7 +264,7 @@ const patternLevel = (
 const HOLIDAY_OVERLAP =
   "祝日と重なる日の扱いで、この段の見本（祝日のないカレンダー）では見分けられない";
 
-/** The rules other than the weekday rule (T-6 of the 9th edition: they were missing) */
+/** The rules other than the weekday rule */
 const PATTERN_LEVELS: readonly Level[] = [
   patternLevel(
     "周期の規則",
@@ -345,7 +345,7 @@ export const TYPES_WITHOUT_LEVEL: Readonly<Record<string, string>> = {
   closingPeriod: "関数（結果の型の項目 from・to を持つ）",
   isBizdaysError: "関数（型の述語に code を持つ）",
   HolidayProvider:
-    "提供元は振る舞いの値で、メンバーをそのまま呼ぶ（基本設計の原則 4）。読む回数は T-2 の利用者の提供元の見本で確かめる",
+    "提供元は振る舞いの値で、メンバーをそのまま呼ぶ（decisions.md の 4 番）。読む回数は test/read-once.test.ts の利用者の提供元の見本で確かめる",
 };
 
 /**
@@ -365,7 +365,7 @@ export function typesWithMembers(apiText: string): string[] {
   return out.sort();
 }
 
-/** The levels (chapter 3, T-6 (a): the top level, the elements, the method options, the date input, the data) */
+/** The levels (the top level, the elements, the method options, the date input, the data) */
 export const LEVELS: readonly Level[] = [
   {
     name: "カレンダーの設定",
@@ -1007,7 +1007,7 @@ export function observeForms(deprecated: ReadonlySet<string>): {
 }
 
 /**
- * The date inputs whose time is partly written (T-6 of the 9th edition): a typo of minute (minuet), hour alone and
+ * The date inputs whose time is partly written (T-6 of RELEASING.md, "品質の確認"): a typo of minute (minuet), hour alone and
  * minute alone. 0.35.0 makes a missing time field 0 and an unknown key an error, so these rows change.
  */
 export const DATE_INPUT_CASES: readonly [string, string, object][] = [
@@ -1022,7 +1022,7 @@ export const DATE_INPUT_CASES: readonly [string, string, object][] = [
 
 /**
  * The group of a row in the table of rules: its level, and for the migration functions the level marked as such
- * (they copy what is written instead of reading it; basic design 8-3, principle 9).
+ * (they copy what is written instead of reading it; docs/decisions.md #10).
  * @param row - An observation.
  * @returns The group.
  */

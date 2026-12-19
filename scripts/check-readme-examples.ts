@@ -20,7 +20,7 @@ import "./strict-warnings.ts";
  *   options). An example with a reason to narrow says so in a note on the last non-empty line before it:
  *   `<!-- example: allow-filtered-diagnostics -->`
  * - The migration guide (docs/migration.md) runs up to the section of the latest version (earlier sections are
- *   written with the old names, which stop working in 1.0.0)
+ *   written with the old names, which stopped working in 0.35.0)
  * - Examples run in parallel, as many as there are cores (up to 4). Results are read in example order, so the
  *   order of failures is the same as without parallelism
  */
@@ -274,7 +274,7 @@ function audit(name: string, issues: readonly { severity: string; code: string; 
 }
 // The same options (apart from name and nameEn) are diagnosed once. The English and Japanese examples write the
 // same options except for names, so the second time the result is copied (a typo in the Japanese version only
-// has different options and is diagnosed; T-3 of the proposal bizdays-toolkit-0.31.8-proposal).
+// has different options and is diagnosed; the development log, 0.31.8).
 // Options with a value the key cannot tell apart are not copied: functions other than the bundled providers
 // (the same body can close over different values) and calendars. An explicit undefined goes into the key as a
 // value different from not writing it (decisions.md #6)

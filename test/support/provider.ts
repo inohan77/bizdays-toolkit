@@ -1,4 +1,4 @@
-// A home-made provider with few supported years (T1 and T2 of the test expansion plan). The supported years are
+// A home-made provider with few supported years (docs/development-log.md, 0.30.4). The supported years are
 // 2025-2027, so that tests comparing all days run fast.
 // Holidays: New Year's Day, the holidays in May (May 6 is a substitute when one falls on a Sunday), the third
 // Monday of July and December 25.
@@ -45,7 +45,7 @@ export const SHORT_DAYS: readonly string[] = daysOf("2025-01-01", "2027-12-31");
  * A copy of the Japanese provider with the supported years narrowed to 2020-2030 (the id stays "JP"; "national"
  * in kinds takes the same path).
  * The diagnostics scan every day of a provider's supported years, so tests that do not depend on the whole range
- * (1955-2099) use this to save time (T-1 of the proposal bizdays-toolkit-0.31.8-proposal; the diagnostics over
+ * (1955-2099) use this to save time (the development log, 0.31.8; the diagnostics over
  * Japan's whole range stay in the diagnose-consistency job of CI and in the tests that depend on the whole range)
  */
 export const JP_NARROW: HolidayProvider<JpHolidayKind> = Object.freeze({

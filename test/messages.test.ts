@@ -1,5 +1,5 @@
 /**
- * Every message of src that users get, in full (item 5 of the plan of 0.32.10; RELEASING.md, "品質の確認"): the cases
+ * Every message of src that users get, in full (docs/development-log.md, 0.32.10; RELEASING.md, "品質の確認"): the cases
  * of test/support/message-cases.ts against the expected texts of test/fixtures/messages.json. A message with values
  * in it has two or more cases with different values. The wording of messages is not part of the API (decisions.md
  * #3, #30), but what they say is checked here: a patch that changes a message changes the expected text too, and the

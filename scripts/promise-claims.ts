@@ -33,8 +33,7 @@ type Item = {
 type Info = { readonly optionPath?: string };
 
 /**
- * The conditions of T1, each with the sentence of decisions.md #31 it comes from (also listed in the design document of
- * 0.32.10). An element that can be removed alone and meets none of them is a FINDING.
+ * The conditions of T1, each with the sentence of decisions.md #31 it comes from. An element that can be removed alone and meets none of them is a FINDING.
  */
 export const COMPLETE_CONDITIONS: Readonly<Record<string, string>> = Object.freeze({
   P1: "判定できない日は、取り除けるものとして判定しません（比べる日の全部で判定が例外を投げる）",

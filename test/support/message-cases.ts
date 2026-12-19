@@ -1,5 +1,5 @@
 /**
- * The messages users get (item 5 of the plan of 0.32.10): one case per message of src (the message of an exception or
+ * The messages users get (docs/development-log.md, 0.32.10): one case per message of src (the message of an exception or
  * of a diagnostic), with an input that makes it. A message with values in it has two or more cases with different
  * values, so that a value replaced by a fixed text is found. The expected texts are in test/fixtures/messages.json;
  * test/messages.test.ts compares them in full. Holiday names are compared in test/holiday-names.test.ts. Messages

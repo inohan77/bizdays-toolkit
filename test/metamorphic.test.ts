@@ -1,4 +1,4 @@
-// The result stays the same under a transformation (T4 of the test expansion plan). For rewrites the documents
+// The result stays the same under a transformation (docs/development-log.md, 0.30.7). For rewrites the documents
 // promise to mean the same, checks with the options of the catalog generator (test/support/catalog.ts) that the
 // results of all days, and the diagnostics with positions translated back, do not change. The options include a
 // home-made provider with few supported years (2025-2027), the union of that provider with another home-made
@@ -189,17 +189,27 @@ function baselineOf(kind: Kind, original: Obj): { results: string[]; diagnostics
 }
 
 /**
+ * Per relation, the trials whose original options could not be created: both sides then give the same
+ * "error <code>", and nothing of the results is compared (counted by {@link assertSame}, checked by
+ * {@link reportErrored})
+ */
+const erroredOriginals: Record<string, number> = {};
+
+/**
  * Checks that the results of the transformed options, and their diagnostics with positions translated back, equal
  * those of the original options
  */
 function assertSame(
   kind: Kind,
+  relation: string,
   context: string,
   original: Obj,
   changed: Obj,
   mapping: Mapping = {},
 ): void {
   const base = baselineOf(kind, original);
+  if (base.results.length === 1 && base.results[0]!.startsWith("error "))
+    erroredOriginals[relation] = (erroredOriginals[relation] ?? 0) + 1;
   assert.deepEqual(
     resultsOf(make(kind, changed), mapping),
     base.results,
@@ -217,6 +227,15 @@ const tried: Record<string, number> = {};
 const report = (relation: string, unit = "設定"): void => {
   console.log(`# ${relation}: 試した${unit} ${tried[relation] ?? 0} 件`);
   assert.ok((tried[relation] ?? 0) > 0, `${relation}: 試した${unit}が 0 件（空振り）`);
+};
+/**
+ * Prints the count of the trials whose original options could not be created, and fails when it is not 0: such a
+ * trial compares two errors and checks nothing of the relation (the catalog makes options that can be created)
+ */
+const reportErrored = (relation: string): void => {
+  const n = erroredOriginals[relation] ?? 0;
+  console.log(`# ${relation}: 元の設定が作成の誤りだった試し ${n} 件`);
+  assert.equal(n, 0, `${relation}: 元の設定が作成の誤りで、結果を比べていない試しがある`);
 };
 const count = (relation: string): void => {
   tried[relation] = (tried[relation] ?? 0) + 1;
@@ -294,15 +313,26 @@ test("変形 2: 同じ id で包み直した提供元と、種別を付け替え
     if (o["holidayProvider"] === undefined) return;
     // Two transformations per options are heavy, so they alternate by trial
     if (run % 2 === 0) {
-      assertSame(kind, `${context} 包み直し`, o, rewrap(o));
+      assertSame(kind, "変形 2（包み直し）", `${context} 包み直し`, o, rewrap(o));
       count("変形 2（包み直し）");
     } else {
-      assertSame(kind, `${context} 種別の付け替え`, o, rewrap(o, renamed), { fixKind: back });
+      assertSame(
+        kind,
+        "変形 2（種別の付け替え）",
+        `${context} 種別の付け替え`,
+        o,
+        rewrap(o, renamed),
+        {
+          fixKind: back,
+        },
+      );
       count("変形 2（種別の付け替え）");
     }
   });
   report("変形 2（包み直し）");
   report("変形 2（種別の付け替え）");
+  reportErrored("変形 2（包み直し）");
+  reportErrored("変形 2（種別の付け替え）");
 });
 
 // ------------------------------------------------------------
@@ -717,10 +747,11 @@ function viaJson(options: Obj): Obj {
 test("変形 5: 設定を JSON で往復しても（提供元と基準のカレンダーは付け直す）、結果・診断が同じ", () => {
   eachOptions(20261125, ["calendar", "schedule"], (kind, o, context) => {
     const back = viaJson(o);
-    assertSame(kind, context, o, back);
+    assertSame(kind, "変形 5（JSON の往復）", context, o, back);
     count("変形 5（JSON の往復）");
   });
   report("変形 5（JSON の往復）");
+  reportErrored("変形 5（JSON の往復）");
 });
 
 // ------------------------------------------------------------
@@ -761,10 +792,11 @@ function withExplicitUndefined(kind: Kind, options: Obj): Obj {
 
 test("変形 7: 書いていない項目を明示的な undefined で書いても、結果・診断が同じ（省略と同じ。decisions.md の 6 番）", () => {
   eachOptions(20261127, ["calendar", "schedule"], (kind, o, context) => {
-    assertSame(kind, context, o, withExplicitUndefined(kind, o));
+    assertSame(kind, "変形 7（明示的な undefined）", context, o, withExplicitUndefined(kind, o));
     count("変形 7（明示的な undefined）");
   });
   report("変形 7（明示的な undefined）");
+  reportErrored("変形 7（明示的な undefined）");
 });
 
 /**

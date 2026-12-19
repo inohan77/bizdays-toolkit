@@ -8,6 +8,7 @@
     "boxing": "英国の祝日の key の付け方の説明の語（boxing-day の前の部分）",
     "BusinessDayOptions": "0.35.0 で削除した API の名前（移行ガイドと決定の文書の、過去の名前を書く所）",
     "Calcutta": "IANA のタイムゾーン名の一部（Asia/Calcutta。Asia/Kolkata の別名）",
+    "businessDaysBetween": "0.30.0 で diffBusinessDays に改名した関数の旧名（決定の文書の、名前の揺れの例）",
     "CALLS": "道具の自己検査の、偽のコマンドが引数を書くファイルの変数（$CALLS）",
     "Chicago": "IANA のタイムゾーン名の一部（America/Chicago）",
     "CombineOptions": "0.35.0 で削除した API の名前（移行ガイドと決定の文書の、過去の名前を書く所）",

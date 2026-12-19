@@ -1,6 +1,6 @@
 import "./strict-warnings.ts";
 /**
- * The table of what is not verified (G5 of the plan; RELEASING.md, "Checks that keep the promises of the
+ * The table of what is not verified (docs/development-log.md, 0.32.9; RELEASING.md, "Checks that keep the promises of the
  * diagnostics"). What was found not verified is kept in etc/unverified.json, not in a plan outside the
  * repository: a row in the state "open" makes the check before a release (the release steps) fail.
  *

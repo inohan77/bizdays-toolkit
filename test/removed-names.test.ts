@@ -1,5 +1,5 @@
-// The old names renamed in 0.30.0 and the deprecated API, removed in 0.35.0 (CHANGELOG C-1 to C-3; 0.35.0 detailed
-// design, chapter 3). Options written with an old name stop with the code written there: an old key is an unknown
+// The old names renamed in 0.30.0 and the deprecated API, removed in 0.35.0 (CHANGELOG C-1 to C-3;
+// docs/decisions.md #10). Options written with an old name stop with the code written there: an old key is an unknown
 // key, an old value is a wrong value, and "national" in kinds is an error with a provider whose ID is "JP". The
 // migration functions are the only way to read the old names (test/migrate.test.ts, consistency 6).
 import assert from "node:assert/strict";

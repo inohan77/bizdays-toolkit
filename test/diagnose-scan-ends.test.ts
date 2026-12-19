@@ -2,7 +2,7 @@
  * The ends of the days the diagnostics examine for a rule (decisions.md #31): a rule with an effective period limited
  * on one side is examined for one cycle from that side, and, without a provider, a rule without an effective period
  * for one cycle from 2001-01-01. A rule whose only matching day in the cycle is the first or the last day of that cycle still matches
- * (T6 of the plan of 0.32.10)
+ * (T6 of docs/development-log.md, 0.32.10)
  */
 
 import assert from "node:assert/strict";

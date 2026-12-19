@@ -1,6 +1,6 @@
 import "./strict-warnings.ts";
 /**
- * Checks those claims of the prose that a machine can verify (T7 of the test expansion plan).
+ * Checks those claims of the prose that a machine can verify (docs/development-log.md, 0.30.7).
  *
  *   node scripts/check-claims.ts                 ... checks a, e, f and g (pnpm check)
  *   node scripts/check-claims.ts --decisions --since v<previous version>
@@ -555,6 +555,119 @@ if (baseDir !== undefined) {
 }
 
 // ---------------------------------------------------------------------------
+// h. Old names written as the current behaviour (0.35.1). 0.35.0 removed the old names of the rename table
+// (src/core/migrate.ts) and the diagnostic code deprecated-option; only the migration functions read old names
+// (decisions.md #10)
+// ---------------------------------------------------------------------------
+
+/** The Markdown files that are not records of versions (the CHANGELOG, the development log and etc/api.md are) */
+const OLD_NAME_TEXTS = (markdown ?? []).filter(
+  (f) => !["CHANGELOG.md", "docs/development-log.md", "etc/api.md"].includes(f),
+);
+/** A sentence about the old names or the removed diagnostic code */
+const OLD_NAME = /旧名|deprecated-option/;
+const OLD_NAME_EN = /\bold names?\b|\bdeprecated-option\b/i;
+/** The present forms of accepting, reading, remaining, working, having and comparing */
+const OLD_NAME_PRESENT =
+  /受け付け(?:ます(?!ん)|る)|読(?:みます(?!ん)|む)|残(?:り[、，]|ります|る)|動(?:きます(?!ん)|く)|持(?:ちます(?!ん)|つ)|比べ(?:ます(?!ん)|る)/;
+const OLD_NAME_PRESENT_EN =
+  /\b(?:accepts?|reads?|remains?|works?|keeps?|has|have|compares?|(?:is|are)(?: still)? (?:accepted|read|kept))\b/i;
+/**
+ * Sentences that are not the current behaviour: past forms, the removal, the migration functions, and a period that
+ * ends before 0.35 ("0.34.x まで", "0.30.0〜0.34.x", "until 0.34")
+ */
+const OLD_NAME_EXCEPT =
+  /ました|でした|ていた|削除|消し|消え|なくな|外し|移行の関数|migrate(?:Calendar|Schedule)Options|(?<![\d.])0\.(?:[0-2]\d|3[0-4])(?:\.(?:x|\d+))?\s*(?:まで|〜|～)|\b(?:no longer|removed|until 0\.3[0-4]|before 0\.35)\b/i;
+/**
+ * Sentences that pass although they have a present form, with the reason (file and a part of the sentence). An
+ * entry that matches no sentence fails, so that the list does not outlive the text
+ */
+const OLD_NAME_ALLOWED: readonly { file: string; part: string; reason: string }[] = [
+  {
+    file: "RELEASING.md",
+    part: "`check-names` が見ないので、同じく `git grep` で読む",
+    reason: "メンテナーが文書を読む手順で、ライブラリの動きではない",
+  },
+  {
+    file: "docs/decisions.md",
+    part: "旧名を読む部分（読み替えと、両方を書いた矛盾の確かめ）は",
+    reason: "0.35.0 で削除した理由として、削除した部分の作りを書く文",
+  },
+  {
+    file: "docs/migration.md",
+    part: "次の 5 つは 0.30.0 に上げた時点で対応が要ります",
+    reason: "0.30.0 へ上げるときの作業の一覧で、「比べる」は利用者のテストの動き",
+  },
+];
+const oldNameAllowedUsed = new Set<number>();
+let oldNameExcepted = 0;
+for (const file of OLD_NAME_TEXTS)
+  read(file)
+    .split("\n")
+    .forEach((line, i) => {
+      for (const s of line.split(/。|\||(?<=[.;])\s+/)) {
+        const ja = JAPANESE.test(s);
+        const about = ja ? OLD_NAME.test(s) : OLD_NAME_EN.test(s);
+        if (!about) continue;
+        const code = /deprecated-option/.test(s);
+        const present = code || (ja ? OLD_NAME_PRESENT : OLD_NAME_PRESENT_EN).test(s);
+        if (!present) continue;
+        const allowed = OLD_NAME_ALLOWED.findIndex((a) => a.file === file && s.includes(a.part));
+        if (OLD_NAME_EXCEPT.test(s) || allowed >= 0) {
+          if (allowed >= 0) oldNameAllowedUsed.add(allowed);
+          oldNameExcepted++;
+          continue;
+        }
+        failures.push(
+          `${file}:${i + 1}: the old names written as the current behaviour (0.35.0 removed them and their diagnostic code; write the period, such as "0.30.0〜0.34.x"): ${s.trim().slice(0, 80)}`,
+        );
+      }
+    });
+
+OLD_NAME_ALLOWED.forEach((a, k) => {
+  if (markdown !== undefined && !oldNameAllowedUsed.has(k))
+    failures.push(
+      `scripts/check-claims.ts: OLD_NAME_ALLOWED has "${a.part}" for ${a.file}, but no such sentence is found (remove the entry)`,
+    );
+});
+
+// ---------------------------------------------------------------------------
+// i. References to design documents that are not in the repository (0.35.1): comments and documents point to the
+// decisions (docs/decisions.md) instead. The CHANGELOG and the development log are records and keep the names
+// ---------------------------------------------------------------------------
+
+/**
+ * A design document by name: the basic and detailed designs, the design of the inspection tools, the design of a
+ * version, a principle or a chapter of a design (comments and strings alike: a reason in a test is read as text too).
+ * The plans and the reports of the security audits are not in the repository either: an item of a plan (the plan of
+ * a version, the test expansion plan) and a number inside an audit report (NV-A, R-1, an item of the hardening) are
+ * found; an audit as an event ("the third security audit") is not
+ */
+const OUTSIDE_DESIGN =
+  /\bbasic design\b|\bdetailed design\b|\bprinciples? \d|\bdesign of (?:the inspection tools|\d+\.\d+\.\d+)|\b\d+\.\d+\.\d+ design\b|\bdesign document\b|\bchapter \d|\bof the proposal\b|\bproposal bizdays-toolkit|\b\d+(?:st|nd|rd|th) edition\b|基本設計|詳細設計|設計書|検査の道具の(?:詳細)?設計|検査の道具の T-\d|\bthe plan\b|\btest expansion\b|\bexpansion plan\b|\bplan of \d|\bhardening\b|\bNV-[A-Z]\b|\bR-\d+\b|計画書/i;
+/**
+ * Where it is searched: the code, CI, the records of etc (the table of numbers quotes the history) and the documents.
+ * This file and scripts/tool-selftest.ts write the words as the rule and as the cases of the rule: excepted
+ */
+const DESIGN_TEXTS = [
+  ...filesUnder("src", /\.ts$/),
+  ...filesUnder("scripts", /\.(?:ts|mjs)$/),
+  ...filesUnder("test", /\.(?:ts|mjs)$/),
+  ...filesUnder(".github", /\.ya?ml$/),
+  ...filesUnder("etc", /\.json$/).filter((f) => f !== "etc/doc-numbers.json"),
+  ...OLD_NAME_TEXTS,
+].filter((f) => f !== "scripts/check-claims.ts" && f !== "scripts/tool-selftest.ts");
+for (const file of DESIGN_TEXTS)
+  read(file)
+    .split("\n")
+    .forEach((l, i) => {
+      if (OUTSIDE_DESIGN.test(l))
+        failures.push(
+          `${file}:${i + 1}: a design document that is not in the repository (point to docs/decisions.md): ${l.trim().slice(0, 80)}`,
+        );
+    });
+
+// ---------------------------------------------------------------------------
 // g. The decisions document decides the published option keys and names (scripts/decision-coverage.ts)
 // ---------------------------------------------------------------------------
 const coverage = decisionCoverage({
@@ -572,7 +685,7 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(
-  `OK   claims: no earlier minor series in ${seriesChecked} files; work for 1.0.0 points to its section in ${oneZeroChecked} files; no \u7248 in ${hanChecked} files`,
+  `OK   claims: no earlier minor series in ${seriesChecked} files; work for 1.0.0 points to its section in ${oneZeroChecked} files; no \u7248 in ${hanChecked} files; old names written as the current behaviour: 0 (${oldNameExcepted} sentences with a period or a past form) in ${OLD_NAME_TEXTS.length} files; no design document outside the repository in ${DESIGN_TEXTS.length} files`,
 );
 console.log(
   `OK   decisions: ${coverage.optionKeys} option keys point to a decision that mentions them; ${coverage.names} public names are mentioned (${coverage.mentioned}) or listed with a reason (${coverage.names - coverage.mentioned})`,

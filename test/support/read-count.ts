@@ -1,5 +1,5 @@
-// Counts how the library observes the values a caller passes (T-2 of the design of the inspection tools; basic
-// design, chapter 6 (a), (b), (d), (h)).
+// Counts how the library observes the values a caller passes (T-2 of
+// RELEASING.md, "品質の確認").
 // The input is wrapped in Proxies, and every place (a key of an object, an index or the length of an array) counts
 // the operations on it: get (reading a value; [[Get]]), has, ownKeys, getOwnPropertyDescriptor and getPrototypeOf.
 // Only get decides a check (the promise is about [[Get]]; the others are given for reference).
@@ -206,8 +206,8 @@ export interface CountedRun {
 }
 
 /**
- * Calls a function with arguments wrapped at the places "arg1", "arg2", ... The result is not looked at (chapter
- * 6 (b): what a comparison reads after the call is not counted).
+ * Calls a function with arguments wrapped at the places "arg1", "arg2", ... The result is not looked at (what a
+ * comparison reads after the call is not counted).
  * @param fn - The function.
  * @param args - The arguments (not wrapped).
  * @param options - What is counted.

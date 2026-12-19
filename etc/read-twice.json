@@ -1,4 +1,4 @@
 {
-  "note": "1 回の公開の呼び出しで、利用者の値の同じ場所を 2 回以上読む所（test/read-once.test.ts。検査の道具の T-2）。0.34.2 の今の姿を記録し、0.35.0 の境界で、\"in035\": \"remove\" の行を消す。行を足すときは理由を設計書に書く（減る向きにしか変えない。scripts/check-record-lists.ts）",
+  "note": "1 回の公開の呼び出しで、利用者の値の同じ場所を 2 回以上読む所（test/read-once.test.ts。RELEASING.md の「品質の確認」の T-2）。0.34.2 の今の姿を記録し、0.35.0 の境界で、\"in035\": \"remove\" の行を消す。行を足すときは理由を行の reason に書く（減る向きにしか変えない。scripts/check-record-lists.ts）",
   "rows": []
 }

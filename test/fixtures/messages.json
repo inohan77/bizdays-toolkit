@@ -85,7 +85,7 @@
   "never-matches: no such day": "never-matches: This rule matches no day (for example, a day that does not exist in the selected months)",
   "never-matches: within the period": "never-matches: This rule matches no day within its effective period",
   "never-matches: checked years only": "never-matches: This rule matches no day within its effective period (checked 1955-2099 only)",
-  "never-matches: national without JP": "never-matches: This rule matches no day: no holiday of the selected kinds, keys, weekdays and months within its effective period; \"national\" was renamed to \"regular\" in 0.30.0 and is not read so without a provider whose ID is \"JP\"",
+  "never-matches: national without JP": "never-matches: This rule matches no day: no holiday of the selected kinds, keys, weekdays and months within its effective period; \"national\" was renamed to \"regular\" in 0.30.0",
   "redundant: over-holiday (calendar)": "redundant: This option does not change the result: holidays are closed (holidayPolicy: \"closed\"), so an nth business day is never a holiday",
   "shadowed: recurring rule": "shadowed: This rule is never used: the earlier rule closedRecurringRules[0] covers all of its days",
   "shadowed: recurring rule (other path)": "shadowed: This rule is never used: the earlier rule closedRecurringRules[0] covers all of its days",

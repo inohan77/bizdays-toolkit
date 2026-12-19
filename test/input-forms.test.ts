@@ -1,7 +1,7 @@
 // How the library treats a known key depending on how it is passed, arrays in other forms, and unknown keys (T-6 of
-// the design of the inspection tools; test/support/input-forms.ts).
+// RELEASING.md, "品質の確認"; test/support/input-forms.ts).
 // The record (etc/input-forms.json) is the table of rules (for every level and form, the treatment most keys have)
-// and the rows that differ from it. 0.34.2 reads the levels differently (basic design 8-2, R1, R2, R4); 0.35.0
+// and the rows that differ from it. 0.34.2 reads the levels differently (the causes R1, R2 and R4 of test/support/record-lists.ts); 0.35.0
 // rewrites the table of rules to "効く" for every known key in every form and "誤り" for unknown keys (except the
 // migration functions and the names of a holiday), and the rows marked "remove" disappear. A row that stays has the
 // reason.

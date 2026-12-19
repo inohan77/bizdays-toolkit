@@ -1,5 +1,5 @@
 /**
- * Brute-force oracle test of the diagnostics (T1 of the test expansion plan). The diagnostics are an "optimized
+ * Brute-force oracle test of the diagnostics (docs/development-log.md, 0.30.4). The diagnostics are an "optimized
  * judgement", so their correctness is checked against the naive definition: the items the diagnostics report as
  * shadowed, never-matches or redundant are really removed from the options, and the results are compared on every
  * day of a home-made provider with few supported years. The items are an explicit list

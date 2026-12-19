@@ -367,7 +367,7 @@ export function parseString(value: string, timeZone: string): CivilDateTime {
 /**
  * @internal Known keys of an object given as a date input: the ones read (epochMilliseconds of Temporal.Instant and
  * ZonedDateTime; year, month, day, calendarId, hour and minute of PlainDate and PlainDateTime) and the parts below the
- * minute, which are dropped without being read. Any other own enumerable key is an error (basic design, principle 8)
+ * minute, which are dropped without being read. Any other own enumerable key is an error (docs/decisions.md #6)
  */
 export const DATE_INPUT_KEYS = [
   "epochMilliseconds",
@@ -470,7 +470,7 @@ export function toCivil(input: DateInput, timeZone: string): CivilDateTime {
         );
       }
       const date = formatDate(year, month, day);
-      // A shape with an hour or a minute has a time; the missing one is 0 (basic design, principle 8). An hour
+      // A shape with an hour or a minute has a time; the missing one is 0 (docs/decisions.md #6). An hour
       // that is null, a string, ... is invalid-time like the minute (null is a wrong value, not omission.
       // decisions.md #6)
       const hour = v["hour"];

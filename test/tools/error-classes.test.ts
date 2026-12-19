@@ -1,6 +1,6 @@
 // A static check of the error classes (reads src with the TypeScript compiler API; it does not look at results of
-// running the library, so it was moved from test/ to test/tools/, out of the reruns of test:tz. T-2 of the
-// proposal bizdays-toolkit-0.31.8-proposal)
+// running the library, so it was moved from test/ to test/tools/, out of the reruns of test:tz. The
+// development log, 0.31.8)
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";

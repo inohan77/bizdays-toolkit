@@ -1,4 +1,4 @@
-// The parts of the record of input forms (test/support/input-forms.ts; T-6 of the design of the inspection tools)
+// The parts of the record of input forms (test/support/input-forms.ts; T-6 of RELEASING.md, "品質の確認")
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {

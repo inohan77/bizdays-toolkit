@@ -1,6 +1,6 @@
 /**
- * Fits the reports of the holiday data checks to the limit of an issue body (item 8 of the hardening of the second
- * security audit; design of 0.33.3, T-2). For each report file given: none (the check matched, so no report was
+ * Fits the reports of the holiday data checks to the limit of an issue body (found by the second security
+ * audit; docs/development-log.md, 0.33.3). For each report file given: none (the check matched, so no report was
  * written) does nothing; otherwise the whole report is written to the job log and the file is replaced by
  * fitIssueBody (scripts/verify-parts.ts) of it.
  *

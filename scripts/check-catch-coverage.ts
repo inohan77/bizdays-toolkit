@@ -1,7 +1,7 @@
 import "./strict-warnings.ts";
 /**
- * Checks that every catch clause of src is taken at least once by the tests (T3 of the test expansion
- * plan; the catch-coverage job of CI).
+ * Checks that every catch clause of src is taken at least once by the tests (docs/development-log.md, 0.30.6;
+ * the catch-coverage job of CI).
  *
  * 1. Runs the tests with the built-in coverage of Node.js and produces an lcov (with --lcov <file>, that lcov
  *    is used)

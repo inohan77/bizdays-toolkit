@@ -1,6 +1,6 @@
 /**
  * The removal check of the promise (decisions.md #31: the reported rules can be removed together) on options whose
- * effective periods touch the ends of the diagnostic range, down to one day at an end (T3 of the plan of 0.32.10),
+ * effective periods touch the ends of the diagnostic range, down to one day at an end (T3 of docs/development-log.md, 0.32.10),
  * and, on small random options whose dates and rules overlap, the removal check and the completeness of the
  * sequential removal of scripts/promise-claims.ts (T5). The days compared are every day of the diagnostic range
  * (test/support/promise-days.ts).

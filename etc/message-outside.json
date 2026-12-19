@@ -1,5 +1,5 @@
 {
-  "description": "Messages of src that users cannot get, with the reason (item 5 of the plan of 0.32.10). Every other message of src is compared in full by test/messages.test.ts and test/holiday-names.test.ts: a change of one letter or one value of a message fails them (checked by changing each message of src in turn, 0.32.10). test/messages.test.ts checks that each text here is still in the file.",
+  "description": "Messages of src that users cannot get, with the reason (docs/development-log.md, 0.32.10). Every other message of src is compared in full by test/messages.test.ts and test/holiday-names.test.ts: a change of one letter or one value of a message fails them (checked by changing each message of src in turn, 0.32.10). test/messages.test.ts checks that each text here is still in the file.",
   "rows": [
     {
       "file": "src/core/calendar.ts",

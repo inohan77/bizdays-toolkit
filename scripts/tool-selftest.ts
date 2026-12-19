@@ -1,6 +1,6 @@
 import "./strict-warnings.ts";
 /**
- * The check of the checking scripts themselves (T3 of the test expansion plan; the tool-selftest job of CI; not
+ * The check of the checking scripts themselves (docs/development-log.md, 0.30.6; the tool-selftest job of CI; not
  * part of pnpm check).
  *
  * Makes a copy of the repository in a temporary directory and runs the checking scripts there. First they run
@@ -427,6 +427,59 @@ const CASES: readonly Case[] = [
     expect: 'write "バージョン"',
   },
   {
+    tool: "check-claims",
+    name: "旧名を今の動きとして書いた文（0.35.0 で消した旧名。0.35.0 の前の移行ガイドの文）",
+    args: TOOLS["check-claims"]!,
+    inject: () =>
+      edit("docs/migration.md", (t) => `${t}\n旧名は 1.0.0 まで引き続き受け付けます。\n`),
+    expect: "the old names written as the current behaviour",
+  },
+  {
+    tool: "check-claims",
+    name: "旧名を今の動きとして書いた文（英語）",
+    args: TOOLS["check-claims"]!,
+    inject: () => edit("docs/guide.md", (t) => `${t}\nThe old names are still accepted.\n`),
+    expect: "the old names written as the current behaviour",
+  },
+  {
+    tool: "check-claims",
+    name: "リポジトリにない設計の文書を引くコメント",
+    args: TOOLS["check-claims"]!,
+    inject: () =>
+      edit(
+        "src/core/boundary.ts",
+        (t) => `${t}\n// injected: an unknown key is an error (basic design, principle 5)\n`,
+      ),
+    expect: "a design document that is not in the repository",
+  },
+  {
+    tool: "check-claims",
+    name: "リポジトリにない提案書を引くコメント",
+    args: TOOLS["check-claims"]!,
+    inject: () =>
+      edit(
+        "test/support/provider.ts",
+        (t) =>
+          `${t}\n// injected: a narrower provider (T-1 of the proposal bizdays-toolkit-0.31.8-proposal)\n`,
+      ),
+    expect: "a design document that is not in the repository",
+  },
+  {
+    tool: "check-claims",
+    name: "リポジトリにない計画書と監査の報告の番号を引くコメントと表",
+    args: TOOLS["check-claims"]!,
+    inject: () => {
+      edit(
+        "scripts/serve-parts.ts",
+        (t) => `${t}\n// injected: a 404 (item 7 of the hardening of the third security audit)\n`,
+      );
+      edit("etc/unverified.json", (t) =>
+        t.replace(/"foundIn": "([^"]*)"/, '"foundIn": "$1 (the plan, 14-11)"'),
+      );
+    },
+    expect: "a design document that is not in the repository",
+  },
+  {
     tool: "api-report",
     name: "公開 API と etc/api.md の不一致",
     args: TOOLS["api-report"]!,
@@ -479,6 +532,21 @@ const CASES: readonly Case[] = [
         ),
       ),
     expect: "**失敗**（意図した変更なら",
+  },
+  {
+    tool: "result-compare",
+    name: "このバージョンだけが作成に失敗する（ビルド済みの dist の createCalendar が、検証の後に必ず投げる）",
+    args: TOOLS["result-compare"]!,
+    inject: () =>
+      edit(
+        "dist/core/calendar.js",
+        replaceOnce(
+          "    c.throwFirstError();\n    const { searchDayLimit } = compiled;",
+          '    c.throwFirstError();\n    throw rangeError("invalid-option", "selftest");\n    const { searchDayLimit } = compiled;',
+        ),
+      ),
+    // Printed only when newlyFailed has a row (the count line is printed with 0 too)
+    expect: "前のバージョンは作れて、このバージョンは作れない設定の一覧:",
   },
   {
     tool: "data-compare",

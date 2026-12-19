@@ -1,4 +1,4 @@
-// The tables of known keys of the input boundary against the public types (0.35.0 detailed design, 4-5): a key of a
+// The tables of known keys of the input boundary against the public types (docs/decisions.md #8): a key of a
 // type that the table lacks would be an error for a value the types accept, and a key of a table that the type
 // lacks would be read although the types do not allow writing it. The types are read from etc/api.md (the record
 // of the public API), with the members of the types they extend or name.

@@ -24,7 +24,7 @@
  * other failure to create fails because no result was compared. The number of options that also failed in the
  * previous version is shown: the same mistake in both versions is no difference, so without counting it would
  * silently be an empty run. The options the previous version created and this version does not are counted on
- * their own line: the generators make only known keys, so 0 is expected; 0.35.0 detailed design, 6-4).
+ * their own line: the generators make only known keys, so 0 is expected; docs/decisions.md #8).
  *
  * Usage: node scripts/result-compare.ts --base <dir> [--head .] [--base-label <label>] [--seed <n>] [--scale <n>]
  *        [--changes <file>]
@@ -469,6 +469,15 @@ out.push(
   `前のバージョン（${baseLabel}）は作れて、このバージョンは作れない設定（意図した入力の誤りを除く）: ${creation.newlyFailed.length} 件`,
   "",
 );
+if (creation.newlyFailed.length > 0)
+  out.push(
+    "前のバージョンは作れて、このバージョンは作れない設定の一覧:",
+    "",
+    "```text",
+    ...creation.newlyFailed.slice(0, 100),
+    "```",
+    "",
+  );
 if (creation.unintended.length > 0)
   out.push(
     "意図せず作成に失敗した設定（生成器が誤った設定を作っている。結果を比べられていない）:",

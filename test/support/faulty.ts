@@ -1,4 +1,4 @@
-// Holiday providers into which failures are injected (T3 of the test expansion plan). They wrap the home-made
+// Holiday providers into which failures are injected (docs/development-log.md, 0.30.6). They wrap the home-made
 // provider with few supported years (test/support/provider.ts) and, in a given year only, throw, return wrong
 // data or make the holidays unconfirmed. The supported years are 2025-2027, so that checks over all days stay
 // fast.

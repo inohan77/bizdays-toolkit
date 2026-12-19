@@ -1,5 +1,5 @@
 // The parts of the read-count check (test/support/read-count.ts, test/support/record-lists.ts and the entry list of
-// test/support/public-calls.ts; T-2 of the design of the inspection tools)
+// test/support/public-calls.ts; T-2 of RELEASING.md, "品質の確認")
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {

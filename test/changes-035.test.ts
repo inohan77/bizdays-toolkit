@@ -1,7 +1,8 @@
-// One test per row of the list of changes of 0.35.0 (CHANGELOG; 0.35.0 detailed design, chapter 5), C-4 to C-13
+// One test per row of the list of changes of 0.35.0 (the CHANGELOG of 0.35.0), C-4 to C-13
 // (C-1 to C-3 are in test/removed-names.test.ts). The rows that stop an input 0.34.2 accepted check the code written
-// in the row.
+// in the row. After C-8, the test of 0.35.1 that extends it to the options (decisions.md #8).
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   combineCalendars,
@@ -11,7 +12,11 @@ import {
   toDateTimeParts,
   type HolidayProvider,
 } from "../src/index.ts";
-import { diagnoseCalendar, migrateCalendarOptions } from "../src/diagnose/index.ts";
+import {
+  diagnoseCalendar,
+  diagnoseSchedule,
+  migrateCalendarOptions,
+} from "../src/diagnose/index.ts";
 import { jp } from "../src/jp/index.ts";
 import { withSubstituteDays } from "../src/provider/index.ts";
 
@@ -189,6 +194,181 @@ test("C-8: 提供元・カレンダー・スケジュールを設定として渡
     found.map((d) => [d.severity, d.code, d.path]),
     [["error", "invalid-option", ""]],
   );
+});
+
+/**
+ * The places that take settings or options, from etc/api.md: every parameter of a function or a method whose type
+ * names an Options type ("name#index"). The migration functions take `object` (they copy any key; decisions.md #10).
+ * The rule of the names (N7 of etc/naming.md) names a type ending in Options after a function that takes it, but does
+ * not make every settings or options parameter end in Options: a new one whose type has another name is not found here.
+ */
+const optionPlaces = (): string[] => {
+  const api = readFileSync(new URL("../etc/api.md", import.meta.url), "utf8");
+  const places: string[] = [];
+  for (const m of api.matchAll(/^(?:export declare function |    )(\w+)(?:<[^(]*>)?\((.*)\):/gm)) {
+    // The parameters, split at the commas outside <>, (), [] and {}
+    const params: string[] = [];
+    let depth = 0;
+    let start = 0;
+    const text = m[2]!;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i]!;
+      if ("<([{".includes(ch)) depth++;
+      else if (">)]}".includes(ch) && text[i - 1] !== "=") depth--;
+      else if (ch === "," && depth === 0) {
+        params.push(text.slice(start, i));
+        start = i + 1;
+      }
+    }
+    params.push(text.slice(start));
+    params.forEach((p, i) => {
+      if (/:\s*.*\b\w+Options\b/.test(p)) places.push(`${m[1]!}#${i}`);
+    });
+  }
+  return places.sort();
+};
+
+class ClassProvider {
+  get id(): string {
+    return "X";
+  }
+  get timeZone(): string {
+    return "UTC";
+  }
+  get dataVersion(): string {
+    return "1";
+  }
+  get supportedYears(): { from: number; to: number } {
+    return { from: 2000, to: 2050 };
+  }
+  holidaysInYear(): never[] {
+    return [];
+  }
+}
+
+/** The settings and options places (decisions.md #8): the call, the code of the place and the name in the message */
+const PLACES: Readonly<
+  Record<string, { call: (x: never) => unknown; code: string; what: string }>
+> = {
+  "createCalendar#0": { call: (x) => createCalendar(x), code: "invalid-option", what: "" },
+  "createSchedule#0": { call: (x) => createSchedule(x), code: "invalid-option", what: "" },
+  "diagnoseCalendar#0": { call: (x) => diagnoseCalendar(x), code: "invalid-option", what: "" },
+  "diagnoseSchedule#0": { call: (x) => diagnoseSchedule(x), code: "invalid-option", what: "" },
+  "combineCalendars#1": {
+    call: (x) => combineCalendars([calendar, other], x),
+    code: "invalid-option",
+    what: "combineCalendars options",
+  },
+  "createCalendarFromSchedule#2": {
+    call: (x) => createCalendarFromSchedule(schedule, (v) => v === "o", x),
+    code: "invalid-option",
+    what: "createCalendarFromSchedule options",
+  },
+  "diagnoseCalendar#1": {
+    call: (x) => diagnoseCalendar({}, x),
+    code: "invalid-argument",
+    what: "diagnose options",
+  },
+  "diagnoseSchedule#1": {
+    call: (x) => diagnoseSchedule({ weekdayValues: WEEK }, x),
+    code: "invalid-argument",
+    what: "diagnose options",
+  },
+  "withSubstituteDays#1": {
+    call: (x) => withSubstituteDays([], x),
+    code: "invalid-argument",
+    what: "options",
+  },
+  "businessDayOnOrAfter#1": {
+    call: (x) => calendar.businessDayOnOrAfter("2026-05-08", x),
+    code: "invalid-argument",
+    what: "businessDayOnOrAfter options",
+  },
+  "adjust#1": {
+    call: (x) => calendar.adjust("2026-05-10", x),
+    code: "invalid-argument",
+    what: "adjust options",
+  },
+  "dueDate#1": {
+    call: (x) => calendar.dueDate("2026-05", x),
+    code: "invalid-argument",
+    what: "dueDate options",
+  },
+  "closingMonth#2": {
+    call: (x) => calendar.closingMonth("2026-05-10", 20, x),
+    code: "invalid-argument",
+    what: "closingMonth options",
+  },
+  "closingPeriod#2": {
+    call: (x) => calendar.closingPeriod("2026-05", 20, x),
+    code: "invalid-argument",
+    what: "closingPeriod options",
+  },
+};
+
+/** The code and the message of the error of a call: the thrown error, or the first error of the diagnostics */
+const errorOf = (call: () => unknown): { code: string; message: string } => {
+  try {
+    const value = call();
+    const first = Array.isArray(value)
+      ? (value as { severity: string; code: string; message: string }[]).find(
+          (d) => d.severity === "error",
+        )
+      : undefined;
+    return first === undefined ? { code: "ok", message: "" } : first;
+  } catch (e) {
+    const error = e as { code?: unknown; message?: unknown };
+    return { code: String(error.code), message: String(error.message) };
+  }
+};
+
+test("0.35.1 A-3: 提供元・カレンダー・スケジュールは、設定にもオプションにもなれない（場所の code、専用の文。場所は etc/api.md から並べる）", () => {
+  assert.deepEqual(
+    Object.keys(PLACES).sort(),
+    optionPlaces(),
+    "表にない場所、または etc/api.md にない場所",
+  );
+  const values: Record<string, unknown> = {
+    日本の提供元: jp,
+    クラスで書いた提供元: new ClassProvider(),
+    カレンダー: calendar,
+    スケジュール: schedule,
+  };
+  const failures: string[] = [];
+  for (const [place, { call, code, what }] of Object.entries(PLACES))
+    for (const [name, value] of Object.entries(values)) {
+      const got = errorOf(() => call(value as never));
+      const message =
+        what === ""
+          ? 'a holiday provider, a calendar or a schedule cannot be the options (it has "holidaysInYear"); pass a holiday provider in "holidayProvider"'
+          : `a holiday provider, a calendar or a schedule cannot be the ${what} (it has "holidaysInYear")`;
+      if (got.code !== code || got.message !== message)
+        failures.push(`${place} ${name}: ${got.code} ${got.message}`);
+    }
+  assert.deepEqual(failures, []);
+});
+
+test("0.35.1 A-3: holidaysInYear が undefined なら、設定は通り、オプションは今までどおり知らないキーの誤り", () => {
+  const unset = { holidaysInYear: undefined };
+  assert.equal(
+    codeOf(() => createCalendar({ closedWeekdays: [0], ...unset } as never)),
+    "ok",
+  );
+  assert.equal(
+    codeOf(() => createSchedule({ weekdayValues: WEEK, ...unset } as never)),
+    "ok",
+  );
+  assert.deepEqual(diagnoseCalendar({ closedWeekdays: [0], ...unset }), []);
+  for (const [place, { call, code, what }] of Object.entries(PLACES))
+    if (what !== "")
+      assert.deepEqual(
+        errorOf(() => call(unset as never)),
+        {
+          code,
+          message: `${what}.holidaysInYear: "holidaysInYear" is not a known key`,
+        },
+        place,
+      );
 });
 
 test("C-9: 診断は、知らないキーを作成と同じ invalid-option の error で返し、ほかの診断を返さない", () => {

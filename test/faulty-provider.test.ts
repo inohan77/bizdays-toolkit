@@ -1,7 +1,7 @@
 // With holiday providers into which failures are injected, checks that the results of judgement, diagnostics and
 // combination are as documented (the sections of docs/guide.ja.md on the outside of the supported years,
 // unconfirmed holidays, errors and option diagnostics, and of docs/providers.ja.md on the provider contract and
-// the handling of mistakes) (T3 of the test expansion plan).
+// the handling of mistakes) (docs/development-log.md, 0.30.6).
 // A provider that breaks the contract of the same result for the same year (it throws after its data passed the
 // check, or returns other holidays on each call) has results that are not defined (decisions.md #24); only that
 // the diagnostics do not throw is checked for it (the last test; decisions.md #30).

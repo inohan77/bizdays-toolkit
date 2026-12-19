@@ -255,7 +255,7 @@ test("holidayPolicy のオブジェクトの中の知らないキーは、作成
   });
 });
 
-test("Temporal の形の時刻: 時に null・文字列・小数・配列を書くと invalid-time（分と同じ）。時を書かずに分だけを書いた形は 0 時の時刻（0.35.0 から。基本設計の原則 8）", () => {
+test("Temporal の形の時刻: 時に null・文字列・小数・配列を書くと invalid-time（分と同じ）。時を書かずに分だけを書いた形は 0 時の時刻（0.35.0 から。decisions.md の 6 番）", () => {
   const calendar = createCalendar({ timeZone: "Asia/Tokyo" });
   const at = (hour: unknown) => ({ year: 2026, month: 12, day: 28, hour, minute: 30 });
   for (const hour of [null, "15", 15.5, [Symbol("s")], true])

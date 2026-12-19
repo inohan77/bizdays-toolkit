@@ -756,7 +756,7 @@ describe("reportRecurring", () => {
       recurringRules: national,
     });
     assert.deepEqual(messagesOf(ctx), [
-      'This rule matches no day: no holiday of the selected kinds, keys, weekdays and months within its effective period; "national" was renamed to "regular" in 0.30.0 and is not read so without a provider whose ID is "JP"',
+      'This rule matches no day: no holiday of the selected kinds, keys, weekdays and months within its effective period; "national" was renamed to "regular" in 0.30.0',
     ]);
     assert.deepEqual(messagesOf(report({ recurringRules: national })), [
       "This rule matches no day: there are no holidays without a holiday provider",

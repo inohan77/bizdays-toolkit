@@ -1,6 +1,6 @@
 /**
- * Parts of the check of how the time grows with the size of the input (scripts/check-scaling.ts; design of 0.33.3,
- * T-4), tested by test/tools/scaling-parts.test.ts.
+ * Parts of the check of how the time grows with the size of the input (scripts/check-scaling.ts;
+ * docs/development-log.md, 0.33.3), tested by test/tools/scaling-parts.test.ts.
  */
 
 /** One shape of input measured at two sizes */
@@ -94,8 +94,8 @@ export function timePerRun(
 
 /**
  * The directory of `--package <dir>` in the arguments of scripts/check-scaling.ts. Until 0.33.3 a `--package`
- * without a value measured the source without a word (item 9 of the hardening of the third security audit; design
- * of 0.33.4, T-4).
+ * without a value measured the source without a word (found by the third security audit; the development
+ * log, 0.33.4).
  * @param args - The arguments after the script.
  * @returns The directory, or undefined when there is no `--package`.
  * @throws {Error} When `--package` has no value, its value starts with "--", it is given twice, or an argument is

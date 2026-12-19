@@ -6,6 +6,20 @@ Entries from 0.31.0 are in English. Earlier entries remain in Japanese (their **
 
 ## [Unreleased]
 
+## [0.35.1] - 2026-12-20
+
+This patch version makes every call stop with the same message when a holiday provider, a calendar or a schedule is passed as its options, removes an outdated part of a diagnostic message, and corrects documents that still described the old names as accepted. Results of valid options and arguments are unchanged.
+
+### Changed
+
+- The published type definitions are checked with TypeScript 7.1 (the native compiler) instead of 7.0, besides 5.0, 5.5, 5.8 and 6.0
+
+### Fixed
+
+- A holiday provider, a calendar or a schedule passed as the options of any call now throws with a message of its own (`invalid-option` for the options of `combineCalendars` and `createCalendarFromSchedule`, `invalid-argument` for the options of a method and of `withSubstituteDays` and for the second argument of the diagnostics). 0.35.0 wrote this rule for the options of a calendar and a schedule (these values have `holidaysInYear`, which options cannot have; design decisions 8), but not for the other options: a holiday provider written as a class was silently accepted as the third argument of `createCalendarFromSchedule`, the second argument of `diagnoseCalendar` and `diagnoseSchedule`, and the second argument of `businessDayOnOrAfter`, and the other places stopped with an error about another part of the value (an unknown key such as `id` or `timeZone`, or a missing option such as `convention`)
+- The message of the diagnostic `never-matches` for a rule with the kind `"national"` and no holiday provider whose ID is `"JP"` said that `"national"` "is not read so without a provider whose ID is "JP"", which suggested that it is read with such a provider. With such a provider it is an `invalid-option` error since 0.35.0. The message now ends with `"national" was renamed to "regular" in 0.30.0`
+- Documents: the section on 0.35.0 of the migration guide now says that the migration functions copy a hole of an array as an `undefined` element. The sections on 0.30.0 and 0.31.0 of the migration guide said that the old names are accepted until 1.0.0, and design decisions 31 said that `"national"` is compared with `"regular"`; they now say that 0.30.0 to 0.34.x accepted the old names (removed in 0.35.0), and the sentence of design decisions 31 was removed. Design decisions 6 now says that it is not decided whether a call that stops with an error reads the known items (when it reads them, it reads each once)
+
 ## [0.35.0] - 2026-12-18
 
 This minor version contains breaking changes. It removes the old names renamed in 0.30.0 and the deprecated API, makes unknown keys of options, arguments, holidays and date inputs an error, and reads every value you pass once, at one place, with an ordinary read. Work is needed if you use an old name or a deprecated function, or if your options or arguments have keys the library does not know. See Migration.
@@ -1339,7 +1353,8 @@ This version rebuilds the `redundant` diagnostic so that the reported rules can 
 
 - 日本: 2026 年 2 月の官報（2027 年の春分・秋分の日）まで反映（`dataVersion: "2026-02"`、`confirmedThrough: 2027`）
 
-[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.35.0...HEAD
+[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.35.1...HEAD
+[0.35.1]: https://github.com/inohan77/bizdays-toolkit/compare/v0.35.0...v0.35.1
 [0.35.0]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.2...v0.35.0
 [0.34.2]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.1...v0.34.2
 [0.34.1]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.0...v0.34.1

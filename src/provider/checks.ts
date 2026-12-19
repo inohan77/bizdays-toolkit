@@ -2,7 +2,13 @@
 // of their own so that unit tests can import them: a function exported from an entry file is public at run time.
 
 import { isValidDate, parseDate, type Weekday } from "../core/date.ts";
-import { copyArray, readKeys, readKnown, reportUnknownKeys } from "../core/boundary.ts";
+import {
+  copyArray,
+  notOptionsValue,
+  readKeys,
+  readKnown,
+  reportUnknownKeys,
+} from "../core/boundary.ts";
 import { describeValue, IssueCollector, rangeError } from "../core/errors.ts";
 import { copyNames } from "../core/names.ts";
 import { isOptionsObject } from "../core/options.ts";
@@ -50,9 +56,9 @@ export interface CheckedHolidays<Kind extends string> {
  * values read are checked and returned as a copy (decisions.md #26: the result is made from what was checked).
  * @param holidays - Expected: an array of Holiday objects of one year, without duplicate dates.
  * @returns The copies in the given order, and the object each copy was read from.
- * @throws RangeError `invalid-argument` when it is not an array, an item is not an object, the items span several
- *   years, a date repeats, or name, nameEn, kind, confirmed, key or names is invalid; `invalid-date` for an invalid
- *   date.
+ * @throws RangeError `invalid-argument` when it is not an array, its `length` is not a non-negative integer or is
+ *   over the limit, an item is not an object or has an unknown key, the items span several years, a date repeats, or
+ *   name, nameEn, kind, confirmed, key or names is invalid; `invalid-date` for an invalid date.
  * @see decisions.md #26
  * @internal
  */
@@ -138,8 +144,9 @@ export interface CheckedOptions<Kind extends string> {
  * Validates the options of {@link withSubstituteDays}.
  * @param options - The options as given.
  * @returns The options with `directions` reduced to the weekdays that have a direction (undefined entries dropped).
- * @throws RangeError `invalid-argument` when options or `directions` is not a plain object, a direction is not "next"
- *   or "previous", all seven weekdays have a direction, `kind` is not a non-empty string, `renameSubstitute` is not a
+ * @throws RangeError `invalid-argument` when options or `directions` is not a plain object, options is a holiday
+ *   provider, a calendar or a schedule (it has `holidaysInYear`), options has an unknown key, a direction is not
+ *   "next" or "previous", all seven weekdays have a direction, `kind` is not a non-empty string, `renameSubstitute` is not a
  *   function, or `originalPolicy` is not "keep" or "drop"; `invalid-weekday` for a key that is not 0-6.
  * @see decisions.md #6, #8, #13
  * @internal
@@ -149,6 +156,7 @@ export function checkOptions<Kind extends string>(options: unknown): CheckedOpti
     throw rangeError("invalid-argument", "options must be an object");
   }
   const c = new IssueCollector();
+  notOptionsValue(c, options, "options", "invalid-argument");
   const o = readKnown(c, "options", options, SUBSTITUTE_OPTION_KEYS, "invalid-argument");
   c.throwFirstError();
   const { directions: rules, kind, renameSubstitute: name, originalPolicy: original } = o;

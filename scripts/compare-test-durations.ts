@@ -1,7 +1,7 @@
 /**
  * Compares the time of each test between two logs of `pnpm test` (TAP, as node --test writes it without a terminal:
  * the logs of the check jobs of CI, with or without the time stamps GitHub puts before each line). Prints the tests
- * of both logs, the largest differences first, and the totals (19-2 item 9 of the plan of 0.32.10: why `pnpm test`
+ * of both logs, the largest differences first, and the totals (docs/development-log.md, 0.32.10: why `pnpm test`
  * took longer with Node.js 22.23.5 than with Node.js 26.13.1 in the same run of CI).
  *
  * Usage: node scripts/compare-test-durations.ts <a.log> <b.log> [--top <n>]

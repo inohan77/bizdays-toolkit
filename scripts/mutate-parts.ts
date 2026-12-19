@@ -1,5 +1,5 @@
 /**
- * Parts of the check of the changed lines (scripts/mutate-changed.ts; item 6 and 11 of the plan of 0.32.10; RELEASING.md,
+ * Parts of the check of the changed lines (scripts/mutate-changed.ts; docs/development-log.md, 0.32.10; RELEASING.md,
  * "品質の仕組みを足すとき" 8): the lines of src changed since a version, and the one-place changes (mutations) made on
  * them. Pure functions on texts, tested by test/tools/mutate-parts.test.ts.
  */
@@ -206,6 +206,26 @@ export function changedLines(diff: string): Map<string, number[]> {
       out.set(file, list);
     }
   }
+  return out;
+}
+
+/**
+ * Adds the files that git does not track yet (git ls-files --others) to the lines a diff changes: every line of such a
+ * file is new, and git diff does not show the file (an import that has not been committed yet adds src files this way).
+ * @param changed - The lines a diff changes ({@link changedLines}).
+ * @param untracked - The files that git does not track, with their text.
+ * @returns A new map: the lines of `changed`, and every line of each untracked file.
+ */
+export function withUntracked(
+  changed: ReadonlyMap<string, readonly number[]>,
+  untracked: readonly { readonly file: string; readonly text: string }[],
+): Map<string, number[]> {
+  const out = new Map([...changed].map(([f, lines]) => [f, [...lines]]));
+  for (const { file, text } of untracked)
+    out.set(
+      file,
+      text.split("\n").map((_, i) => i + 1),
+    );
   return out;
 }
 

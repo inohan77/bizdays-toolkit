@@ -519,7 +519,7 @@ test("届かない振替: 乱数で作った祝日の並びを、対応年の最
   // up to 7 days after the run and up to the day before the next holiday (decisions.md #24). The test above puts
   // the runs in the middle of the supported years; here the runs are in the last supported year or cross the end
   // of a year, and the distance to the next block is 1-3 days, so that a scan that stops a year or a day early
-  // misses the day that throws (0.32.10, item 2 of the plan: 02, 03 and 50 of the 50 places)
+  // misses the day that throws (docs/development-log.md, 0.32.10: 3 of the 50 places where a one-character change of src failed no test)
   const next = random(20261130);
   const int = (min: number, max: number): number => min + Math.floor(next() * (max - min + 1));
   const years = { from: 2025, to: 2027 };

@@ -1,6 +1,6 @@
 import "./strict-warnings.ts";
 /**
- * The table of lines the promise checks do not reach (G1 of the plan; RELEASING.md, "Checks that keep the promises
+ * The table of lines the promise checks do not reach (docs/development-log.md, 0.32.9; RELEASING.md, "Checks that keep the promises
  * of the diagnostics"; the promise-coverage job of CI).
  *
  * Runs the checks of the promises of the diagnostics alone (test/diagnose-properties.test.ts with

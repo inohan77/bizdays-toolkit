@@ -84,7 +84,7 @@ const CASES: readonly {
   {
     type: "CombineCalendarsOptions",
     places: ["combine"],
-    bases: [{ open: "all" }],
+    bases: [{ open: "all" }, { open: "any" }],
     call: (o) => opensOf(combineCalendars([calendar, other], o as never)),
   },
   {
@@ -106,7 +106,19 @@ const CASES: readonly {
   {
     type: "WithSubstituteDaysOptions",
     places: ["substitute"],
-    bases: [{ directions: { 0: "next" }, kind: "substitute" }],
+    bases: [
+      { directions: { 0: "next" }, kind: "substitute" },
+      // One optional property written, so that the others are still added
+      {
+        directions: { 0: "next" },
+        kind: "substitute",
+        renameSubstitute: (h: { name: string; nameEn: string }) => ({
+          name: `${h.name}（振替）`,
+          nameEn: `${h.nameEn} (substitute)`,
+        }),
+      },
+      { directions: { 0: "next" }, kind: "substitute", originalPolicy: "drop" },
+    ],
     call: (o) => withSubstituteDays([...holidays], o as never),
   },
 ];

@@ -1,6 +1,6 @@
 /**
  * The part of the web server of scripts/test-browsers.ts that decides what a request gets, tested by
- * test/tools/serve-parts.test.ts (design of 0.33.3, T-3).
+ * test/tools/serve-parts.test.ts (docs/development-log.md, 0.33.3).
  */
 import { readFileSync } from "node:fs";
 import { join, normalize } from "node:path";
@@ -33,8 +33,8 @@ export function servedPath(url: string, root: string): "page" | string | 400 | 4
 /**
  * The body of a file that {@link servedPath} chose, read before the server writes the status line: a file that
  * cannot be read (missing, a directory with a .js name) gets 404. Until 0.33.3 the server wrote 200 first, and the
- * 404 of the failed read threw ERR_HTTP_HEADERS_SENT and stopped the server (item 7 of the hardening of the third
- * security audit; design of 0.33.4, T-3).
+ * 404 of the failed read threw ERR_HTTP_HEADERS_SENT and stopped the server (found by the third security
+ * audit; docs/development-log.md, 0.33.4).
  * @param file - The path that servedPath returned.
  * @returns The bytes of the file, or 404.
  */

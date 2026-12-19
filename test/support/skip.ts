@@ -1,4 +1,4 @@
-// The rule for skipping (T3 of the test expansion plan). A place that skips when a premise is missing (skip and
+// The rule for skipping (docs/development-log.md, 0.30.6). A place that skips when a premise is missing (skip and
 // todo of tests, SKIP lines of scripts) goes through these functions and takes its reason from the list of
 // intended skips below. In CI (the environment variable CI is neither empty nor "false"), a reason missing in the
 // list, or a skip whose reason is not skipped in CI (ci: false), fails. A skip that does not go through these
@@ -29,6 +29,11 @@ export const INTENDED_SKIPS: Readonly<Record<string, IntendedSkip>> = {
   },
   "no-release-tag": {
     reason: "no release tag readable with git (run git fetch --tags)",
+    ci: false,
+  },
+  "no-base-for-record-lists": {
+    reason:
+      "neither origin/main nor a release tag readable with git, so the record lists are not compared with a base (run git fetch --tags)",
     ci: false,
   },
 };

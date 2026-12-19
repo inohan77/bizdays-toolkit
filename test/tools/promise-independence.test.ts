@@ -1,4 +1,4 @@
-// The independence of the days the promise checks compare (G3 of the plan; RELEASING.md, "Checks that keep the
+// The independence of the days the promise checks compare (docs/development-log.md, 0.32.9; RELEASING.md, "Checks that keep the
 // promises of the diagnostics"): the promise tests decide the days they compare from the diagnostic range and the
 // options only (test/support/promise-days.ts), never from the scan ranges of the diagnostics. Comparing only the
 // days the diagnostics scan would miss, in the same way, what the diagnostics miss outside them.

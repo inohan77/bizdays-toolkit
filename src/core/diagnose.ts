@@ -40,7 +40,7 @@ import {
   type KnownErrorCode,
 } from "./errors.ts";
 import { isOptionsObject } from "./options.ts";
-import { reportUnknownKeys } from "./boundary.ts";
+import { notOptionsValue, reportUnknownKeys } from "./boundary.ts";
 import { RENAMED_KEYS, RENAMED_VALUES } from "./migrate.ts";
 import {
   compileScheduleOptions,
@@ -1883,9 +1883,7 @@ export function reportRecurring<Value, Kind extends string>(ctx: RuleContext<Val
             rule.effectiveTo,
             businessDayBased || (holidayBased && reachesBeyondRange(source)) ? Infinity : cycle,
           ) +
-          (national
-            ? '; "national" was renamed to "regular" in 0.30.0 and is not read so without a provider whose ID is "JP"'
-            : ""),
+          (national ? '; "national" was renamed to "regular" in 0.30.0' : ""),
       );
       return;
     }
@@ -2851,8 +2849,8 @@ export const DIAGNOSE_OPTION_KEYS = ["asOf"];
  * Validates the second argument of the diagnose functions.
  * @param options - undefined, or an object with an optional `asOf` date string.
  * @returns `asOf` as a day number, or null when not given.
- * @throws RangeError `invalid-argument` when not an object or with an unknown key; `invalid-date` when `asOf` is
- *   not "YYYY-MM-DD".
+ * @throws RangeError `invalid-argument` when not an object, when a holiday provider, a calendar or a schedule (it has
+ *   `holidaysInYear`), or with an unknown key; `invalid-date` when `asOf` is not "YYYY-MM-DD".
  * @internal
  */
 
@@ -2865,7 +2863,8 @@ export function compileDiagnoseOptions(options: unknown): { asOf: number | null 
     );
   }
   const c = new IssueCollector();
-  reportUnknownKeys(c, "diagnose options", options, DIAGNOSE_OPTION_KEYS, "invalid-argument");
+  if (!notOptionsValue(c, options, "diagnose options", "invalid-argument"))
+    reportUnknownKeys(c, "diagnose options", options, DIAGNOSE_OPTION_KEYS, "invalid-argument");
   c.throwFirstError();
   const asOf = options["asOf"];
   if (asOf === undefined) return { asOf: null };

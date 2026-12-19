@@ -1,12 +1,13 @@
 import "./strict-warnings.ts";
 /**
- * The check of the changed lines (item 6 of the plan of 0.32.10; RELEASING.md, "品質の仕組みを足すとき" 8): every line of
+ * The check of the changed lines (docs/development-log.md, 0.32.10; RELEASING.md, "品質の仕組みを足すとき" 8): every line of
  * src changed since a version is changed at one place at a time (scripts/mutate-parts.ts: 15 kinds of change on the
  * code, 2 on messages, 2 of item 11), and the unit tests of the folder of the file, the type check and the tests (pnpm test) are run
  * in that order until one fails. A change that none of them finds must be recorded in etc/mutation-survivors.json
  * with the input that was tried and its result (the result does not change); any other is a failure.
  *
- *   node scripts/mutate-changed.ts --base v0.32.9        ... the lines changed since the tag (the import of a release)
+ *   node scripts/mutate-changed.ts --base v0.32.9        ... the lines changed since the tag (the import of a release;
+ *                                                          every line of a src file that git does not track yet too)
  *   node scripts/mutate-changed.ts --base v0.32.9 --list ... only print the sites
  *   node scripts/mutate-changed.ts --all --count         ... count the sites and the statements no change reaches in
  *                                                          the whole of src (item 11)
@@ -35,6 +36,7 @@ import {
   isUnreachedStatement,
   rowSites,
   sitesOf,
+  withUntracked,
   type Site,
 } from "./mutate-parts.ts";
 
@@ -109,7 +111,18 @@ if (ALL) {
   const diff = execFileSync("git", ["diff", "-U0", "--end-of-options", base!, "--", "src"], {
     encoding: "utf8",
   });
-  for (const [f, lines] of changedLines(diff)) if (f.endsWith(".ts")) files.set(f, lines);
+  const untracked = execFileSync(
+    "git",
+    ["ls-files", "--others", "--exclude-standard", "--", "src"],
+    {
+      encoding: "utf8",
+    },
+  )
+    .split("\n")
+    .filter((f) => f !== "")
+    .map((file) => ({ file, text: readFileSync(file, "utf8") }));
+  for (const [f, lines] of withUntracked(changedLines(diff), untracked))
+    if (f.endsWith(".ts")) files.set(f, lines);
 }
 if (only) for (const f of files.keys()) if (f !== only) files.delete(f);
 

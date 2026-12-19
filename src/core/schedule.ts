@@ -2073,9 +2073,10 @@ export function checkSkipWeekdays(
  * @param keys - Known keys of an entry.
  * @param context - "calendar" or "schedule".
  * @param jp - Whether a provider with ID "JP" is used ("national" in `kinds` is an error).
- * @returns The frozen compiled rule, or undefined when the entry is not an object or a check of the pattern,
- *   filters, policy, skipWeekdays, period or value failed (a wrong `name` alone still returns the rule; the
- *   error is in the collector).
+ * @returns The frozen compiled rule, or undefined when the entry is not an object, an array of the entry has a
+ *   `length` that is not a non-negative integer or is over the limit, or a check of the pattern, filters, policy,
+ *   skipWeekdays, period or value failed (an unknown key or a wrong `name` alone still returns the rule; the error
+ *   is in the collector).
  * @internal
  * @see decisions.md #6, #8, #10
  */
@@ -2602,8 +2603,9 @@ export const MAX_HOLIDAYS_IN_YEAR = 366;
  * @param provider - The record of the provider.
  * @param year - A supported year.
  * @returns New frozen Holiday objects with only the contract's properties (date, name, nameEn, kind, confirmed, and
- *   optional names, key); or the problem when the result is not an array, or an item is not an object, has a date
- *   outside the year, repeats a date, or has an invalid property.
+ *   optional names, key); or the problem when the result is not an array, its `length` is not a non-negative integer
+ *   or is over {@link MAX_HOLIDAYS_IN_YEAR}, or an item is not an object, has an unknown key, has a date outside the
+ *   year, repeats a date, or has an invalid property.
  * @throws Whatever the provider's code throws, passed on unchanged and recorded as the provider's
  *   ({@link isProviderThrown}); so is anything else thrown while the provider's data is read and checked.
  * @internal
@@ -2641,14 +2643,14 @@ export function loadProviderYear<Kind extends string>(
     const seen = new Set<string>();
     return items.map((item: unknown, i) => {
       if (!isObject(item)) fail(`item ${i} is not an object`, true);
-      // An unknown key is an error, and its value is not read (basic design, principle 5)
+      // An unknown key is an error, and its value is not read (docs/decisions.md #8)
       const unknown = Object.keys(item).find((k) => !HOLIDAY_KEYS.includes(k));
       if (unknown !== undefined)
         fail(`item ${i} has an unknown key ${JSON.stringify(unknown)}`, true);
       // Each known key once, by an ordinary read (inherited included), straight into a variable: this runs for every
       // holiday of every year a calendar loads, and building a record of the keys first (readKeys) made creating a
-      // calendar with the Japanese provider and judging a few days about 1.5 times slower than 0.34.2 on the
-      // implementer's machine
+      // calendar with the Japanese provider and judging a few days slower than 0.34.2 (the measured values are in
+      // docs/development-log.md, 0.35.0, the line on the performance)
       const holidayItem = item as Readonly<Record<string, unknown>>;
       const date = holidayItem["date"];
       const name = holidayItem["name"];

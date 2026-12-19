@@ -1,5 +1,5 @@
 /**
- * scripts/old-build.ts (19-2 item 7 (e) of the plan, 0.32.10): a run in which no import of an entry module of src was
+ * scripts/old-build.ts (docs/development-log.md, 0.32.10): a run in which no import of an entry module of src was
  * resolved to the old package fails, also when the imports happen in the test files that --test starts.
  */
 

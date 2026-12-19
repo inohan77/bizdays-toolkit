@@ -1,7 +1,7 @@
 // The codes a public function or method throws for a wrong argument are listed in the @throws of its TSDoc (T-1 of
-// the design of the inspection tools; the plan of 0.35.0, 3.1 and E-3).
+// RELEASING.md, "品質の確認"; docs/development-log.md, 0.35.0).
 // Observed codes: the sample with one wrong value of WRONG at one position (as test/argument-errors.test.ts), and
-// the sample with a wrong date or date-time value at the positions of a date (E-d of the 0.35.0 design).
+// the sample with a wrong date or date-time value at the positions of a date.
 // Listed codes: scripts/throws-parts.ts (the codes in backquotes, following "as {@link X}" and "errors of
 // {@link X}"). A code observed but not listed must be a row of etc/throws-gaps.json (0.34.2 lists them; 0.35.0 fixes
 // the descriptions and removes the rows). Listed but not observed codes are printed only (a wrong value cannot make

@@ -35,7 +35,7 @@ pnpm add bizdays-toolkit
 
 Node.js 22.12 以上。CI で Node.js 22.12・22・24・26、Chrome・Firefox・Edge（Linux）と Safari（macOS）、Cloudflare Workers（Workers のオープンソースの実行環境 workerd）、Bun（1.4）・Deno（2.9）を確認しています。ブラウザーは GitHub のランナーに入っている最新の安定バージョンなので、ランナーの更新でバージョンが変わります。ESM のみですが、CommonJS からも `require()` で読み込めます（これも CI で確認しています。Node.js 22.12 では `require()` での読み込みに実験的な機能の警告が出ますが、結果には影響しません。Node.js 26 では出ません）。Vercel の Edge Runtime は確認していません。
 
-型定義を同梱しています。CI で、利用者のプロジェクトとして公開する型定義を、TypeScript 5.0・5.5・5.8・6.0・7.0（ネイティブのコンパイラー）のそれぞれで、`moduleResolution` を `node16`・`nodenext`・`bundler` にして型チェックし、わざと入れた型エラーが各バージョンで報告されることも確かめています。
+型定義を同梱しています。CI で、利用者のプロジェクトとして公開する型定義を、TypeScript 5.0・5.5・5.8・6.0・7.1（ネイティブのコンパイラー）のそれぞれで、`moduleResolution` を `node16`・`nodenext`・`bundler` にして型チェックし、わざと入れた型エラーが各バージョンで報告されることも確かめています。
 
 ## すぐに使う
 

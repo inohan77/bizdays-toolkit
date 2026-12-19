@@ -139,7 +139,7 @@ export const COMBINATIONS: readonly Combination[] = [
   {
     name: "和集合の提供元 × kinds",
     reason:
-      '和集合の提供元では種別の名前が提供元ごとに違う（日本の "regular" と旧名 "national" の扱い。0.30.0 の改名）',
+      '和集合の提供元では種別の名前が提供元ごとに違う（ほかの提供元の種別 "national" は、ID が "JP" の提供元と合わせると誤り。0.35.0 から）',
     matches: (o) => {
       const p = o["holidayProvider"] ?? o["holidays"];
       return Array.isArray(p) && p.length >= 2 && hasRule(o, (r) => "kinds" in r);

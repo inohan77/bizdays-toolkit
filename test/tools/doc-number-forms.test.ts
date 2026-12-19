@@ -1,5 +1,4 @@
-// The forms of the rows of the kind "record" of the table of numbers of the documents (scripts/check-doc-numbers.ts;
-// T-4 of the design of the inspection tools)
+// The forms of the rows of the kind "record" of the table of numbers of the documents (scripts/check-doc-numbers.ts)
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RECORD_FORMS, recordFormProblems } from "../../scripts/check-doc-numbers.ts";

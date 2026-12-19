@@ -17,7 +17,6 @@ import { writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-import { RENAMED_KEYS } from "../src/core/migrate.ts";
 
 const args = process.argv.slice(2);
 const argValue = (name: string): string | undefined => {
@@ -45,40 +44,10 @@ const { sg }: Sg = packageDir
   ? await import(pathToFileURL(resolve(packageDir, "dist/sg/index.js")).href)
   : await import("../src/sg/index.ts");
 
-// When the previous version's dist is older than 0.30.0 (it does not know the new names), the new option names
-// are turned back into the old ones. The bench of CI compares the same scenes with the previous version (with
-// the new names, the previous version would silently ignore them as unknown keys)
-const legacy =
-  typeof (root.createCalendar({}) as { diffBusinessDays?: unknown }).diffBusinessDays !==
-  "function";
-const RULE_LISTS = ["closedRecurringRules", "openRecurringRules", "recurringRules"];
-function toLegacy(
-  value: Record<string, unknown>,
-  places: readonly string[],
-): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [key, v] of Object.entries(value)) {
-    const renamed = RENAMED_KEYS.find((r) => places.includes(r.place) && r.to === key);
-    out[renamed ? renamed.from : key] = RULE_LISTS.includes(key)
-      ? (v as Record<string, unknown>[]).map((rule) => toLegacy(rule, ["rule"]))
-      : v;
-  }
-  return out;
-}
-const createCalendar: Root["createCalendar"] = (options) =>
-  root.createCalendar(
-    (legacy ? toLegacy(options as never, ["source", "calendar"]) : options) as never,
-  );
-const createSchedule: Root["createSchedule"] = (options) =>
-  root.createSchedule(
-    (legacy ? toLegacy(options as never, ["source", "schedule"]) : options) as never,
-  );
+const createCalendar: Root["createCalendar"] = (options) => root.createCalendar(options);
+const createSchedule: Root["createSchedule"] = (options) => root.createSchedule(options);
 const diff = (calendar: ReturnType<Root["createCalendar"]>, from: string, to: string): number =>
-  legacy
-    ? (
-        calendar as unknown as { businessDaysBetween(f: string, t: string): number }
-      ).businessDaysBetween(from, to)
-    : calendar.diffBusinessDays(from, to);
+  calendar.diffBusinessDays(from, to);
 
 interface Case {
   readonly name: string;
@@ -217,7 +186,7 @@ const cases: Case[] = [
     // A calendar made per request (a server that builds the calendar from each request's options) judges days of
     // the same few years each time. The provider keeps the holidays of each year it computed (jp/index.ts), so
     // only the first calendar computes them; without that, each calendar would compute them again (about 2.6
-    // times slower in 0.32.10 on the implementer's machine; item 7 of the plan of 0.32.10)
+    // times slower in 0.32.10 on the implementer's machine; docs/development-log.md, 0.32.10)
     name: "createCalendar と 3 回の判定（日本の提供元・要求ごとに作る）",
     run: () => {
       const calendar = createCalendar({ holidayProvider: jp, closedWeekdays: [0, 6] });
@@ -269,18 +238,13 @@ const cases: Case[] = [
     // seconds with the 50 warm-up runs, so the bench of CI does not get much longer)
     name: "diagnoseCalendar（提供元なし・規則 2 つ）",
     run: () =>
-      diagnoseModule.diagnoseCalendar(
-        (legacy ? toLegacy : (o: Record<string, unknown>) => o)(
-          {
-            closedWeekdays: [0, 6],
-            closedRecurringRules: [
-              { weekday: 3, nth: [2] },
-              { weekday: 5, nth: [4] },
-            ],
-          },
-          ["source", "calendar"],
-        ) as never,
-      ),
+      diagnoseModule.diagnoseCalendar({
+        closedWeekdays: [0, 6],
+        closedRecurringRules: [
+          { weekday: 3, nth: [2] },
+          { weekday: 5, nth: [4] },
+        ],
+      } as never),
   },
   {
     // Options with a rule counting on the own options and specific dates outside the scan range (2001-2028)
@@ -288,16 +252,11 @@ const cases: Case[] = [
     // outside the range take longer. Watches for that regression. About 10 ms per run (the implementer's machine)
     name: "diagnoseCalendar（提供元なし・数える規則と走査の範囲の外の臨時休業日 30 件）",
     run: () =>
-      diagnoseModule.diagnoseCalendar(
-        (legacy ? toLegacy : (o: Record<string, unknown>) => o)(
-          {
-            closedWeekdays: [0, 6],
-            closedRecurringRules: [{ dayOfMonth: 1 }, { businessDayOfMonth: -1 }],
-            closedDates: outsideDates,
-          },
-          ["source", "calendar"],
-        ) as never,
-      ),
+      diagnoseModule.diagnoseCalendar({
+        closedWeekdays: [0, 6],
+        closedRecurringRules: [{ dayOfMonth: 1 }, { businessDayOfMonth: -1 }],
+        closedDates: outsideDates,
+      } as never),
   },
   {
     // About 30 ms per run in 0.33.1 and about 3 ms in 0.33.2 (the implementer's machine)
@@ -309,12 +268,10 @@ const cases: Case[] = [
     // redundancy check look up the copied dates in the written order once two of them overlapped
     name: "diagnoseCalendar（臨時休業日 500 件・部分的な重なり 1 組・第 5 営業日の規則）",
     run: () =>
-      diagnoseModule.diagnoseCalendar(
-        (legacy ? toLegacy : (o: Record<string, unknown>) => o)(
-          { closedDates: partialDates500, closedRecurringRules: [{ businessDayOfMonth: 5 }] },
-          ["source", "calendar"],
-        ) as never,
-      ),
+      diagnoseModule.diagnoseCalendar({
+        closedDates: partialDates500,
+        closedRecurringRules: [{ businessDayOfMonth: 5 }],
+      } as never),
   },
   {
     // About 80 ms per run in 0.33.1 and about 20 µs in 0.33.2 (the implementer's machine)
@@ -326,16 +283,11 @@ const cases: Case[] = [
     // including the 50 warm-up runs
     name: "diagnoseSchedule（基準: シンガポールの提供元）",
     run: () =>
-      diagnoseModule.diagnoseSchedule(
-        (legacy ? toLegacy : (o: Record<string, unknown>) => o)(
-          {
-            timeZone: sgBasis.timeZone,
-            weekdayValues: [0, 1, 1, 1, 1, 1, 0],
-            recurringRules: [{ businessDayOfMonth: 1, calendar: sgBasis, value: 2 }],
-          },
-          ["source", "schedule"],
-        ) as never,
-      ),
+      diagnoseModule.diagnoseSchedule({
+        timeZone: sgBasis.timeZone,
+        weekdayValues: [0, 1, 1, 1, 1, 1, 0],
+        recurringRules: [{ businessDayOfMonth: 1, calendar: sgBasis, value: 2 }],
+      } as never),
   },
 ];
 

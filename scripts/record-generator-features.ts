@@ -14,14 +14,24 @@ import "./strict-warnings.ts";
  *   the previous version; up to 0.34.x also the old-name comparison with 0.22.2, which 0.35.0 removed with the
  *   old names) (the compared packages are stand-ins in the work directory that have only a version number)
  *
- * The src/ and dist/ the callers load are replaced, with a load hook (module.registerHooks), by parts wrapping the
- * current src/ of this repository (they record the options and pass them on to the real thing). Results of
- * judgements are not used, so passing or failing tests do not affect the record.
+ * The src/ and dist/ the callers load are replaced, with a load hook (module.registerHooks), by parts wrapping a
+ * src/ (they record the options and pass them on to the real thing): with --ref, the src/ of that version (taken
+ * from git into the work directory); with --worktree, the src/ of the work tree. The callers choose the options
+ * they pass next from the results: test/diagnose-properties.test.ts creates a calendar again without the rules
+ * the diagnostics reported, and result-compare creates the partner calendars and asks the dates only when the
+ * creation succeeded. So the record depends on the src/ the callers load, and a record made from the src/ of the
+ * time would change with every later change of the diagnostics or of the accepted options (from 0.31.0 the
+ * record could not be made again from the current src/, and from 0.35.0, which removed the old names, the
+ * callers stopped; docs/development-log.md, 0.35.1). A version is read with its own src/, and the record is
+ * fixed by the version and by how features are extracted (test/support/features.ts).
  *
  * Usage:
  *   node scripts/record-generator-features.ts --update --ref v0.30.3  # record 0.30.3 into the fixture directory
- *   node scripts/record-generator-features.ts --ref v0.30.4 --check   # do the callers of v0.30.4 produce the
- *                                                                     # recorded features?
+ *   node scripts/record-generator-features.ts --ref v0.34.2 --check   # do the callers of v0.34.2 (with its
+ *                                                                     # src/) produce the recorded features? (yes)
+ *   node scripts/record-generator-features.ts --ref v0.30.4 --check   # the callers of v0.30.4 do not: 0.30.4 moved
+ *                                                                     # the generators to the catalog, and 0.30.5
+ *                                                                     # added this check (113 features are lost)
  *   node scripts/record-generator-features.ts --worktree --check      # the same with the callers of the work tree
  *                                                                     # (the generator-features job of CI)
  * --check compares with the record using the same function as test/tools/generator-features.test.ts
@@ -179,7 +189,18 @@ try {
   // 2. The load hook (replaces src/ of the work directory and dist/ of the stand-in packages by parts wrapping
   //    the current src/)
   // ------------------------------------------------------------
-  const src = (p: string): string => pathToFileURL(join(repo, "src", p)).href;
+  // The src/ the parts wrap: that version's src/ with --ref (taken out of git into the work directory, not into
+  // its src/, which the hook replaces by the parts), the work tree's src/ with --worktree
+  const srcRoot = worktree ? join(repo, "src") : join(work, "src-of-ref");
+  if (!worktree)
+    for (const file of git("ls-tree", "-r", "--name-only", ref, "src")
+      .split("\n")
+      .filter(Boolean)) {
+      const dest = join(srcRoot, file.slice("src/".length));
+      mkdirSync(dirname(dest), { recursive: true });
+      writeFileSync(dest, execFileSync("git", ["show", `${ref}:${file}`], { cwd: repo }));
+    }
+  const src = (p: string): string => pathToFileURL(join(srcRoot, p)).href;
   const features = pathToFileURL(join(repo, "test/support/features.ts")).href;
   const shim = (realUrl: string, wraps: string[]): string =>
     [
@@ -231,7 +252,7 @@ try {
     join(work, "register.mjs"),
     `import { registerHooks } from "node:module";
 const work = ${JSON.stringify(workUrl)};
-const repoSrc = ${JSON.stringify(pathToFileURL(join(repo, "src")).href)};
+const repoSrc = ${JSON.stringify(pathToFileURL(srcRoot).href)};
 const dist = new RegExp("^" + work.replace(/[.*+?^\${}()|[\\]\\\\]/g, "\\\\$&") + "/pkg-[^/]+/dist/(.+)\\\\.js$");
 /** Turns src/<p> of the work directory and dist/<p>.js of a stand-in package into the URL of the replacement */
 function target(url) {

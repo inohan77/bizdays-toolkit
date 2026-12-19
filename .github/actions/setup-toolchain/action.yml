@@ -30,11 +30,11 @@ runs:
       shell: bash
       env:
         NPM_VERSION: "12.2.3"
-        PNPM_VERSION: "12.29.0"
+        PNPM_VERSION: "12.30.1"
         NPM_SHA512: "ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q=="
-        PNPM_SHA512: "3q6a4pKKUXx0tiL0aCmoYSZcAk2KJvCQDVUaiU8CaVG4w6i/oJzM2hUtNUra4p/eozZn9nrWsZwHlFClI5oocQ=="
-        PNPM_EXE_LINUX_X64_SHA512: "mDruKCmsGUqjfdPn8UuE8f/AyzOnM4jOOcV+biMlUwTZ2JnmZJ2z0Jn0aszNxaMiBR7np8qKvUq+hp+zHYbTQQ=="
-        PNPM_EXE_DARWIN_ARM64_SHA512: "TORKHG9GItCv7/14kQ6zZXSn/bygexOmhQGQnGHNVMjOZnIGO//3tgyXFJGYUhsVCst9F3JllzvWfFikxpE9HA=="
+        PNPM_SHA512: "0JdxXTt7A5M0KP4GdNvOvY/rpz0IoF2eAoATiEa0rv7PVti/gJ/KDNfnNi8o4Wy1/dX82e/9W0QmnamJXUrHqQ=="
+        PNPM_EXE_LINUX_X64_SHA512: "WMPwIwsKex7d1yHcJt+cbaDV3cgqG26kVf3+0D4lk0UbjdPwi2OpTh2lj7XaeC9yLvcY4ymwwDaK6P+TLrP5aQ=="
+        PNPM_EXE_DARWIN_ARM64_SHA512: "rnNTOxN6qZ+RfaJ6Dzz9DYBJ+RAL5vsnpOQMhUMZEreDoi1HRQrGKTQkPSFh9heSIOpsDEULIe0pejVuWx1kBA=="
       run: |
         host="$(node -p 'process.platform + "-" + process.arch')"
         case "${host}" in

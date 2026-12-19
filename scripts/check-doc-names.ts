@@ -1,6 +1,6 @@
 import "./strict-warnings.ts";
 /**
- * Checks the names in the prose of the documents (item 4 of the plan of 0.32.10; RELEASING.md, "品質の確認"). Every
+ * Checks the names in the prose of the documents (docs/development-log.md, 0.32.10; RELEASING.md, "品質の確認"). Every
  * word in the form of a name (a letter, then letters, digits, "-" and "_"; 3 characters or more) inside a code span of
  * the prose (outside fenced code blocks) must be one of:
  *   - a published name: an identifier or a string literal type of the built type definitions (dist/**\/*.d.ts), which

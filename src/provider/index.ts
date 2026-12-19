@@ -218,7 +218,7 @@ export function withSubstituteDays<Kind extends string>(
     // The names returned by the caller's function are checked too (so that a mistake does not surface only after
     // the result is used as a provider. decisions.md #26); the values checked are the values used
     const isObject = typeof named === "object" && named !== null;
-    // An unknown key of the result is an error, and its value is not read (basic design, principle 5)
+    // An unknown key of the result is an error, and its value is not read (docs/decisions.md #8)
     const unknown =
       isObject && !Array.isArray(named)
         ? Object.keys(named).find((k) => !RENAMED_HOLIDAY_KEYS.includes(k))

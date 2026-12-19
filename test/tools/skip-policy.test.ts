@@ -1,7 +1,7 @@
 // The rule for skipping (test/support/skip.ts). Checks that skip and todo of tests and the SKIP lines of scripts
 // go through the helper functions (grep; shorthand, destructuring and imports with the TypeScript compiler API)
 // and that the helpers fail in CI for a reason missing in the list and for a reason that is not skipped in CI
-// (T3 of the test expansion plan).
+// (docs/development-log.md, 0.30.7).
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -160,6 +160,10 @@ test("飛ばしの決まり: CI では、一覧にない理由と CI では飛�
     delete process.env["CI"];
     assert.equal(skipWhen("ci-full-only", true), INTENDED_SKIPS["ci-full-only"]!.reason);
     assert.equal(skipWhen("no-release-tag", true), INTENDED_SKIPS["no-release-tag"]!.reason);
+    assert.equal(
+      skipWhen("no-base-for-record-lists", true),
+      INTENDED_SKIPS["no-base-for-record-lists"]!.reason,
+    );
     assert.throws(() => todoFor("ci-full-only"), /既知の不具合（todo）の理由ではない/);
     assert.throws(() => skipWhen("sample-skip", false), /にない理由: sample-skip/);
   } finally {

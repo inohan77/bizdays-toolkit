@@ -18,7 +18,14 @@ import {
   type KnownErrorCode,
 } from "./errors.ts";
 import { isOptionsObject } from "./options.ts";
-import { copyArray, readKeys, readOptions, reportUnknownKeys, type Read } from "./boundary.ts";
+import {
+  copyArray,
+  notOptionsValue,
+  readKeys,
+  readOptions,
+  reportUnknownKeys,
+  type Read,
+} from "./boundary.ts";
 import {
   distinctTimeZones,
   parseTimeOfDaySeconds,
@@ -1143,7 +1150,8 @@ export function buildCalendar<Kind extends string>(
  * @returns An empty record for undefined when not required; otherwise the record of the known keys (without the
  *   undefined ones).
  * @throws RangeError with `code` when the value is not an options object (null, numbers, arrays, Date, ...), or
- *   undefined when required, or when it has an unknown key (the first one).
+ *   undefined when required, when it is a holiday provider, a calendar or a schedule (it has `holidaysInYear`), or
+ *   when it has an unknown key (the first one).
  * @internal
  * @see decisions.md #6, #8
  */
@@ -1163,7 +1171,7 @@ export function optionsObject(
     throw rangeError(code, `${what} must be an object: ${describeValue(options)}`);
   }
   const c = new IssueCollector();
-  reportUnknownKeys(c, what, options, known, code);
+  if (!notOptionsValue(c, options, what, code)) reportUnknownKeys(c, what, options, known, code);
   c.throwFirstError();
   return readKeys(options, known);
 }
@@ -1194,8 +1202,9 @@ export const adjustOptions = (options: unknown, what: string): AdjustOptions =>
  * @returns `list`: a frozen copy of the calendars; `mode`; `searchDayLimit` (default 3660); `zone`: the common
  *   time zone (the name Intl returns for the first calendar).
  * @throws RangeError `invalid-argument` (not an array of two or more distinct calendars made by this copy of the
- *   library), `invalid-option` (options that are not an object, or with a wrong `open` or `searchDayLimit`),
- *   `time-zone-conflict`.
+ *   library, or an array whose `length` is not a non-negative integer or is over the limit), `invalid-option`
+ *   (options that are not an object, a holiday provider, a calendar or a schedule given as the options, an unknown
+ *   key, or a wrong `open` or `searchDayLimit`), `time-zone-conflict`.
  * @internal
  * @see decisions.md #4, #6
  */

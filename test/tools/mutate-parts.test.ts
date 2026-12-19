@@ -1,5 +1,5 @@
 /**
- * The parts of the check of the changed lines (scripts/mutate-parts.ts; items 6 and 11 of the plan of 0.32.10): the
+ * The parts of the check of the changed lines (scripts/mutate-parts.ts; docs/development-log.md, 0.32.10): the
  * lines looked at, the changes made on a line, and the lines a diff changes.
  */
 
@@ -14,6 +14,7 @@ import {
   isUnreachedStatement,
   rowSites,
   sitesOf,
+  withUntracked,
 } from "../../scripts/mutate-parts.ts";
 
 const kinds = (code: string): string[] => sitesOf(code, 1).map((s) => s.kind);
@@ -134,6 +135,22 @@ describe("changedLines", () => {
       "@@ -1,3 +0,0 @@",
     ].join("\n");
     assert.deepEqual([...changedLines(diff)], [["src/core/date.ts", [3, 11, 12]]]);
+  });
+});
+
+describe("withUntracked", () => {
+  test("git が追跡していないファイルは、全部の行を変えた行として足す（git diff には出ない。0.35.0 の取り込みで境界の部品が外れかけた）", () => {
+    const changed = new Map([["src/core/date.ts", [3, 11]]]);
+    const out = withUntracked(changed, [{ file: "src/core/boundary.ts", text: "a;\nb;\nc;\n" }]);
+    assert.deepEqual(
+      [...out],
+      [
+        ["src/core/date.ts", [3, 11]],
+        ["src/core/boundary.ts", [1, 2, 3, 4]],
+      ],
+    );
+    assert.deepEqual([...changed], [["src/core/date.ts", [3, 11]]], "渡した表は変えない");
+    assert.deepEqual([...withUntracked(changed, [])], [...changed]);
   });
 });
 

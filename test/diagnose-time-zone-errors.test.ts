@@ -1,5 +1,5 @@
 /**
- * time-zone-conflict in the diagnostics of options with errors (decisions.md #30; T16 of the plan of 0.32.10): a rule
+ * time-zone-conflict in the diagnostics of options with errors (decisions.md #30; T16 of docs/development-log.md, 0.32.10): a rule
  * with an error gets no time-zone-conflict, and an error elsewhere does not hide the time-zone-conflict of a rule
  * without an error.
  */
