@@ -48,7 +48,7 @@ const list = JSON.parse(readFileSync(new URL(`../${LIST}`, import.meta.url), "ut
  */
 const UNREAD: Readonly<Record<string, string>> = {
   "diagnose/migrateCalendarOptions arg1.holidayProvider.*":
-    "移行の関数は、提供元を参照のまま写し、そのメンバーを読まない（振る舞いの値。decisions.md の 4 番）",
+    "移行の関数は、提供元を参照のまま写し、そのメンバーを読まない（振る舞いの値。decisions.md の 10 番）",
 };
 
 const unreadAllowed = (docName: string, place: string): boolean => {

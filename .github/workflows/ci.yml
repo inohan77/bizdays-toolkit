@@ -193,6 +193,9 @@ jobs:
             sha256: "872601793d27fede54afa4842ee90c697f2c7406e08481a67b78ed0e8474a79a"
             binary: "@typescript/typescript-linux-x64"
             binary_sha256: "aebf2043dea481bfe914e5c5243c3cd988ab3b390a412340de0f96583938e866"
+            # 行列のどの行にも prerelease がないと、actionlint が matrix.prerelease の参照を型の誤りにするので書く
+            # （プレリリースの行を足すときは、その行に prerelease: true を書く）
+            prerelease: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
