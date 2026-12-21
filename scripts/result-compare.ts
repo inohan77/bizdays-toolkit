@@ -47,6 +47,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isIntendedInvalid } from "../test/support/catalog.ts";
+import { firstOf, optionsOrExit } from "./cli-parts.ts";
 import {
   fixedCases,
   generateCases,
@@ -58,16 +59,21 @@ import {
 type Obj = Record<string, unknown>;
 type Fn = (...args: unknown[]) => unknown;
 
-const args = process.argv.slice(2);
-const argValue = (name: string): string | undefined => {
-  const i = args.indexOf(name);
-  return i >= 0 ? args[i + 1] : undefined;
-};
+// The arguments are read strictly (scripts/cli-parts.ts, 0.36.0)
+const USAGE =
+  "node scripts/result-compare.ts --base <dir> [--head .] [--base-label <label>] [--seed <n>] [--scale <n>] [--changes <file>]";
+const options = optionsOrExit(USAGE, [
+  "--base",
+  "--head",
+  "--base-label",
+  "--seed",
+  "--scale",
+  "--changes",
+]);
+const argValue = (name: string): string | undefined => options.get(name);
 const baseDir = argValue("--base");
 if (baseDir === undefined) {
-  console.error(
-    "usage: node scripts/result-compare.ts --base <dir> [--head .] [--base-label <label>] [--seed <n>] [--scale <n>] [--changes <file>]",
-  );
+  console.error(`--base is required\nusage: ${USAGE}`);
   process.exit(2);
 }
 const headDir = argValue("--head") ?? ".";
@@ -469,12 +475,14 @@ out.push(
   `前のバージョン（${baseLabel}）は作れて、このバージョンは作れない設定（意図した入力の誤りを除く）: ${creation.newlyFailed.length} 件`,
   "",
 );
+/** The most lines of a list in the report (firstOf adds the count of the lines left out) */
+const LIMIT = 100;
 if (creation.newlyFailed.length > 0)
   out.push(
     "前のバージョンは作れて、このバージョンは作れない設定の一覧:",
     "",
     "```text",
-    ...creation.newlyFailed.slice(0, 100),
+    ...firstOf(creation.newlyFailed, LIMIT),
     "```",
     "",
   );
@@ -483,13 +491,12 @@ if (creation.unintended.length > 0)
     "意図せず作成に失敗した設定（生成器が誤った設定を作っている。結果を比べられていない）:",
     "",
     "```text",
-    ...creation.unintended.slice(0, 100),
+    ...firstOf(creation.unintended, LIMIT),
     "```",
     "",
   );
 const describe = (d: Diff): string =>
   `${d.id} ${d.target}: ${d.detail}${d.traits.length > 0 ? `（${d.traits.join(", ")}）` : ""}`;
-const LIMIT = 100;
 if (allowed.length > 0) {
   const byChange = new Map<KnownChange, number>();
   for (const d of allowed) {
@@ -503,7 +510,7 @@ if (allowed.length > 0) {
     const ids = allowed
       .filter((d) => allowedBy(known, d) === k)
       .map((d) => `${d.id} [${d.target}]`);
-    out.push(...[...new Set(ids)].slice(0, LIMIT).map((id) => `  - ${id}`));
+    out.push(...firstOf([...new Set(ids)], LIMIT).map((id) => `  - ${id}`));
   }
   out.push("");
 }
@@ -511,20 +518,13 @@ out.push(
   `診断の結果が増えた設定（約束の範囲内。CHANGELOG に書くべき変化かを確かめる）: ${increases.length} 件`,
   "",
 );
-if (increases.length > 0)
-  out.push(
-    "```text",
-    ...increases.slice(0, LIMIT),
-    ...(increases.length > LIMIT ? [`…（ほか ${increases.length - LIMIT} 件）`] : []),
-    "```",
-    "",
-  );
+if (increases.length > 0) out.push("```text", ...firstOf(increases, LIMIT), "```", "");
 if (unexpected.length > 0) {
   out.push(
     `許していない差分（${unexpected.length} 件${unexpected.length > LIMIT ? `。先頭の ${LIMIT} 件` : ""}）:`,
     "",
     "```text",
-    ...unexpected.slice(0, LIMIT).map(describe),
+    ...firstOf(unexpected.map(describe), LIMIT),
     "```",
     "",
     "**失敗**（意図した変更なら、etc/result-changes.json に特徴・バージョン・出典を書く）",

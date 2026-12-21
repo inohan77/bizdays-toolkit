@@ -567,9 +567,12 @@ const OLD_NAME_TEXTS = (markdown ?? []).filter(
 /** A sentence about the old names or the removed diagnostic code */
 const OLD_NAME = /旧名|deprecated-option/;
 const OLD_NAME_EN = /\bold names?\b|\bdeprecated-option\b/i;
-/** The present forms of accepting, reading, remaining, working, having and comparing */
+/**
+ * The present forms of accepting (受け付ける and 受ける: 0.35.1 missed 受けます), reading, remaining, working, having and
+ * comparing
+ */
 const OLD_NAME_PRESENT =
-  /受け付け(?:ます(?!ん)|る)|読(?:みます(?!ん)|む)|残(?:り[、，]|ります|る)|動(?:きます(?!ん)|く)|持(?:ちます(?!ん)|つ)|比べ(?:ます(?!ん)|る)/;
+  /受け付け(?:ます(?!ん)|る)|受け(?:ます(?!ん)|る)|読(?:みます(?!ん)|む)|残(?:り[、，]|ります|る)|動(?:きます(?!ん)|く)|持(?:ちます(?!ん)|つ)|比べ(?:ます(?!ん)|る)/;
 const OLD_NAME_PRESENT_EN =
   /\b(?:accepts?|reads?|remains?|works?|keeps?|has|have|compares?|(?:is|are)(?: still)? (?:accepted|read|kept))\b/i;
 /**
@@ -640,11 +643,12 @@ OLD_NAME_ALLOWED.forEach((a, k) => {
  * A design document by name: the basic and detailed designs, the design of the inspection tools, the design of a
  * version, a principle or a chapter of a design (comments and strings alike: a reason in a test is read as text too).
  * The plans and the reports of the security audits are not in the repository either: an item of a plan (the plan of
- * a version, the test expansion plan) and a number inside an audit report (NV-A, R-1, an item of the hardening) are
- * found; an audit as an event ("the third security audit") is not
+ * a version, the test expansion plan), a number inside an audit report (NV-A, R-1, an item of the hardening) and an
+ * acceptance criterion of a design (AC-J1, AC-F5; 0.36.0) are found; an audit as an event ("the third security
+ * audit") is not
  */
 const OUTSIDE_DESIGN =
-  /\bbasic design\b|\bdetailed design\b|\bprinciples? \d|\bdesign of (?:the inspection tools|\d+\.\d+\.\d+)|\b\d+\.\d+\.\d+ design\b|\bdesign document\b|\bchapter \d|\bof the proposal\b|\bproposal bizdays-toolkit|\b\d+(?:st|nd|rd|th) edition\b|基本設計|詳細設計|設計書|検査の道具の(?:詳細)?設計|検査の道具の T-\d|\bthe plan\b|\btest expansion\b|\bexpansion plan\b|\bplan of \d|\bhardening\b|\bNV-[A-Z]\b|\bR-\d+\b|計画書/i;
+  /\bbasic design\b|\bdetailed design\b|\bprinciples? \d|\bdesign of (?:the inspection tools|\d+\.\d+\.\d+)|\b\d+\.\d+\.\d+ design\b|\bdesign document\b|\bchapter \d|\bof the proposal\b|\bproposal bizdays-toolkit|\b\d+(?:st|nd|rd|th) edition\b|基本設計|詳細設計|設計書|検査の道具の(?:詳細)?設計|検査の道具の T-\d|\bthe plan\b|\btest expansion\b|\bexpansion plan\b|\bplan of \d|\bhardening\b|\bNV-(?:[A-Z]|\d+)\b|\bT\d+(?:-T\d+)?(?:,? (?:and )?T\d+)* of docs\/development-log\.md|\bR-\d+\b|\bAC-[A-Z]\d+\b|計画書/i;
 /**
  * Where it is searched: the code, CI, the records of etc (the table of numbers quotes the history) and the documents.
  * This file and scripts/tool-selftest.ts write the words as the rule and as the cases of the rule: excepted

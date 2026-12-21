@@ -9,6 +9,7 @@
  * - Temporal.PlainDate / PlainDateTime / ZonedDateTime / Instant (duck typing; no dependency)
  */
 
+import { MAX_YEAR, MIN_YEAR, MS_PER_DAY } from "./constants.ts";
 import { formatDate, parseDate, type DateString } from "./date.ts";
 import { describeValue, rangeError, typeError } from "./errors.ts";
 
@@ -426,7 +427,7 @@ export function toCivil(input: DateInput, timeZone: string): CivilDateTime {
       // invalid-input is a TypeError as on the other paths (decisions.md #3)
       throw typeError(
         "invalid-input",
-        `Unsupported date input: ${JSON.stringify(unknown)} is not a key of a date input (year, month, day, hour, minute, second, millisecond, microsecond, nanosecond, calendarId, epochMilliseconds)`,
+        `Unsupported date input: ${describeValue(unknown)} is not a key of a date input (year, month, day, hour, minute, second, millisecond, microsecond, nanosecond, calendarId, epochMilliseconds)`,
       );
     }
     // Every key is read once, and the values checked are the values used (decisions.md #6). The order decides the
@@ -449,7 +450,7 @@ export function toCivil(input: DateInput, timeZone: string): CivilDateTime {
       }
       // A wrong year that was passed is invalid-date, as for a date string (not the out-of-range of a
       // calculation that left the range. decisions.md #1)
-      if (!Number.isInteger(year) || year < 1000 || year > 9999) {
+      if (!Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) {
         throw rangeError(
           "invalid-date",
           `Invalid date: year must be an integer from 1000 to 9999: ${describeValue(year)}`,
@@ -544,8 +545,8 @@ export function civilToInstant(date: DateString, minutes: number, timeZone: stri
     const w = wallParts(ms, timeZone);
     return Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute) - ms;
   };
-  const before = offsetAt(wall - 86_400_000);
-  const after = offsetAt(wall + 86_400_000);
+  const before = offsetAt(wall - MS_PER_DAY);
+  const after = offsetAt(wall + MS_PER_DAY);
   const valid = (ms: number): boolean => {
     const civil = instantToCivil(ms, timeZone);
     return civil.date === date && civil.minutes === minutes;
@@ -554,7 +555,11 @@ export function civilToInstant(date: DateString, minutes: number, timeZone: stri
   const found = candidates.filter(valid);
   // In an overlap the earlier instant (smaller milliseconds); in a gap the instant read with the offset before
   // the transition (before)
-  return found.length > 0 ? Math.min(...found) : wall - before;
+  return found.length > 1
+    ? Math.min(found[0]!, found[1]!)
+    : found.length > 0
+      ? found[0]!
+      : wall - before;
 }
 
 /**

@@ -14,8 +14,11 @@ import {
   judgeableSpan,
   lcm,
   matchesAnyDay,
+  maxOf,
   mergeRanges,
+  minOf,
   patternCycle,
+  pushAll,
   reachesBeyondRange,
   scanWindow,
   scopeNote,
@@ -504,5 +507,43 @@ describe("matchesAnyDay", () => {
       ),
       true,
     );
+  });
+});
+
+describe("maxOf", () => {
+  test("returns the largest value, or start when it is larger or the list is empty", () => {
+    assert.equal(maxOf([3, 9, 1]), 9);
+    assert.equal(maxOf([3, 9, 1], 10), 10);
+    assert.equal(maxOf([]), -Infinity);
+    assert.equal(maxOf([], 5), 5);
+  });
+  test("does not overflow the stack with 200,000 values", () => {
+    const values = Array.from({ length: 200_000 }, (_, i) => i);
+    assert.equal(maxOf(values), 199_999);
+  });
+});
+
+describe("minOf", () => {
+  test("returns the smallest value, or start when it is smaller or the list is empty", () => {
+    assert.equal(minOf([3, 9, 1]), 1);
+    assert.equal(minOf([3, 9, 1], 0), 0);
+    assert.equal(minOf([]), Infinity);
+    assert.equal(minOf([], 5), 5);
+  });
+  test("does not overflow the stack with 200,000 values", () => {
+    const values = Array.from({ length: 200_000 }, (_, i) => i);
+    assert.equal(minOf(values), 0);
+  });
+});
+
+describe("pushAll", () => {
+  test("appends every item in order, also 200,000 items", () => {
+    const target = [0];
+    pushAll(target, [1, 2]);
+    assert.deepEqual(target, [0, 1, 2]);
+    const many = Array.from({ length: 200_000 }, (_, i) => i);
+    pushAll(target, many);
+    assert.equal(target.length, 200_003);
+    assert.equal(target.at(-1), 199_999);
   });
 });

@@ -5,6 +5,7 @@
  * (the day number). The local time of Date objects is never used.
  */
 
+import { MAX_YEAR, MIN_YEAR, MS_PER_DAY } from "./constants.ts";
 import { describeValue, isBizdaysError, rangeError } from "./errors.ts";
 
 /**
@@ -20,7 +21,6 @@ export type DateString = string;
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const MS_PER_DAY = 86_400_000;
 const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
 
 // The last parsed value (one judgement parses the same date string many times; only the parse result is kept,
@@ -56,7 +56,7 @@ export function parseDate(value: string): {
   const year = Number(m[1]);
   const month = Number(m[2]);
   const day = Number(m[3]);
-  if (year < 1000 || month < 1 || month > 12 || day < 1 || day > lengthOfMonth(year, month)) {
+  if (year < MIN_YEAR || month < 1 || month > 12 || day < 1 || day > lengthOfMonth(year, month)) {
     throw rangeError("invalid-date", `Invalid date: ${describeValue(value)}`);
   }
   // The pair is made first and then written by two assignments, which cannot fail in between (a call between them
@@ -98,7 +98,7 @@ export function isValidDate(input: unknown): input is DateString {
  * @see decisions.md #16
  */
 export function formatDate(year: number, month: number, day: number, exists?: boolean): DateString {
-  if (!Number.isInteger(year) || year < 1000 || year > 9999) {
+  if (!Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) {
     throw rangeError("out-of-range", `Year out of range (1000-9999): ${year}`);
   }
   const s = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;

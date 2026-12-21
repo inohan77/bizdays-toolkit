@@ -88,4 +88,9 @@ export {
   type TemporalDateTimeLike,
   type TemporalInstantLike,
 } from "./core/input.ts";
-export type { Holiday, HolidayProvider } from "./core/types.ts";
+export type {
+  CreatedHolidayProvider,
+  Holiday,
+  HolidayInput,
+  HolidayProvider,
+} from "./core/types.ts";

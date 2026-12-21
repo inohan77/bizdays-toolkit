@@ -15,6 +15,7 @@ import { england } from "../../src/uk/index.ts";
 import { sg } from "../../src/sg/index.ts";
 import { metropole } from "../../src/fr/index.ts";
 import * as catalog from "./catalog.ts";
+import { testProvider } from "./provider.ts";
 
 export type Fn = (...args: unknown[]) => unknown;
 
@@ -71,20 +72,31 @@ export const SAMPLES: Readonly<Record<string, () => unknown[]>> = {
   easterSunday: () => [2026],
   nthWeekdayOfMonth: () => [2026, 11, 1, 2],
   withSubstituteDays: () => [
-    [{ date: "2026-11-22", name: "x", nameEn: "x", kind: "public", confirmed: true }],
+    [{ date: "2026-11-22", name: "x", kind: "public", confirmed: true }],
     { directions: { 0: "next" }, kind: "substitute" },
+  ],
+  createHolidayProvider: () => [
+    {
+      id: "XX",
+      timeZone: "UTC",
+      language: "en",
+      supportedYears: { from: 2020, to: 2030 },
+      dataVersion: "1",
+      holidaysInYear: (year: number) => [
+        { date: `${year}-01-01`, name: "x", kind: "public", confirmed: true },
+      ],
+    },
   ],
   // bizdays-toolkit/diagnose
   diagnoseCalendar: () => [{ holidayProvider: jp }, { asOf: D }],
   diagnoseSchedule: () => [{ weekdayValues: [1, 1, 1, 1, 1, 1, 1] }, { asOf: D }],
   migrateCalendarOptions: () => [{ holidayProvider: jp }],
   migrateScheduleOptions: () => [{ weekdayValues: [1, 1, 1, 1, 1, 1, 1] }],
-  // bizdays-toolkit/jp
+  // Methods of calendars and schedules (holidaysInYear also of providers)
   holidayOn: () => [D],
   holidaysBetween: () => [D, "2026-12-31"],
   holidaysInYear: () => [2026],
   isHoliday: () => [D],
-  // Methods of calendars and schedules
   dateOf: () => [DT],
   civilOf: () => [DT],
   instantOf: () => [D, "10:00"],
@@ -367,9 +379,11 @@ const SUBPATH_REACHED = new Set(Object.values(SUBPATH));
  * @returns A new provider.
  */
 export function callerProvider(): Record<string, unknown> {
-  return {
+  return testProvider({
     id: "CALLER",
     timeZone: "Asia/Tokyo",
+    // The names of jp are Japanese, with the English name in names.en
+    language: "ja",
     supportedYears: { from: 2020, to: 2030 },
     dataVersion: "1",
     confirmedThrough: 2027,
@@ -377,14 +391,13 @@ export function callerProvider(): Record<string, unknown> {
       return jp.holidaysInYear(year).map((h) => ({
         date: h.date,
         name: h.name,
-        nameEn: h.nameEn,
         kind: h.kind,
         confirmed: h.confirmed,
         key: h.key ?? "k",
-        names: { en: h.nameEn },
+        names: h.names,
       }));
     },
-  };
+  }) as unknown as Record<string, unknown>;
 }
 
 /** A date input whose fields are getters of its prototype (the form of a real Temporal value) */
@@ -413,13 +426,12 @@ const holidayItems = (): Record<string, unknown>[] => [
   {
     date: "2026-11-22",
     name: "x",
-    nameEn: "x",
     kind: "public",
     confirmed: true,
     key: "x",
     names: { fr: "x" },
   },
-  { date: "2026-11-29", name: "y", nameEn: "y", kind: "public", confirmed: false },
+  { date: "2026-11-29", name: "y", kind: "public", confirmed: false },
 ];
 
 /**
@@ -510,9 +522,8 @@ export const RICH_SAMPLES: Readonly<Record<string, readonly (() => unknown[])[]>
       {
         directions: { 0: "next", 6: "previous" },
         kind: "substitute",
-        renameSubstitute: (h: { name: string; nameEn: string }) => ({
+        renameSubstitute: (h: { name: string }) => ({
           name: `${h.name}（振替）`,
-          nameEn: `${h.nameEn} (substitute)`,
         }),
         originalPolicy: "keep",
       },

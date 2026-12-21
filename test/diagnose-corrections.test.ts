@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createCalendar, type CalendarOptions, type HolidayProvider } from "../src/index.ts";
-import { SHORT_PROVIDER } from "./support/provider.ts";
+import { SHORT_PROVIDER, testProvider } from "./support/provider.ts";
 import { diagnoseCalendar } from "../src/diagnose/index.ts";
 import { sg } from "../src/sg/index.ts";
 
@@ -204,7 +204,7 @@ test("0.32.10 C3: redundant の調べた年は実際に比べた日を含み、�
 });
 
 /** A provider whose supported years reach beyond the diagnostic range, with New Year's Day only */
-const WIDE_PROVIDER: HolidayProvider<string> = {
+const WIDE_PROVIDER: HolidayProvider<string> = testProvider({
   id: "WIDE",
   timeZone: "UTC",
   supportedYears: { from: 1950, to: 2110 },
@@ -213,13 +213,12 @@ const WIDE_PROVIDER: HolidayProvider<string> = {
     {
       date: `${year}-01-01`,
       name: "New Year",
-      nameEn: "New Year",
       kind: "regular",
       key: "new-year",
       confirmed: true,
     },
   ],
-};
+});
 
 test("0.32.10 C3: 祝日に従う規則の never-matches は、提供元の対応年が診断の範囲の外にもあるとき、調べた年を添える", () => {
   const rule = { holiday: true, months: [2] };

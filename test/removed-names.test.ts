@@ -26,7 +26,7 @@ const WEEK = ["c", "o", "o", "o", "o", "o", "c"] as const;
 const calendar = createCalendar({ closedWeekdays: [0, 6] });
 const other = createCalendar({ closedWeekdays: [0] });
 const schedule = createSchedule({ weekdayValues: WEEK });
-const holidays = [{ date: "2026-01-04", name: "N", nameEn: "N", kind: "k", confirmed: true }];
+const holidays = [{ date: "2026-01-04", name: "N", kind: "k", confirmed: true }];
 
 /** The code of the error thrown by the call ("ok" when it does not throw) */
 const codeOf = (call: () => unknown): string => {
@@ -155,16 +155,14 @@ test('旧名の値: holidayPolicy の "weekday" は値の誤り（C-1）', () =>
   );
 });
 
-test('kinds の "national": ID が "JP" の提供元を含む設定で invalid-option、含まない設定では普通の種別（C-2）', () => {
+test('kinds の "national": どの提供元でも普通の種別（0.36.0 から。0.35.x は ID が "JP" の提供元を含む設定で invalid-option）', () => {
   const rule = { holiday: true, kinds: ["national"] } as never;
-  for (const holidayProvider of [jp, [jp, england]])
-    assert.throws(
-      () => createCalendar({ holidayProvider, timeZone: "UTC", closedRecurringRules: [rule] }),
-      {
-        code: "invalid-option",
-        message:
-          /closedRecurringRules\[0\]\.kinds\[0\]: the provider with ID "JP" has no holiday of kind "national"/,
-      },
+  for (const holidayProvider of [jp, [jp, england], england])
+    assert.equal(
+      codeOf(() =>
+        createCalendar({ holidayProvider, timeZone: "UTC", closedRecurringRules: [rule] }),
+      ),
+      "ok",
     );
   assert.equal(
     codeOf(() =>
@@ -174,10 +172,6 @@ test('kinds の "national": ID が "JP" の提供元を含む設定で invalid-o
         recurringRules: [{ ...(rule as object), value: "h" } as never],
       }),
     ),
-    "invalid-option",
-  );
-  assert.equal(
-    codeOf(() => createCalendar({ holidayProvider: england, closedRecurringRules: [rule] })),
     "ok",
   );
   // The migration function rewrites it for options with only the Japanese provider
@@ -193,7 +187,18 @@ test("非推奨の API: 公開の名前・メソッド・返す項目・診断�
   };
   absent(
     jpModule,
-    ["toJapanDate", "toJapanDateTime", "dataVersion", "confirmedThrough", "getHoliday"],
+    [
+      "toJapanDate",
+      "toJapanDateTime",
+      "dataVersion",
+      "confirmedThrough",
+      "getHoliday",
+      // 0.36.0: use a calendar made with jp
+      "isHoliday",
+      "holidayOn",
+      "holidaysInYear",
+      "holidaysBetween",
+    ],
     "jp",
   );
   absent(ukModule, ["dataVersion", "confirmedThrough"], "uk");

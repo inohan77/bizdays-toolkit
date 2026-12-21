@@ -8,6 +8,7 @@ import { diagnoseCalendar } from "../src/diagnose/index.ts";
 import { jp } from "../src/jp/index.ts";
 import { sg } from "../src/sg/index.ts";
 import { flagEnv } from "./support/env.ts";
+import { testProvider } from "./support/provider.ts";
 
 /** Every random setting is checked (DIAGNOSE_ENDS_FULL=1; the diagnose-ends job of CI) */
 const FULL = flagEnv("DIAGNOSE_ENDS_FULL");
@@ -173,13 +174,13 @@ test("規則だけで営業日がない設定の文: 判定できる範囲の年
   const e = { closedRecurringRules: [everyDayTo("2099-12-31")] };
   assert.match(nbd(e)!, /^No day of 1955-2099 is a business day/);
   assert.equal(createCalendar(e).isBusinessDay("2100-01-01"), true);
-  const oneYear: HolidayProvider<string> = {
+  const oneYear: HolidayProvider<string> = testProvider({
     id: "Y",
     timeZone: "UTC",
     supportedYears: { from: 2020, to: 2020 },
     dataVersion: "1",
     holidaysInYear: () => [],
-  } as never;
+  }) as never;
   assert.equal(
     nbd({ holidayProvider: oneYear, closedWeekdays: [0, 1, 2, 3, 4, 5, 6] }),
     "No day of 2020 is a business day with these options (checked 2020); a search for a business day finds none in 2020",

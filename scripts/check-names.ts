@@ -733,6 +733,15 @@ const retBoolean = (s: Sig): boolean =>
   s.ret !== undefined &&
   (ts.isTypePredicateNode(s.ret) || retIs(s, (n) => n.kind === ts.SyntaxKind.BooleanKeyword));
 const retName = (s: Sig): string[] => (s.ret ? baseNames(s.ret) : []);
+/**
+ * The element types of the list a with… function returns for its first parameter: the element types of the parameter,
+ * with a type named …Input (a form the library accepts) as the type it returns (HolidayInput -> Holiday; etc/naming.md,
+ * N2 and the row input of the glossary)
+ */
+const returnedForms = (p0: ts.TypeNode): string[] =>
+  baseNames(p0).map((t) =>
+    t.endsWith("Input") && t !== "Input" ? t.slice(0, -"Input".length) : t,
+  );
 const retDateString = (s: Sig): boolean =>
   retName(s).length === 1 && retName(s)[0] === "DateString";
 const paramNames = (s: Sig): string[] =>
@@ -807,9 +816,9 @@ for (const s of sigs) {
       p0 &&
       retArray(s) &&
       shapeOf(p0) === "collection" &&
-      baseNames(p0).join() === retName(s).join()
+      returnedForms(p0).join() === retName(s).join()
     ))
-      bad("with… なのに第 1 引数と同じ要素の一覧を返さない");
+      bad("with… なのに第 1 引数の要素の一覧を返さない");
   }
   if (!patterned && firstWord && (firstWord.pos === "動詞" || firstWord.pos === "前置詞"))
     bad(
@@ -845,10 +854,10 @@ for (const s of sigs) {
     p0 &&
     retArray(s) &&
     shapeOf(p0) === "collection" &&
-    baseNames(p0).join() === retName(s).join() &&
+    returnedForms(p0).join() === retName(s).join() &&
     !isWith
   )
-    bad("第 1 引数と同じ要素の一覧を返すのに with… でない");
+    bad("第 1 引数の要素の一覧を返すのに with… でない");
 }
 
 // ---------------------------------------------------------------------------

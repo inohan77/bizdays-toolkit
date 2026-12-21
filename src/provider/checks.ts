@@ -1,18 +1,25 @@
 // Argument checks of the helpers for building holiday providers (src/provider/index.ts). They are in a module
 // of their own so that unit tests can import them: a function exported from an entry file is public at run time.
 
+import { MAX_YEAR, MIN_YEAR } from "../core/constants.ts";
 import { isValidDate, parseDate, type Weekday } from "../core/date.ts";
 import {
   copyArray,
   notOptionsValue,
   readKeys,
   readKnown,
+  readOwnKeys,
   reportUnknownKeys,
 } from "../core/boundary.ts";
 import { describeValue, IssueCollector, rangeError } from "../core/errors.ts";
 import { copyNames } from "../core/names.ts";
 import { isOptionsObject } from "../core/options.ts";
-import { HOLIDAY_KEY_PATTERN, HOLIDAY_KEYS, type Holiday } from "../core/types.ts";
+import {
+  HOLIDAY_KEY_PATTERN,
+  HOLIDAY_KEYS,
+  type Holiday,
+  type HolidayInput,
+} from "../core/types.ts";
 import type { SubstituteDirection } from "./index.ts";
 
 /**
@@ -21,7 +28,7 @@ import type { SubstituteDirection } from "./index.ts";
  * @internal
  */
 export function checkYear(year: unknown): asserts year is number {
-  if (!Number.isInteger(year) || (year as number) < 1000 || (year as number) > 9999) {
+  if (!Number.isInteger(year) || (year as number) < MIN_YEAR || (year as number) > MAX_YEAR) {
     throw rangeError(
       "invalid-argument",
       `year must be an integer from 1000 to 9999: ${describeValue(year)}`,
@@ -45,10 +52,13 @@ export function checkMonth(month: unknown): asserts month is number {
 
 /** @internal The holidays given to {@link withSubstituteDays}, checked */
 export interface CheckedHolidays<Kind extends string> {
-  /** The values read once and checked, as copies in the given order (`names` is a frozen copy) */
+  /**
+   * The values read once and checked, as copies in the given order, with the six properties of Holiday (`names` a
+   * frozen copy; `names` and `key` undefined when absent)
+   */
   readonly copies: readonly Holiday<Kind>[];
   /** Copy → the object as given (passed to `renameSubstitute`. Not read again) */
-  readonly given: ReadonlyMap<Holiday<Kind>, Holiday<Kind>>;
+  readonly given: ReadonlyMap<Holiday<Kind>, HolidayInput<Kind>>;
 }
 
 /**
@@ -58,7 +68,7 @@ export interface CheckedHolidays<Kind extends string> {
  * @returns The copies in the given order, and the object each copy was read from.
  * @throws RangeError `invalid-argument` when it is not an array, its `length` is not a non-negative integer or is
  *   over the limit, an item is not an object or has an unknown key, the items span several years, a date repeats, or
- *   name, nameEn, kind, confirmed, key or names is invalid; `invalid-date` for an invalid date.
+ *   name, kind, confirmed, key or names is invalid; `invalid-date` for an invalid date.
  * @see decisions.md #26
  * @internal
  */
@@ -72,7 +82,7 @@ export function checkHolidays<Kind extends string>(holidays: unknown): CheckedHo
   let year: number | undefined;
   const seen = new Set<string>();
   const copies: Holiday<Kind>[] = [];
-  const given = new Map<Holiday<Kind>, Holiday<Kind>>();
+  const given = new Map<Holiday<Kind>, HolidayInput<Kind>>();
   // A hole in an array is checked as one entry too
   list!.forEach((h: unknown, i) => {
     if (typeof h !== "object" || h === null) {
@@ -80,7 +90,7 @@ export function checkHolidays<Kind extends string>(holidays: unknown): CheckedHo
     }
     reportUnknownKeys(c, `holidays[${i}]`, h, HOLIDAY_KEYS, "invalid-argument");
     c.throwFirstError();
-    const { date, name, nameEn, kind, confirmed, key, names } = readKeys(h, HOLIDAY_KEYS);
+    const { date, name, kind, confirmed, key, names } = readOwnKeys(h, HOLIDAY_KEYS);
     if (!isValidDate(date)) {
       throw rangeError("invalid-date", `holidays[${i}] has an invalid date ${describeValue(date)}`);
     }
@@ -96,10 +106,10 @@ export function checkHolidays<Kind extends string>(holidays: unknown): CheckedHo
     if (seen.has(date))
       throw rangeError("invalid-argument", `holidays has a duplicate date ${date}`);
     seen.add(date);
-    if (typeof name !== "string" || typeof nameEn !== "string" || typeof kind !== "string") {
+    if (typeof name !== "string" || typeof kind !== "string") {
       throw rangeError(
         "invalid-argument",
-        `holidays[${i}] (${date}) must have string name, nameEn and kind`,
+        `holidays[${i}] (${date}) must have string name and kind`,
       );
     }
     if (typeof confirmed !== "boolean") {
@@ -115,17 +125,17 @@ export function checkHolidays<Kind extends string>(holidays: unknown): CheckedHo
     const copied = names === undefined ? undefined : copyNames(names);
     if (typeof copied === "string")
       throw rangeError("invalid-argument", `holidays[${i}] (${date}) names: ${copied}`);
+    // Every property is the copy's own (decisions.md #24)
     const copy: Holiday<Kind> = {
       date,
       name,
-      nameEn,
-      ...(copied === undefined ? {} : { names: copied }),
+      names: copied,
       kind: kind as Kind,
       confirmed,
-      ...(key === undefined ? {} : { key }),
+      key: key as string | undefined,
     };
     copies.push(copy);
-    given.set(copy, h as Holiday<Kind>);
+    given.set(copy, h as HolidayInput<Kind>);
   });
   return { copies, given };
 }
@@ -133,9 +143,9 @@ export function checkHolidays<Kind extends string>(holidays: unknown): CheckedHo
 export interface CheckedOptions<Kind extends string> {
   readonly directions: Readonly<Partial<Record<Weekday, SubstituteDirection>>>;
   readonly kind: Kind;
-  readonly renameSubstitute?: (holiday: Holiday<Kind>) => {
+  readonly renameSubstitute?: (holiday: HolidayInput<Kind>) => {
     readonly name: string;
-    readonly nameEn: string;
+    readonly names?: Readonly<Record<string, string>> | undefined;
   };
   readonly originalPolicy?: "keep" | "drop";
 }
@@ -156,7 +166,9 @@ export function checkOptions<Kind extends string>(options: unknown): CheckedOpti
     throw rangeError("invalid-argument", "options must be an object");
   }
   const c = new IssueCollector();
-  notOptionsValue(c, options, "options", "invalid-argument");
+  // A value whose error is recorded is not read further (decisions.md #6): a provider, a calendar or a schedule given
+  // as the options stops before its known keys are read
+  if (notOptionsValue(c, options, "options", "invalid-argument")) c.throwFirstError();
   const o = readKnown(c, "options", options, SUBSTITUTE_OPTION_KEYS, "invalid-argument");
   c.throwFirstError();
   const { directions: rules, kind, renameSubstitute: name, originalPolicy: original } = o;
@@ -201,7 +213,7 @@ export function checkOptions<Kind extends string>(options: unknown): CheckedOpti
   if (name !== undefined && typeof name !== "function") {
     throw rangeError(
       "invalid-argument",
-      "options.renameSubstitute must be a function (holiday) => { name, nameEn }",
+      "options.renameSubstitute must be a function (holiday) => { name, names? }",
     );
   }
   if (original !== undefined && original !== "keep" && original !== "drop") {
@@ -215,4 +227,4 @@ export const SUBSTITUTE_OPTION_KEYS = ["directions", "kind", "renameSubstitute",
 /** Known keys of `directions` (the weekdays) */
 const WEEKDAY_KEYS = ["0", "1", "2", "3", "4", "5", "6"];
 /** @internal Known keys of the result of renameSubstitute */
-export const RENAMED_HOLIDAY_KEYS = ["name", "nameEn"];
+export const RENAMED_HOLIDAY_KEYS = ["name", "names"];

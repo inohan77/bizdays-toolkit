@@ -37,6 +37,12 @@ jobs:
             echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${version}" >&2
             exit 1
           fi
+          # タグを付けたコミットが main から届くこと（main にないコミットからは公開しない。0.36.0 から）
+          tagged="$(git rev-parse --verify --end-of-options "${GITHUB_REF_NAME}^{commit}")"
+          if ! git merge-base --is-ancestor "${tagged}" origin/main; then
+            echo "::error::Tag ${GITHUB_REF_NAME} (${tagged}) is not a commit of main" >&2
+            exit 1
+          fi
           if grep -n "OWNER" package.json CHANGELOG.md; then
             echo "::error::Replace OWNER with the GitHub account name before releasing" >&2
             exit 1
@@ -45,7 +51,9 @@ jobs:
             echo "::error::${name}@${version} is already published on npm" >&2
             exit 1
           fi
-          heading="$(grep -m1 -E "^## \[${version}\]" CHANGELOG.md || true)"
+          # バージョンの . は正規表現の任意の 1 文字なので逃がす（0.36.0 から。0.36.0 の見出しが 0x36x0 にも当たらないように）
+          version_re="${version//./\\.}"
+          heading="$(grep -m1 -E "^## \[${version_re}\]" CHANGELOG.md || true)"
           changelog_date="$(printf '%s' "${heading}" | sed -nE 's/^## \[[^]]+\] - ([0-9]{4}-[0-9]{2}-[0-9]{2})$/\1/p')"
           commit_date="$(TZ=Asia/Tokyo git log -1 --format=%cd --date=format-local:%Y-%m-%d)"
           today="$(TZ=Asia/Tokyo date +%F)"

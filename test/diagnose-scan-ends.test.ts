@@ -2,7 +2,7 @@
  * The ends of the days the diagnostics examine for a rule (decisions.md #31): a rule with an effective period limited
  * on one side is examined for one cycle from that side, and, without a provider, a rule without an effective period
  * for one cycle from 2001-01-01. A rule whose only matching day in the cycle is the first or the last day of that cycle still matches
- * (T6 of docs/development-log.md, 0.32.10)
+ * (docs/development-log.md, 0.32.10)
  */
 
 import assert from "node:assert/strict";
@@ -16,7 +16,7 @@ const codes = (o: Obj): string[] =>
 /** The 5th Monday of February: in the diagnostic range on 1960-02-29, 1988-02-29, 2016-02-29, 2044-02-29 and 2072-02-29 */
 const FIFTH_MONDAY = { weekday: 1, nth: 5, months: [2] } as Record<string, unknown>;
 
-test("T6: 28 年に 1 回だけ当たる規則は、当たる日の翌日からの effectiveFrom・当たる日の前の日までの effectiveTo でも never-matches にならない", () => {
+test("28 年に 1 回だけ当たる規則は、当たる日の翌日からの effectiveFrom・当たる日の前の日までの effectiveTo でも never-matches にならない", () => {
   const calendar = createCalendar({
     closedWeekdays: [],
     closedRecurringRules: [FIFTH_MONDAY],
@@ -45,7 +45,7 @@ test("T6: 28 年に 1 回だけ当たる規則は、当たる日の翌日から�
   );
 });
 
-test("T6: 周期の最後の日（2028-12-31）・最初の日（2001-01-01）だけに当たる cycle の規則は、never-matches にならない", () => {
+test("周期の最後の日（2028-12-31）・最初の日（2001-01-01）だけに当たる cycle の規則は、never-matches にならない", () => {
   for (const anchor of ["2028-12-31", "2001-01-01"]) {
     const o = {
       closedWeekdays: [],

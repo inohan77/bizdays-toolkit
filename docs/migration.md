@@ -8,6 +8,91 @@
 
 今は、削除する予定の API はありません。1.0.0 で削除する予定だった非推奨の API と設定の旧名は、0.35.0 で削除しました（0.35.0 の節）。
 
+## 0.36.0
+
+英語の手順は CHANGELOG の 0.36.0 の Migration にあります（同じ内容）。このバージョンには破壊的変更があります。作業が要るのは、次のいずれかに当たる場合です。祝日のデータ（日付・名前・種別・確定・識別子）は変わりません。
+
+- **`bizdays-toolkit/jp` の `isHoliday`・`holidayOn`・`holidaysInYear`・`holidaysBetween` を使っている**: カレンダーを 1 回作り、同じ名前のメソッドを呼びます。対応年（1955〜2099 年）のすべての日で、`isHoliday` の結果は同じで、`holidayOn`・`holidaysInYear`・`holidaysBetween` は同じ日に同じ祝日を返します（祝日の形は、このバージョンの新しい形です。6 つのキーを持ち、`nameEn` はありません）。カレンダーは呼ぶたびに作らず、モジュールの頭などで 1 回だけ作ります
+- **祝日の `nameEn` を読んでいる**: 日本とフランスの提供元では `names?.en` を読みます。どの提供元でも英語の名前が欲しいときは、提供元の `language` が `"en"` なら `name`、違えば `names?.en` を読みます
+- **祝日の提供元を自分で書いている**: `language`（`name` の言葉。BCP 47 の言語のタグの正規の形）を足し、`nameEn` を `names: { en: … }` に移します（`language` が英語なら書きません）。`withSubstituteDays` の `renameSubstitute` は `{ name }` か `{ name, names }` を返します。`createHolidayProvider` で作ると、祝日が確かめられ、年ごとに覚えられます（オブジェクトで書いた提供元も、今までどおり使えます）。祝日のキーは、祝日の自分の項目として書きます（プロトタイプの項目と、数えられない項目は読みません）
+- **テストで、祝日を `names`・`key` のないオブジェクトと深く比べている。`"key" in holiday` を確かめている**: 期待の値に `names: undefined`・`key: undefined` を足すか、要る項目だけを比べます。返す祝日は、6 つのキー（`date`・`name`・`names`・`kind`・`confirmed`・`key`）をいつも持ちます。値が `undefined` のキーは `JSON.stringify` に出ないので、`names`・`key` が `undefined` でも JSON の文字列は増えません（日本とフランスの祝日は、`nameEn` が `names.en` に移るので、JSON の文字列が変わります）
+- **ID `"JP"` の提供元を含む設定の `kinds` に `"national"` がある**: 例外は出なくなり、どの祝日にも当たらない種別になります（診断は `never-matches`）。今までどおり書き換えます（`"regular"`。ほかの提供元と合わせた設定では、日本の祝日の `keys`）。書き換えた後に、診断が `never-matches` を返さないことを確かめます
+
+| 0.35.x の書き方                                                    | 0.36.0 の書き方                                                                        |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `import { isHoliday } from "bizdays-toolkit/jp"; isHoliday(date)`  | `const japan = createCalendar({ holidayProvider: jp }); japan.isHoliday(date)`         |
+| `holidayOn(date)`・`holidaysInYear(year)`・`holidaysBetween(a, b)` | `japan.holidayOn(date)`・`japan.holidaysInYear(year)`・`japan.holidaysBetween(a, b)`   |
+| `holiday.nameEn`                                                   | `holiday.names?.en`（日本・フランス）。英語が主な言葉の提供元では `holiday.name`       |
+| 提供元の `{ id, timeZone, supportedYears, … }`                     | `createHolidayProvider({ id, timeZone, language, supportedYears, … })`                 |
+| 祝日の `{ name: "Noël", nameEn: "Christmas Day", … }`              | `{ name: "Noël", names: { en: "Christmas Day" }, … }`（提供元の `language` は `"fr"`） |
+| `renameSubstitute: (h) => ({ name: …, nameEn: … })`                | `renameSubstitute: (h) => ({ name: … })`（ほかの言葉の名前を変えるなら `names` も）    |
+
+日本の 4 つの関数の書き換え:
+
+```ts
+import { createCalendar } from "bizdays-toolkit";
+import { jp } from "bizdays-toolkit/jp";
+
+// 0.35.x: import { holidayOn, isHoliday } from "bizdays-toolkit/jp";
+const japan = createCalendar({ holidayProvider: jp }); // 作るのは 1 回だけ
+japan.isHoliday("2026-11-23"); // true
+japan.holidayOn("2026-11-23")?.name; // "勤労感謝の日"
+japan.holidaysBetween("2026-05-03", "2026-05-06").length; // 4
+```
+
+英語の名前の読み方（`nameEn` の代わり）:
+
+```ts
+import { createCalendar, type Holiday, type HolidayProvider } from "bizdays-toolkit";
+import { jp } from "bizdays-toolkit/jp";
+import { england } from "bizdays-toolkit/uk";
+
+// 0.35.x: holiday.nameEn
+const englishName = (provider: HolidayProvider, holiday: Holiday): string | undefined =>
+  provider.language === "en" ? holiday.name : holiday.names?.en;
+englishName(jp, createCalendar({ holidayProvider: jp }).holidayOn("2026-01-01")!); // "New Year's Day"
+englishName(england, createCalendar({ holidayProvider: england }).holidayOn("2026-01-01")!); // "New Year’s Day"
+```
+
+自分で書いた提供元の書き換え:
+
+```ts
+import { createCalendar } from "bizdays-toolkit";
+import { createHolidayProvider, withSubstituteDays } from "bizdays-toolkit/provider";
+
+// 0.35.x: const myCountry: HolidayProvider = { id: "XX", …, holidaysInYear: (year) => [{ …, name: "Noël", nameEn: "Christmas Day" }] };
+const myCountry = createHolidayProvider({
+  id: "XX",
+  timeZone: "Europe/Paris",
+  language: "fr",
+  supportedYears: { from: 2000, to: 2100 },
+  dataVersion: "2026-10",
+  holidaysInYear: (year) =>
+    withSubstituteDays(
+      [
+        {
+          date: `${year}-12-25`,
+          name: "Noël",
+          names: { en: "Christmas Day" },
+          kind: "public",
+          confirmed: true,
+        },
+      ],
+      // 0.35.x: renameSubstitute: (h) => ({ name: `${h.name} (observé)`, nameEn: `${h.nameEn} (observed)` })
+      {
+        directions: { 0: "next" },
+        kind: "substitute",
+        renameSubstitute: (h) => ({
+          name: `${h.name} (observé)`,
+          names: { en: `${h.names?.en ?? h.name} (observed)` },
+        }),
+      },
+    ),
+});
+createCalendar({ holidayProvider: myCountry }).holidayOn("2033-12-26");
+// { date: "2033-12-26", name: "Noël (observé)", names: { en: "Christmas Day (observed)" }, kind: "substitute", confirmed: true, key: undefined }
+```
+
 ## 0.35.0
 
 英語の手順は CHANGELOG の 0.35.0 の Migration にあります（同じ内容）。このバージョンには破壊的変更があります。作業が要るのは、次のいずれかに当たる場合です。

@@ -21,7 +21,6 @@ const invalidArgument = { name: "RangeError", code: "invalid-argument" };
 const holiday = (date: string, more: Record<string, unknown> = {}) => ({
   date,
   name: `N ${date}`,
-  nameEn: `E ${date}`,
   kind: "regular",
   confirmed: true,
   ...more,
@@ -48,7 +47,7 @@ describe("checkMonth", () => {
 });
 
 describe("checkHolidays", () => {
-  test("returns copies of the checked values in the given order, and the object each was read from", () => {
+  test("returns copies of the checked values in the given order (the six properties, names and key undefined when absent), and the object each was read from", () => {
     const list = [
       holiday("2026-12-25"),
       holiday("2026-01-01", { key: "new-year", names: { ja: "元日" } }),
@@ -58,7 +57,15 @@ describe("checkHolidays", () => {
     copies.forEach((copy, i) => {
       assert.equal(given.get(copy), list[i]);
       assert.notEqual(copy, list[i]);
-      assert.deepEqual(copy, list[i]);
+      assert.deepEqual(Reflect.ownKeys(copy), [
+        "date",
+        "name",
+        "names",
+        "kind",
+        "confirmed",
+        "key",
+      ]);
+      assert.deepEqual(copy, { names: undefined, key: undefined, ...list[i] });
     });
     assert.notEqual(copies[1]!.names, (list[1] as { names?: unknown }).names);
     assert.equal(Object.isFrozen(copies[1]!.names), true);
@@ -70,7 +77,6 @@ describe("checkHolidays", () => {
     const second: Record<string, unknown> = {
       date: "2026-05-10",
       name: 1,
-      nameEn: 1,
       kind: 1,
       confirmed: 1,
       key: 1,
@@ -89,7 +95,7 @@ describe("checkHolidays", () => {
       ),
     );
     const { copies } = checkHolidays([changing]);
-    assert.deepEqual(copies[0], given);
+    assert.deepEqual(copies[0], { ...given });
     assert.deepEqual(
       [...reads.values()],
       Object.keys(given).map(() => 1),
@@ -127,8 +133,8 @@ describe("checkHolidays", () => {
       invalidArgument,
     );
   });
-  test("invalid-argument when name, nameEn or kind is not a string", () => {
-    for (const more of [{ name: 1 }, { nameEn: undefined }, { kind: null }])
+  test("invalid-argument when name or kind is not a string, and for nameEn (an unknown key)", () => {
+    for (const more of [{ name: 1 }, { kind: null }, { nameEn: "E" }])
       assert.throws(() => checkHolidays([holiday("2026-01-01", more)]), invalidArgument);
   });
   test("invalid-argument when confirmed is not a boolean", () => {
@@ -147,7 +153,7 @@ describe("checkHolidays", () => {
 
 describe("checkOptions", () => {
   test("returns the options with directions reduced to the weekdays that have a direction", () => {
-    const rename = () => ({ name: "n", nameEn: "e" });
+    const rename = () => ({ name: "n", names: { en: "e" } });
     const checked = checkOptions({
       directions: { 0: "next", 6: "previous", 3: undefined },
       kind: "substitute",
@@ -165,6 +171,17 @@ describe("checkOptions", () => {
   test("invalid-argument when options is not a plain object", () => {
     for (const options of [null, undefined, [], "x", new Map()])
       assert.throws(() => checkOptions(options), invalidArgument);
+  });
+  test("a holiday provider, a calendar or a schedule as options stops before the known keys are read (0.36.0; decisions.md #6)", () => {
+    const read: string[] = [];
+    const options = { holidaysInYear: () => [] };
+    for (const key of ["directions", "kind", "renameSubstitute", "originalPolicy"])
+      Object.defineProperty(options, key, { get: () => read.push(key), enumerable: true });
+    assert.throws(() => checkOptions(options), {
+      ...invalidArgument,
+      message: /cannot be the options/,
+    });
+    assert.deepEqual(read, []);
   });
   test("invalid-argument when directions is not a plain object", () => {
     for (const directions of [undefined, null, [], new Map(), "next"])
@@ -342,14 +359,13 @@ describe("withSubstituteDays", () => {
     assert.deepEqual(out[1], {
       date: "2026-05-04",
       name: original.name,
-      nameEn: original.nameEn,
       names: { ja: "名" },
       kind: "s",
       confirmed: false,
       key: "k",
     });
   });
-  test("renameSubstitute gives the name of the substitute; names are still inherited", () => {
+  test("renameSubstitute gives the name of the substitute; names not returned are inherited", () => {
     const original = holiday("2026-05-03", { names: { ja: "名" } });
     const seen: unknown[] = [];
     const out = withSubstituteDays([original], {
@@ -357,13 +373,23 @@ describe("withSubstituteDays", () => {
       kind: "s",
       renameSubstitute: (h) => {
         seen.push(h);
-        return { name: "振替休日", nameEn: "Substitute Holiday" };
+        return { name: "Substitute Holiday" };
       },
     });
-    assert.equal(out[1]!.name, "振替休日");
-    assert.equal(out[1]!.nameEn, "Substitute Holiday");
+    assert.equal(out[1]!.name, "Substitute Holiday");
     assert.deepEqual(out[1]!.names, { ja: "名" });
     assert.deepEqual(seen, [original]);
+  });
+  test("names returned by renameSubstitute replace the holiday's, as a frozen copy", () => {
+    const names = { en: "Substitute Holiday" };
+    const out = withSubstituteDays([holiday("2026-05-03", { names: { en: "N" } })], {
+      directions: { 0: "next" },
+      kind: "s",
+      renameSubstitute: () => ({ name: "振替休日", names }),
+    });
+    assert.deepEqual([out[1]!.name, out[1]!.names], ["振替休日", names]);
+    assert.notEqual(out[1]!.names, names);
+    assert.ok(Object.isFrozen(out[1]!.names));
   });
   test("originalPolicy drop returns only the substitute of a moved holiday", () => {
     const out = withSubstituteDays([holiday("2026-05-03"), holiday("2026-05-05")], {
@@ -379,7 +405,7 @@ describe("withSubstituteDays", () => {
     });
     assert.deepEqual(dates(kept), ["2026-05-03 regular", "2026-05-04 s"]);
   });
-  test("the result is a frozen array of frozen copies with only the contract's properties, sorted by date", () => {
+  test("the result is a frozen array of frozen copies with the six properties as their own, sorted by date", () => {
     const names = { ja: "名" };
     const input = [holiday("2026-12-25"), holiday("2026-01-01", { names })];
     const out = withSubstituteDays(input, { directions: {}, kind: "s" });
@@ -394,8 +420,15 @@ describe("withSubstituteDays", () => {
     );
     assert.notEqual(out[0]!.names, names);
     assert.ok(Object.isFrozen(out[0]!.names));
-    assert.equal("names" in out[1]!, false);
-    assert.equal("key" in out[1]!, false);
+    assert.deepEqual(Reflect.ownKeys(out[1]!), [
+      "date",
+      "name",
+      "names",
+      "kind",
+      "confirmed",
+      "key",
+    ]);
+    assert.deepEqual([out[1]!.names, out[1]!.key], [undefined, undefined]);
     assert.equal(Object.isFrozen(input), false);
   });
   test("a substitute can fall in the adjacent year", () => {
@@ -428,7 +461,16 @@ describe("withSubstituteDays", () => {
     assert.throws(() => withSubstituteDays([], { directions: {}, kind: "" }), invalidArgument);
   });
   test("invalid-argument for an invalid result of renameSubstitute", () => {
-    for (const result of [null, undefined, "name", { name: "n" }, { name: 1, nameEn: "e" }])
+    for (const result of [
+      null,
+      undefined,
+      "name",
+      {},
+      { name: 1 },
+      { names: { en: "e" } },
+      { name: "n", names: { EN: "e" } },
+      { name: "n", names: "e" },
+    ])
       assert.throws(
         () =>
           withSubstituteDays([holiday("2026-05-03")], {
@@ -438,6 +480,24 @@ describe("withSubstituteDays", () => {
           }),
         invalidArgument,
       );
+  });
+  test("the message of an invalid result shows only what was read: a value as it is, an array, the own keys of an object without name, or the name read (0.36.0; decisions.md #6)", () => {
+    const message = (result: unknown): string => {
+      try {
+        withSubstituteDays([holiday("2026-05-03")], {
+          directions: { 0: "next" },
+          kind: "s",
+          renameSubstitute: () => result as never,
+        });
+      } catch (error) {
+        return (error as Error).message.replace(/^.*\(for 2026-05-03\): /, "");
+      }
+      return "";
+    };
+    assert.equal(message("x"), '"x"');
+    assert.equal(message(["x"]), "an array");
+    assert.equal(message({ names: { en: "e" } }), 'an object without name (its keys: ["names"])');
+    assert.equal(message({ name: 1 }), '{"name":1}');
   });
   test("out-of-range when a substitute falls outside the years 1000-9999", () => {
     // 9999-12-31 is a Friday

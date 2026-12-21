@@ -11,7 +11,8 @@ import {
 import { jp } from "../src/jp/index.ts";
 import { england, northernIreland, scotland, wales } from "../src/uk/index.ts";
 import { sg } from "../src/sg/index.ts";
-import type { Holiday, HolidayProvider } from "../src/index.ts";
+import type { Holiday, HolidayInput, HolidayProvider } from "../src/index.ts";
+import { testProvider } from "./support/provider.ts";
 
 test("provider: 第 n 何曜日（1〜5 と -1）", () => {
   assert.equal(
@@ -91,16 +92,15 @@ test("provider: 入力の誤りは code 付きの例外", () => {
 });
 
 test("provider: 提供元を書く例（米国の連邦祝日の一部）がカレンダーで使える", () => {
-  const us: HolidayProvider<"federal"> = {
+  const us: HolidayProvider<"federal"> = testProvider({
     id: "US-EXAMPLE",
     timeZone: "America/New_York",
     supportedYears: { from: 2000, to: 2099 },
     dataVersion: "example",
-    holidaysInYear(year): readonly Holiday<"federal">[] {
-      const h = (date: string, name: string): Holiday<"federal"> => ({
+    holidaysInYear(year): readonly HolidayInput<"federal">[] {
+      const h = (date: string, name: string): HolidayInput<"federal"> => ({
         date,
         name,
-        nameEn: name,
         kind: "federal",
         confirmed: true,
       });
@@ -110,7 +110,7 @@ test("provider: 提供元を書く例（米国の連邦祝日の一部）がカ�
         h(nthWeekdayOfMonth(year, 11, 4, 4), "Thanksgiving Day"),
       ];
     },
-  };
+  });
   const calendar = createCalendar({ holidayProvider: us, closedWeekdays: [0, 6] });
   assert.equal(calendar.isHoliday("2026-11-26"), true);
   assert.equal(calendar.addBusinessDays("2026-11-25", 1), "2026-11-27");
@@ -123,8 +123,8 @@ test("provider: withSubstituteDays が返す配列と、入力のまま返す祝
   // The returned array, the holidays returned as given and the substitute days are all frozen (decisions.md #4).
   // A holiday returned as given is also another object than the input
   const input = [
-    { date: "2026-01-04", name: "X", nameEn: "X", kind: "regular", confirmed: true },
-    { date: "2026-01-07", name: "Y", nameEn: "Y", kind: "regular", confirmed: true },
+    { date: "2026-01-04", name: "X", kind: "regular", confirmed: true },
+    { date: "2026-01-07", name: "Y", kind: "regular", confirmed: true },
   ] as const;
   const result = withSubstituteDays([...input], { directions: { 0: "next" }, kind: "substitute" });
   assert.deepEqual(
@@ -144,7 +144,7 @@ test("provider: withSubstituteDays は日本の振替休日（2007 年以降の�
     const result = withSubstituteDays(base, {
       directions: { 0: "next" },
       kind: "substitute",
-      renameSubstitute: () => ({ name: "振替休日", nameEn: "Substitute Holiday" }),
+      renameSubstitute: () => ({ name: "振替休日" }),
     });
     assert.deepEqual(
       result.map(label),
@@ -216,7 +216,6 @@ test("provider: withSubstituteDays は英国の振替（土日に当たる固定
       {
         date: "2021-12-25",
         name: "Christmas Day",
-        nameEn: "Christmas Day",
         names: { cy: "Dydd Nadolig" },
         kind: "regular",
         confirmed: true,
@@ -228,7 +227,6 @@ test("provider: withSubstituteDays は英国の振替（土日に当たる固定
   assert.deepEqual(first, {
     date: "2021-12-27",
     name: "Christmas Day",
-    nameEn: "Christmas Day",
     names: { cy: "Dydd Nadolig" },
     kind: "substitute",
     confirmed: true,
@@ -238,27 +236,25 @@ test("provider: withSubstituteDays は英国の振替（土日に当たる固定
 });
 
 test("provider: withSubstituteDays の向き（米国式: 土曜日は前日、日曜日は翌日）と名称の関数", () => {
-  const federal: Holiday[] = [
+  const federal: HolidayInput[] = [
     {
       date: "2026-07-04",
       name: "Independence Day",
-      nameEn: "Independence Day",
       kind: "federal",
       confirmed: true,
     },
     {
       date: "2027-12-25",
       name: "Christmas Day",
-      nameEn: "Christmas Day",
       kind: "federal",
       confirmed: true,
     },
   ];
-  const observed = (list: Holiday[]) =>
+  const observed = (list: HolidayInput[]) =>
     withSubstituteDays(list, {
       directions: { 6: "previous", 0: "next" },
       kind: "observed",
-      renameSubstitute: (h) => ({ name: `${h.name} (observed)`, nameEn: `${h.nameEn} (observed)` }),
+      renameSubstitute: (h) => ({ name: `${h.name} (observed)` }),
     });
   assert.deepEqual(
     observed([federal[0]!]).map((h) => `${h.date} ${h.name} ${h.kind}`),
@@ -271,7 +267,7 @@ test("provider: withSubstituteDays の向き（米国式: 土曜日は前日、�
   );
   // A Sunday goes to the next Monday. A substitute day is not substituted again and can cross the year end
   const dec = withSubstituteDays(
-    [{ date: "2028-12-31", name: "X", nameEn: "X", kind: "regular", confirmed: false }],
+    [{ date: "2028-12-31", name: "X", kind: "regular", confirmed: false }],
     { directions: { 0: "next" }, kind: "substitute" },
   );
   assert.deepEqual(
@@ -290,10 +286,9 @@ test("provider: withSubstituteDays の入力の誤りは code 付きの例外", 
       return isBizdaysError(e) ? e.code : `not a bizdays error: ${String(e)}`;
     }
   };
-  const h = (date: string): Holiday => ({
+  const h = (date: string): HolidayInput => ({
     date,
     name: "X",
-    nameEn: "X",
     kind: "regular",
     confirmed: true,
   });
@@ -345,8 +340,8 @@ test("provider: withSubstituteDays の入力の誤りは code 付きの例外", 
 
 test("withSubstituteDays: directions は普通のオブジェクトだけを受け、undefined の曜日は省略と同じ。すべての曜日は入口で止め、names は検証して凍結した複製を返す", () => {
   const holidays = [
-    { date: "2026-01-04", name: "A", nameEn: "A", kind: "k", confirmed: true, names: { cy: "Aa" } },
-    { date: "2026-03-07", name: "B", nameEn: "B", kind: "k", confirmed: true },
+    { date: "2026-01-04", name: "A", kind: "k", confirmed: true, names: { cy: "Aa" } },
+    { date: "2026-03-07", name: "B", kind: "k", confirmed: true },
   ];
   const code = (c: string) => (e: unknown) => isBizdaysError(e) && e.code === c;
   // An explicit undefined equals omission (decisions.md #6)
@@ -392,7 +387,7 @@ test("withSubstituteDays: directions は普通のオブジェクトだけを受�
       withSubstituteDays(holidays, {
         directions: { 0: "next" },
         kind: "s",
-        renameSubstitute: () => ({ name: 1 as never, nameEn: "x" }),
+        renameSubstitute: () => ({ name: 1 as never }),
       }),
     code("invalid-argument"),
   );
@@ -405,7 +400,7 @@ test('長く続く祝日（40 日・年をまたぐ 42 日）: 祝日の前後�
     ["2026-12-01", 42],
   ];
   const dates = runs.flatMap(([from, n]) => Array.from({ length: n }, (_, i) => addDays(from, i)));
-  const long = {
+  const long = testProvider({
     id: "LONG",
     timeZone: "UTC",
     supportedYears: { from: 2025, to: 2028 },
@@ -416,12 +411,11 @@ test('長く続く祝日（40 日・年をまたぐ 42 日）: 祝日の前後�
         .map((date) => ({
           date,
           name: "休",
-          nameEn: "Break",
           kind: "regular",
           key: "break",
           confirmed: true,
         })),
-  };
+  });
   const make = (rule: Record<string, unknown>) =>
     createCalendar({
       holidayProvider: long,

@@ -16,7 +16,7 @@
  *   openRecurringRules: [{ holiday: true, keys: ["pentecost-monday"], name: "Journée de solidarité" }] });
  */
 
-import type { Holiday, HolidayProvider } from "../core/types.ts";
+import type { CreatedHolidayProvider, Holiday } from "../core/types.ts";
 import { createFrProvider, type FrHolidayKind } from "./rules.ts";
 
 export type { FrHolidayKind, KnownFrHolidayKey, KnownFrHolidayKind } from "./rules.ts";
@@ -34,7 +34,7 @@ export type FrHoliday = Holiday<FrHolidayKind>;
  * confirmed: true (there is no confirmedThrough).
  * @public
  */
-export const metropole: HolidayProvider<FrHolidayKind> = createFrProvider("FR", "metropole");
+export const metropole: CreatedHolidayProvider<FrHolidayKind> = createFrProvider("FR", "metropole");
 
 /**
  * Provider of the holidays of Alsace-Moselle (the departments Bas-Rhin, Haut-Rhin and Moselle; ISO 3166-2 has no
@@ -42,7 +42,7 @@ export const metropole: HolidayProvider<FrHolidayKind> = createFrProvider("FR", 
  * December 26 ("saint-stephens") to the 11 days of the mainland.
  * @public
  */
-export const alsaceMoselle: HolidayProvider<FrHolidayKind> = createFrProvider(
+export const alsaceMoselle: CreatedHolidayProvider<FrHolidayKind> = createFrProvider(
   "FR-AM",
   "alsace-moselle",
 );

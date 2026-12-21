@@ -13,7 +13,7 @@
     },
     {
       "file": "src/core/diagnose.ts",
-      "text": "`a diagnostic about an unjudgeable month was left: ${left.code} ${left.path}`,",
+      "text": "`a diagnostic about an unjudgeable month was left: ${left.code} ${escapeText(left.path)}`,",
       "reason": "An internal consistency check of the diagnostics (the diagnostics about unjudgeable months are all withdrawn)."
     },
     {

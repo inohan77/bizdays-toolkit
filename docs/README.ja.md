@@ -24,8 +24,8 @@
 - **繰り返しの規則**: 「第 3 水曜定休」「隔週水曜定休」「毎月末日は棚卸」「月曜休館（祝日の場合は次の祝日でない日）」「祝日の翌日（前日）は休館」「bank holiday の前の最終平日」「4 勤 2 休の交替制」を、祝日に当たったときの扱いと有効期間つきで書けます
 - **日ごとの値と合成**: 曜日・祝日・特定日で変わる営業時間のようなスケジュール、そこから作る営業日カレンダー、複数のカレンダーがすべて（またはどれか）営業している日の合成
 - **設定の診断**: `bizdays-toolkit/diagnose` が、決して使われない規則・覆われた規則・取り除いても結果が変わらない規則・終わった規則・キーの打ち間違い・営業日が 1 日もない設定を、例外を投げずに一覧で返します。テストに 1 行足すだけで設定を守れます
-- **軽量・依存ゼロ・タイムゾーンを間違えない**: minify + gzip で約 16.0KB（日本の祝日込みで約 17.8KB、英国の祝日込みで約 18.2KB、フランスの祝日込みで約 16.9KB、シンガポールの祝日込みで約 16.9KB。0.35.0 で測定）。標準の JavaScript と `Intl` だけ、ESM・型定義同梱。Node.js・Chrome・Firefox・Edge・Safari・Cloudflare Workers・Bun・Deno で確認（Temporal のない Safari では、`"UTC"` と `"Etc/UTC"` のような同じタイムゾーンの別名どうしが `time-zone-conflict` になるので、同じ綴りを書いてください）。`Date` などの瞬間はカレンダーのタイムゾーンで暦日に変換してから判定します
-- **他の国・地域に拡張できる**: 祝日の提供元はインターフェース（`HolidayProvider`）で差し替えられ、多くの国の祝日の元になる暦の計算（月の第 n 何曜日・復活祭・週末に当たった祝日の振替）を `bizdays-toolkit/provider` が公開します
+- **軽量・依存ゼロ・タイムゾーンを間違えない**: minify + gzip で約 16.2KB（日本の祝日込みで約 18.2KB、英国の祝日込みで約 18.6KB、フランスの祝日込みで約 17.3KB、シンガポールの祝日込みで約 17.4KB。0.36.0 で測定）。標準の JavaScript と `Intl` だけ、ESM・型定義同梱。Node.js・Chrome・Firefox・Edge・Safari・Cloudflare Workers・Bun・Deno で確認（Temporal のない Safari では、`"UTC"` と `"Etc/UTC"` のような同じタイムゾーンの別名どうしが `time-zone-conflict` になるので、同じ綴りを書いてください）。`Date` などの瞬間はカレンダーのタイムゾーンで暦日に変換してから判定します
+- **他の国・地域に拡張できる**: 祝日の提供元はインターフェース（`HolidayProvider`）で差し替えられます。`bizdays-toolkit/provider` が、同梱の提供元も使う、提供元を作る `createHolidayProvider` と、多くの国の祝日の元になる暦の計算（月の第 n 何曜日・復活祭・週末に当たった祝日の振替）を公開します
 
 ## インストール
 
@@ -41,15 +41,14 @@ Node.js 22.12 以上。CI で Node.js 22.12・22・24・26、Chrome・Firefox・
 
 ```ts
 import { createCalendar } from "bizdays-toolkit";
-import { isHoliday, jp } from "bizdays-toolkit/jp";
-
-isHoliday("2026-11-23"); // true（勤労感謝の日）
+import { jp } from "bizdays-toolkit/jp";
 
 const calendar = createCalendar({
   holidayProvider: jp,
   closedWeekdays: [0, 6],
   closedAnnualDates: [{ from: "12-29", to: "01-03", name: "年末年始休業" }],
 });
+calendar.isHoliday("2026-11-23"); // true（勤労感謝の日）
 calendar.isBusinessDay("2026-12-30"); // false
 calendar.addBusinessDays("2026-12-28", 1); // "2027-01-04"
 calendar.businessDayOnOrAfter("2026-12-28T15:30", { cutoff: "14:00" }); // "2027-01-04"（締め時刻を過ぎているので翌営業日）
@@ -117,7 +116,7 @@ diagnoseCalendar({
 
 ### 他の国・地域
 
-祝日の提供元は `id`・`timeZone`・`supportedYears`・`dataVersion`（文字列）・`holidaysInYear(year)` を持つオブジェクトです。多くの国の祝日の元になる `nthWeekdayOfMonth`・`easterSunday` を `bizdays-toolkit/provider` が公開しています。[providers.ja.md](./providers.ja.md) を参照してください。
+祝日の提供元は `id`・`timeZone`・`language`（祝日の名前の言葉）・`supportedYears`・`dataVersion`（文字列）・`holidaysInYear(year)` を持ちます。`bizdays-toolkit/provider` の `createHolidayProvider` で作ると、祝日を確かめ、年ごとに覚えます。多くの国の祝日の元になる `nthWeekdayOfMonth`・`easterSunday` も `bizdays-toolkit/provider` が公開しています。[providers.ja.md](./providers.ja.md) を参照してください。
 
 ## ドキュメント
 

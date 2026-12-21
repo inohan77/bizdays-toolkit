@@ -119,17 +119,18 @@ describe("withSubstituteDays", () => {
   test("an unknown key of the result of renameSubstitute is invalid-argument, and its value is not read", () => {
     const result = {
       name: "n",
-      nameEn: "e",
+      names: { en: "e" },
       get extra(): string {
         return assert.fail("extra was read");
       },
     };
     assert.throws(
       () =>
-        withSubstituteDays(
-          [{ date: "2026-01-04", name: "N", nameEn: "N", kind: "k", confirmed: true }],
-          { directions: { 0: "next" }, kind: "s", renameSubstitute: () => result },
-        ),
+        withSubstituteDays([{ date: "2026-01-04", name: "N", kind: "k", confirmed: true }], {
+          directions: { 0: "next" },
+          kind: "s",
+          renameSubstitute: () => result,
+        }),
       { code: "invalid-argument", message: /"extra" is not a known key/ },
     );
   });

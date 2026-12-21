@@ -25,12 +25,12 @@ const list = JSON.parse(readFileSync(new URL(`../${LIST}`, import.meta.url), "ut
   rows: Row[];
 };
 
-/** The holidaysInYear of the providers of this library are documented on the methods of their object literals */
+/** The providers of this library are made by createHolidayProvider: their holidaysInYear is documented on CreatedHolidayProvider */
 const PROVIDER_DOC: Readonly<Record<string, string>> = {
-  "jp.provider": "src/jp/index.ts#holidaysInYear",
-  england: "src/uk/rules.ts#holidaysInYear",
-  sg: "src/sg/index.ts#holidaysInYear",
-  metropole: "src/fr/rules.ts#holidaysInYear",
+  "jp.provider": "CreatedHolidayProvider.holidaysInYear",
+  england: "CreatedHolidayProvider.holidaysInYear",
+  sg: "CreatedHolidayProvider.holidaysInYear",
+  metropole: "CreatedHolidayProvider.holidaysInYear",
 };
 
 /** Functions that throw nothing (documented without @throws), with the reason */

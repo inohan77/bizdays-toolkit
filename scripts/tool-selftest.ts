@@ -66,6 +66,22 @@ const node = (args: readonly string[], cwd = copy): Run => {
 
 /** Rewrites a file of the copy (the original content is remembered for undoing) */
 const saved = new Map<string, string>();
+/**
+ * The size limit of an entry at the latest version tag reachable from the copy's HEAD (the tag check-size compares
+ * with)
+ * @param entry - An entry of size-limits.json, such as "./jp".
+ * @returns The limit in bytes.
+ */
+function previousLimit(entry: string): number {
+  const git = (args: string[]): string =>
+    execFileSync("git", args, { cwd: copy, encoding: "utf8" });
+  const tag = git(["describe", "--tags", "--abbrev=0", "--match", "v*"]).trim();
+  const limits = JSON.parse(git(["show", `${tag}:size-limits.json`])) as Record<string, number>;
+  const limit = limits[entry];
+  if (limit === undefined) throw new Error(`${tag}:size-limits.json has no ${entry}`);
+  return limit;
+}
+
 function edit(file: string, change: (text: string) => string): void {
   const path = join(copy, file);
   const text = readFileSync(path, "utf8");
@@ -264,8 +280,39 @@ const CASES: readonly Case[] = [
     tool: "check-size",
     name: "上限を数値の決まりの外で上げた（残りが 1% 以上のエントリーを上げる）",
     args: TOOLS["check-size"]!,
-    inject: () => edit("size-limits.json", replaceOnce(/(?<key>"\.\/uk"\s*:\s*)\d+/, "$<key>9999")),
+    // ./jp is far below the limit of the previous version (0.36.0 lowered it), so raising it above that limit is
+    // outside the rule
+    inject: () =>
+      edit(
+        "size-limits.json",
+        replaceOnce(/(?<key>"\.\/jp"\s*:\s*)\d+/, `$<key>${previousLimit("./jp") + 100}`),
+      ),
     expect: "a limit may be raised only when the headroom under the previous limit is below 1%",
+  },
+  {
+    tool: "check-size",
+    name: "測定が上限の 90% を下回ったのに下げていない（0.36.0）",
+    args: TOOLS["check-size"]!,
+    // Back to the limit of the previous version (neither raised nor lowered), whose 90% is above the measurement of
+    // ./jp since 0.36.0
+    inject: () =>
+      edit(
+        "size-limits.json",
+        replaceOnce(/(?<key>"\.\/jp"\s*:\s*)\d+/, `$<key>${previousLimit("./jp")}`),
+      ),
+    expect: "the measurement is below 90% of the limit",
+  },
+  {
+    tool: "check-size",
+    name: "上限を数値の決まりの値と違う値に下げた（0.36.0）",
+    args: TOOLS["check-size"]!,
+    // Below the limit of the previous version's tag and not the rule's value (one byte above the measurement)
+    inject: () =>
+      edit("size-limits.json", (t) => {
+        const size = Number(/"\.\/jp"\s*:\s*(\d+)/.exec(t)![1]);
+        return t.replace(/(?<key>"\.\/jp"\s*:\s*)\d+/, `$<key>${size + 300}`);
+      }),
+    expect: "the limit was lowered",
   },
   {
     tool: "check-size",
@@ -326,6 +373,20 @@ const CASES: readonly Case[] = [
     inject: () =>
       edit("docs/guide.md", (t) => t.replace("\n\n", `\n\nUse \`{ ${OLD_KEY}: [] }\` here.\n\n`)),
     expect: `旧名 ${OLD_KEY}: が残っている`,
+  },
+  {
+    tool: "check-names",
+    name: "with… が第 1 引数の要素の一覧を返さない（N2。dist の型定義で、…Input を返す。…Input は返す形の型に読む）",
+    args: TOOLS["check-names"]!,
+    inject: () =>
+      edit(
+        "dist/provider/index.d.ts",
+        replaceOnce(
+          "options: WithSubstituteDaysOptions<Kind>): readonly Holiday<Kind>[];",
+          "options: WithSubstituteDaysOptions<Kind>): readonly HolidayInput<Kind>[];",
+        ),
+      ),
+    expect: "with… なのに第 1 引数の要素の一覧を返さない",
   },
   {
     tool: "check-claims",
@@ -436,6 +497,17 @@ const CASES: readonly Case[] = [
   },
   {
     tool: "check-claims",
+    name: "旧名を今の動きとして「受けます」で書いた文（0.35.1 の決まり h は拾わなかった）",
+    args: TOOLS["check-claims"]!,
+    inject: () =>
+      edit(
+        "docs/guide.ja.md",
+        (t) => `${t}\nオプションに書いた旧名も、今の名前と同じように受けます。\n`,
+      ),
+    expect: "the old names written as the current behaviour",
+  },
+  {
+    tool: "check-claims",
     name: "旧名を今の動きとして書いた文（英語）",
     args: TOOLS["check-claims"]!,
     inject: () => edit("docs/guide.md", (t) => `${t}\nThe old names are still accepted.\n`),
@@ -461,6 +533,40 @@ const CASES: readonly Case[] = [
         "test/support/provider.ts",
         (t) =>
           `${t}\n// injected: a narrower provider (T-1 of the proposal bizdays-toolkit-0.31.8-proposal)\n`,
+      ),
+    expect: "a design document that is not in the repository",
+  },
+  {
+    tool: "check-claims",
+    name: "監査の報告の番号を数字の形（NV-1）で引くコメント（0.35.1 の決まり i は拾わなかった）",
+    args: TOOLS["check-claims"]!,
+    inject: () =>
+      edit(
+        "scripts/serve-parts.ts",
+        (t) => `${t}\n// injected: the bench missed a part of ${["NV", "1"].join("-")}\n`,
+      ),
+    expect: "a design document that is not in the repository",
+  },
+  {
+    tool: "check-claims",
+    name: "計画のラベル（T8-T15）で開発の記録を引くテストのコメント（0.35.1 の決まり i は拾わなかった）",
+    args: TOOLS["check-claims"]!,
+    inject: () =>
+      edit(
+        "test/limits-and-ends.test.ts",
+        (t) =>
+          `${t}\n// injected: (${["T8", "T15"].join("-")} of docs/development-log.md, 0.32.10)\n`,
+      ),
+    expect: "a design document that is not in the repository",
+  },
+  {
+    tool: "check-claims",
+    name: "設計の受け入れの条件の記号（AC-J4）を書いたテストの名前（0.35.1 の決まり i は拾わなかった）",
+    args: TOOLS["check-claims"]!,
+    inject: () =>
+      edit(
+        "test/holiday-provider.test.ts",
+        (t) => `${t}\ntest("injected（${"AC"}-J4）", () => {});\n`,
       ),
     expect: "a design document that is not in the repository",
   },

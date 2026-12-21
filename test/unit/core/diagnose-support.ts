@@ -8,12 +8,12 @@ import {
   compileScheduleOptions,
   dateOfDayNumber,
   dayNumberOf,
-  validateProvider,
   RECURRING_RULE_KEYS,
   type CompiledSchedule,
-  type ProviderRecord,
 } from "../../../src/core/schedule.ts";
-import type { Holiday, HolidayProvider } from "../../../src/core/types.ts";
+import { validateProvider, type ProviderRecord } from "../../../src/core/provider.ts";
+import type { Holiday, HolidayInput, HolidayProvider } from "../../../src/core/types.ts";
+import { testProvider } from "../../support/provider.ts";
 
 export type Week = [unknown, unknown, unknown, unknown, unknown, unknown, unknown];
 /** Weekday values of a schedule: the name of each weekday */
@@ -25,7 +25,8 @@ export const day = dayNumberOf;
 export const holiday = (date: string, extra: Partial<Holiday<string>> = {}): Holiday<string> => ({
   date,
   name: `N ${date}`,
-  nameEn: `E ${date}`,
+  names: undefined,
+  key: undefined,
   kind: "regular",
   confirmed: true,
   ...extra,
@@ -36,17 +37,16 @@ export const provider = (
   id: string,
   from: number,
   to: number,
-  list: readonly Holiday<string>[] = [],
+  list: readonly HolidayInput<string>[] = [],
   extra: Record<string, unknown> = {},
 ): HolidayProvider<string> =>
-  ({
+  testProvider({
     id,
-    timeZone: "UTC",
     supportedYears: { from, to },
     dataVersion: "1",
     holidaysInYear: (year: number) => list.filter((h) => h.date.startsWith(`${year}-`)),
-    ...extra,
-  }) as unknown as HolidayProvider<string>;
+    ...(extra as Partial<HolidayProvider<string>>),
+  });
 
 /** The record of a valid provider, as the validation of the options makes it */
 export const recordOf = (p: unknown): ProviderRecord<string> =>
@@ -88,7 +88,6 @@ export function calendarOf(
       () => ({ value }),
       RECURRING_RULE_KEYS,
       "calendar",
-      false,
     )!;
   });
   assert.deepEqual(c.issues, []);

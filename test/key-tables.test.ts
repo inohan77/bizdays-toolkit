@@ -109,6 +109,6 @@ test("知っているキーの表: 公開の型のキーと表のキーが同じ
   assert.deepEqual(problems, []);
 });
 
-test("知っているキーの表: renameSubstitute の戻り値は name と nameEn", () => {
-  assert.deepEqual(RENAMED_HOLIDAY_KEYS, ["name", "nameEn"]);
+test("知っているキーの表: renameSubstitute の戻り値は name と names", () => {
+  assert.deepEqual(RENAMED_HOLIDAY_KEYS, ["name", "names"]);
 });

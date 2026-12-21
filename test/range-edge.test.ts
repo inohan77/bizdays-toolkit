@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { createCalendar, createSchedule, isBizdaysError, toDateString } from "../src/index.ts";
 import { diagnoseCalendar, diagnoseSchedule } from "../src/diagnose/index.ts";
 import { withSubstituteDays } from "../src/provider/index.ts";
+import { testProvider } from "./support/provider.ts";
 
 const codeOf = (f: () => unknown): unknown => {
   try {
@@ -40,15 +41,16 @@ const EDGE_PERIODS: readonly Record<string, unknown>[] = [
   { effectiveFrom: "9999-12-31" },
 ];
 /** A provider whose supported years are at an end of the calendar range (January 1 is a holiday every year) */
-const edgeProvider = (from: number, to: number) => ({
-  id: `EDGE-${from}`,
-  timeZone: "UTC",
-  supportedYears: { from, to },
-  dataVersion: "x",
-  holidaysInYear: (y: number) => [
-    { date: `${y}-01-01`, name: "a", nameEn: "a", kind: "regular", key: "a", confirmed: true },
-  ],
-});
+const edgeProvider = (from: number, to: number) =>
+  testProvider({
+    id: `EDGE-${from}`,
+    timeZone: "UTC",
+    supportedYears: { from, to },
+    dataVersion: "x",
+    holidaysInYear: (y: number) => [
+      { date: `${y}-01-01`, name: "a", kind: "regular", key: "a", confirmed: true },
+    ],
+  });
 /**
  * A provider whose supported years are not at an end of the range (2020-2030, January 1 a holiday every year).
  * It takes the same path as the Japanese provider (1955-2099) with a short scan of all supported days
@@ -186,16 +188,16 @@ test("値の比較: 循環する値は形が同じなら同じ、違えば違う
 test("穴のある配列: 提供元の返すデータは invalid-provider-data、withSubstituteDays は invalid-argument", () => {
   const holes = (year: number): unknown[] => {
     const list: unknown[] = [];
-    list[2] = { date: `${year}-01-01`, name: "a", nameEn: "a", kind: "k", confirmed: true };
+    list[2] = { date: `${year}-01-01`, name: "a", kind: "k", confirmed: true };
     return list;
   };
-  const provider = {
+  const provider = testProvider({
     id: "XX",
     timeZone: "UTC",
     supportedYears: { from: 2020, to: 2030 },
     dataVersion: "x",
-    holidaysInYear: holes,
-  };
+    holidaysInYear: holes as never,
+  });
   const calendar = createCalendar({ holidayProvider: provider as never });
   assert.equal(
     codeOf(() => calendar.isHoliday("2026-01-01")),

@@ -72,6 +72,8 @@ export const TZ_EXCLUDED: Readonly<Record<string, string>> = {
   "test/diagnose-scale.test.ts":
     "Date は、平日の日付の文字列を UTC の日数から作るためだけに使う（Date.UTC・getUTCDay・toISOString。結果は TZ に依存しない）",
   "test/diagnose.test.ts": "new Date(0) はスケジュールの値として渡すだけ（日付の入力ではない）",
+  "test/provider-calls.test.ts":
+    "テストの側で UTC の日数から暦日を作るだけで、ライブラリには暦日を渡す",
   "test/diagnose-unjudgeable.test.ts":
     "テストの側で UTC の日数から暦日を作るだけで、ライブラリには暦日を渡す",
   "test/diagnose-oracle.test.ts":

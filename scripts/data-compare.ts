@@ -4,6 +4,9 @@
  *
  * Compares the bundled providers of the previous version and of this dist day by day, for every year both
  * support. Providers missing in the previous version and years outside its supported years are not compared.
+ * Holidays of both shapes are compared on the same terms: the English name is `nameEn` up to 0.35.x, and from
+ * 0.36.0 `name` when the provider's `language` is "en", otherwise `names.en`; `names` are compared without "en".
+ * Also fails when a provider whose language is "en" has a holiday with `names.en` (decisions.md #24).
  * Fails when: a key changed; there is a difference but the CHANGELOG section of the current version (or
  * [Unreleased]) has no "### Data"; a provider of the previous version disappeared or its supported years shrank.
  *
@@ -21,17 +24,16 @@ import {
   type BundledProvider,
   loadBundledProviders,
 } from "./bundled-providers.ts";
+import { optionsOrExit } from "./cli-parts.ts";
 
-const args = process.argv.slice(2);
-const argValue = (name: string): string | undefined => {
-  const i = args.indexOf(name);
-  return i >= 0 ? args[i + 1] : undefined;
-};
+// The arguments are read strictly (scripts/cli-parts.ts, 0.36.0)
+const USAGE =
+  "node scripts/data-compare.ts --base <dir> [--head .] [--base-label <label>] [--changelog CHANGELOG.md]";
+const options = optionsOrExit(USAGE, ["--base", "--head", "--base-label", "--changelog"]);
+const argValue = (name: string): string | undefined => options.get(name);
 const baseDir = argValue("--base");
 if (baseDir === undefined) {
-  console.error(
-    "usage: node scripts/data-compare.ts --base <dir> [--head .] [--base-label <label>] [--changelog CHANGELOG.md]",
-  );
+  console.error(`--base is required\nusage: ${USAGE}`);
   process.exit(2);
 }
 const headDir = argValue("--head") ?? ".";
@@ -54,17 +56,26 @@ function changelogHasData(): { has: boolean; sections: string } {
   return { has: /^### Data\s*$/m.test(body), sections: `[Unreleased]・[${headVersion}]` };
 }
 
-/** Normalizes the compared properties into one value each (`names` in a form independent of key order) */
-function fields(h: BundledHoliday): Record<string, string> {
+/**
+ * The English name of a holiday in either shape (see the head comment); "-" when it has none.
+ * @param p - The provider (its `language`, from 0.36.0).
+ * @param h - A holiday of `p`.
+ */
+function englishName(p: BundledProvider, h: BundledHoliday): string {
+  if (p.language === undefined) return h.nameEn ?? "-";
+  return (p.language === "en" ? h.name : h.names?.["en"]) ?? "-";
+}
+
+/** Normalizes the compared properties into one value each (`names` without "en", independent of key order) */
+function fields(p: BundledProvider, h: BundledHoliday): Record<string, string> {
+  const others = Object.entries(h.names ?? {}).filter(([tag]) => tag !== "en");
   const names =
-    h.names === undefined
+    others.length === 0
       ? "-"
-      : JSON.stringify(
-          Object.fromEntries(Object.entries(h.names).sort(([a], [b]) => a.localeCompare(b))),
-        );
+      : JSON.stringify(Object.fromEntries(others.sort(([a], [b]) => a.localeCompare(b))));
   return {
     name: h.name,
-    nameEn: h.nameEn,
+    english: englishName(p, h),
     kind: h.kind,
     key: h.key ?? "-",
     confirmed: String(h.confirmed),
@@ -81,6 +92,12 @@ interface ProviderResult {
   readonly skipped: string;
   readonly diffs: string[];
   readonly keyChanges: string[];
+  /** Holidays compared (dates in both versions) */
+  readonly compared: number;
+  /** Where the English name of this version is ("name" or "names.en"; "nameEn" up to 0.35.x) */
+  readonly english: string;
+  /** Holidays that have `names.en` although the provider's language is "en" */
+  readonly englishTwice: string[];
 }
 
 function compareProvider(base: BundledProvider, head: BundledProvider): ProviderResult {
@@ -88,6 +105,8 @@ function compareProvider(base: BundledProvider, head: BundledProvider): Provider
   const to = Math.min(base.supportedYears.to, head.supportedYears.to);
   const diffs: string[] = [];
   const keyChanges: string[] = [];
+  const englishTwice: string[] = [];
+  let compared = 0;
   for (let year = from; year <= to; year++) {
     const b = new Map(base.holidaysInYear(year).map((h) => [h.date, h]));
     const h = new Map(head.holidaysInYear(year).map((x) => [x.date, x]));
@@ -100,13 +119,17 @@ function compareProvider(base: BundledProvider, head: BundledProvider): Provider
       } else if (before !== undefined && after === undefined) {
         diffs.push(`${head.id} ${date}: 削除 ${describe(before)}`);
       } else if (before !== undefined && after !== undefined) {
-        const fb = fields(before);
-        const fa = fields(after);
+        compared++;
+        const fb = fields(base, before);
+        const fa = fields(head, after);
         const changed = Object.keys(fb).filter((k) => fb[k] !== fa[k]);
         for (const k of changed) diffs.push(`${head.id} ${date}: ${k} ${fb[k]} → ${fa[k]}`);
         if (before.key !== undefined && after.key !== before.key) {
           keyChanges.push(`${head.id} ${date}: key ${before.key} → ${after.key ?? "(なし)"}`);
         }
+      }
+      if (after !== undefined && head.language === "en" && after.names?.["en"] !== undefined) {
+        englishTwice.push(`${head.id} ${date}: names.en ${after.names["en"]}`);
       }
     }
   }
@@ -121,6 +144,9 @@ function compareProvider(base: BundledProvider, head: BundledProvider): Provider
       skippedRanges.length > 0 ? `${skippedRanges.join("・")}（前のバージョンの対応年の外）` : "",
     diffs,
     keyChanges,
+    compared,
+    english: head.language === undefined ? "nameEn" : head.language === "en" ? "name" : "names.en",
+    englishTwice,
   };
 }
 
@@ -167,6 +193,12 @@ if (allKeyChanges.length > 0) {
     `key が変わった（${allKeyChanges.length} 件）。key はバージョンをまたいで変えない（decisions.md の 25 番）`,
   );
 }
+const allEnglishTwice = results.flatMap((r) => r.englishTwice);
+if (allEnglishTwice.length > 0) {
+  failures.push(
+    `language が "en" の提供元の祝日に names.en がある（${allEnglishTwice.length} 件。英語の名前は name。decisions.md の 24 番）`,
+  );
+}
 const changelog = changelogHasData();
 if (allDiffs.length > 0 && !changelog.has) {
   failures.push(
@@ -176,9 +208,16 @@ if (allDiffs.length > 0 && !changelog.has) {
 
 const out: string[] = [];
 out.push(`## 祝日データの差分（${baseLabel} → ${headVersion}）`, "");
-out.push("| 提供元 | 比べた年 | 差分 | 比べなかった年 |", "| --- | --- | ---: | --- |");
-for (const r of results) out.push(`| ${r.id} | ${r.years} | ${r.diffs.length} | ${r.skipped} |`);
-for (const id of newProviders) out.push(`| ${id} | なし | 0 | 前のバージョンにない提供元 |`);
+out.push(
+  "| 提供元 | 比べた年 | 比べた祝日 | 英語の名前 | 差分 | 比べなかった年 |",
+  "| --- | --- | ---: | --- | ---: | --- |",
+);
+for (const r of results)
+  out.push(
+    `| ${r.id} | ${r.years} | ${r.compared} | ${r.english} | ${r.diffs.length} | ${r.skipped} |`,
+  );
+for (const id of newProviders)
+  out.push(`| ${id} | なし | 0 | - | 0 | 前のバージョンにない提供元 |`);
 out.push("");
 const LIMIT = 200;
 if (allDiffs.length > 0) {
@@ -189,6 +228,8 @@ if (allDiffs.length > 0) {
   out.push("```text", ...allDiffs.slice(0, LIMIT), "```", "");
 }
 if (allKeyChanges.length > 0) out.push("key の変化:", "", "```text", ...allKeyChanges, "```", "");
+if (allEnglishTwice.length > 0)
+  out.push("英語の名前が 2 か所にある祝日:", "", "```text", ...allEnglishTwice, "```", "");
 if (failures.length > 0) {
   out.push("**失敗**", "", ...failures.map((f) => `- ${f}`));
 } else if (allDiffs.length > 0) {

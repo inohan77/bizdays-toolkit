@@ -2,26 +2,30 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { createCalendar, type HolidayProvider } from "../src/index.ts";
-import { holidaysInYear, jp } from "../src/jp/index.ts";
+import { jp } from "../src/jp/index.ts";
 import { diagnoseCalendar } from "../src/diagnose/index.ts";
+import { testProvider } from "./support/provider.ts";
+
+/** The calendar of Japan with the default options (bizdays-toolkit/jp has no functions of its own from 0.36.0) */
+const jpCalendar = createCalendar({ holidayProvider: jp });
 
 /** A provider whose only holiday is December 25, with `names` */
-const provider = (names: unknown): HolidayProvider => ({
-  id: "XX",
-  timeZone: "UTC",
-  supportedYears: { from: 2000, to: 2100 },
-  dataVersion: "1",
-  holidaysInYear: (year) => [
-    {
-      date: `${year}-12-25`,
-      name: "Christmas Day",
-      nameEn: "Christmas Day",
-      kind: "public",
-      confirmed: true,
-      names: names as Record<string, string>,
-    },
-  ],
-});
+const provider = (names: unknown): HolidayProvider =>
+  testProvider({
+    id: "XX",
+    timeZone: "UTC",
+    supportedYears: { from: 2000, to: 2100 },
+    dataVersion: "1",
+    holidaysInYear: (year) => [
+      {
+        date: `${year}-12-25`,
+        name: "Christmas Day",
+        kind: "public",
+        confirmed: true,
+        names: names as Record<string, string>,
+      },
+    ],
+  });
 
 test("names: 提供元が付けたほかの言語の名称を、複製・凍結して返す", () => {
   const source = { "zh-Hant": "聖誕節", ko: "크리스마스" };
@@ -39,14 +43,16 @@ test("names: 提供元が付けたほかの言語の名称を、複製・凍結�
   );
 });
 
-test("names: 省略した祝日には項目自体がない（同梱の日本の祝日も持たない）", () => {
+test("names: 省略した祝日では自分の項目で値が undefined（0.36.0 から。同梱の日本の祝日は英語名を names.en に持つ）", () => {
   const calendar = createCalendar({ holidayProvider: provider(undefined) });
-  assert.equal("names" in calendar.holidayOn("2026-12-25")!, false);
-  assert.ok(holidaysInYear(2026).every((h) => !("names" in h)));
+  const holiday = calendar.holidayOn("2026-12-25")!;
+  assert.ok(Object.hasOwn(holiday, "names") && holiday.names === undefined);
   assert.ok(
-    createCalendar({ holidayProvider: jp })
+    jpCalendar
       .holidaysInYear(2026)
-      .every((h) => !("names" in h)),
+      .every(
+        (h) => Object.keys(h.names ?? {}).join() === "en" && typeof h.names!["en"] === "string",
+      ),
   );
 });
 

@@ -9,19 +9,20 @@ import { metropole } from "../src/fr/index.ts";
 import { jp } from "../src/jp/index.ts";
 import { sg } from "../src/sg/index.ts";
 import { england } from "../src/uk/index.ts";
+import { testProvider } from "./support/provider.ts";
 
 const brief = (list: readonly { severity: string; code: string; path: string }[]) =>
   list.map((d) => `${d.severity} ${d.code} ${d.path}`);
 const custom = (id: string, from: number, to: number, bad = false): HolidayProvider<string> =>
-  ({
+  testProvider({
     id,
     timeZone: "UTC",
     supportedYears: { from, to },
     dataVersion: "1",
     holidaysInYear: (y: number) =>
       bad
-        ? [{ date: `${y}-13-01`, name: "x", nameEn: "x", kind: "regular", confirmed: true }]
-        : [{ date: `${y}-01-01`, name: "N", nameEn: "N", kind: "regular", confirmed: true }],
+        ? [{ date: `${y}-13-01`, name: "x", kind: "regular", confirmed: true }]
+        : [{ date: `${y}-01-01`, name: "N", kind: "regular", confirmed: true }],
   }) as never;
 const AB = [custom("A", 2000, 2010), custom("B", 2020, 2030)];
 const DISJOINT = "warning out-of-range holidayProvider";

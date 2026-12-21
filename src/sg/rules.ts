@@ -17,8 +17,7 @@
  */
 
 import { addDays, formatDate, weekdayOf, type DateString } from "../core/date.ts";
-import { describeValue, rangeError } from "../core/errors.ts";
-import type { Holiday } from "../core/types.ts";
+import type { HolidayInput } from "../core/types.ts";
 
 /**
  * Kinds of holidays of Singapore (known values).
@@ -82,99 +81,123 @@ const CHRISTMAS = "Christmas Day";
 const POLLING = "Polling Day";
 
 /** From name to key (Polling Day has none) */
-const KEY_OF: Readonly<Record<string, KnownSgHolidayKey>> = {
-  [NEW_YEAR]: "new-year",
-  [CNY]: "chinese-new-year",
-  [GOOD_FRIDAY]: "good-friday",
-  [LABOUR]: "labour-day",
-  [PUASA]: "hari-raya-puasa",
-  [VESAK]: "vesak",
-  [HAJI]: "hari-raya-haji",
-  [NATIONAL]: "national-day",
-  [DEEPAVALI]: "deepavali",
-  [CHRISTMAS]: "christmas",
-};
+const KEY_OF: ReadonlyMap<string, KnownSgHolidayKey> = new Map([
+  [NEW_YEAR, "new-year"],
+  [CNY, "chinese-new-year"],
+  [GOOD_FRIDAY, "good-friday"],
+  [LABOUR, "labour-day"],
+  [PUASA, "hari-raya-puasa"],
+  [VESAK, "vesak"],
+  [HAJI, "hari-raya-haji"],
+  [NATIONAL, "national-day"],
+  [DEEPAVALI, "deepavali"],
+  [CHRISTMAS, "christmas"],
+]);
 
 /**
- * Holidays that move by year (month-day and name). Fixed-date holidays (1/1, 5/1, 8/9, 12/25) are not in the
- * table and are added below
+ * @internal Holidays that move by year (month-day and name), for each supported year. Fixed-date holidays (1/1, 5/1,
+ * 8/9, 12/25) are not in the table and are added below
  */
-const MOVABLE: Readonly<Record<number, readonly (readonly [string, string])[]>> = {
-  2020: [
-    ["01-25", CNY],
-    ["01-26", CNY],
-    ["04-10", GOOD_FRIDAY],
-    ["05-07", VESAK],
-    ["05-24", PUASA],
-    ["07-31", HAJI],
-    ["11-14", DEEPAVALI],
+export const MOVABLE: ReadonlyMap<number, readonly (readonly [string, string])[]> = new Map([
+  [
+    2020,
+    [
+      ["01-25", CNY],
+      ["01-26", CNY],
+      ["04-10", GOOD_FRIDAY],
+      ["05-07", VESAK],
+      ["05-24", PUASA],
+      ["07-31", HAJI],
+      ["11-14", DEEPAVALI],
+    ],
   ],
-  2021: [
-    ["02-12", CNY],
-    ["02-13", CNY],
-    ["04-02", GOOD_FRIDAY],
-    ["05-13", PUASA],
-    ["05-26", VESAK],
-    ["07-20", HAJI],
-    ["11-04", DEEPAVALI],
+  [
+    2021,
+    [
+      ["02-12", CNY],
+      ["02-13", CNY],
+      ["04-02", GOOD_FRIDAY],
+      ["05-13", PUASA],
+      ["05-26", VESAK],
+      ["07-20", HAJI],
+      ["11-04", DEEPAVALI],
+    ],
   ],
   // Hari Raya Puasa and Haji of 2022 were revised to 5/3 and 7/10 by MOM's press release of 2021-10-21
   // (data.gov.sg has the form before the revision)
-  2022: [
-    ["02-01", CNY],
-    ["02-02", CNY],
-    ["04-15", GOOD_FRIDAY],
-    ["05-03", PUASA],
-    ["05-15", VESAK],
-    ["07-10", HAJI],
-    ["10-24", DEEPAVALI],
+  [
+    2022,
+    [
+      ["02-01", CNY],
+      ["02-02", CNY],
+      ["04-15", GOOD_FRIDAY],
+      ["05-03", PUASA],
+      ["05-15", VESAK],
+      ["07-10", HAJI],
+      ["10-24", DEEPAVALI],
+    ],
   ],
-  2023: [
-    ["01-22", CNY],
-    ["01-23", CNY],
-    ["04-07", GOOD_FRIDAY],
-    ["04-22", PUASA],
-    ["06-02", VESAK],
-    ["06-29", HAJI],
-    ["11-12", DEEPAVALI],
+  [
+    2023,
+    [
+      ["01-22", CNY],
+      ["01-23", CNY],
+      ["04-07", GOOD_FRIDAY],
+      ["04-22", PUASA],
+      ["06-02", VESAK],
+      ["06-29", HAJI],
+      ["11-12", DEEPAVALI],
+    ],
   ],
-  2024: [
-    ["02-10", CNY],
-    ["02-11", CNY],
-    ["03-29", GOOD_FRIDAY],
-    ["04-10", PUASA],
-    ["05-22", VESAK],
-    ["06-17", HAJI],
-    ["10-31", DEEPAVALI],
+  [
+    2024,
+    [
+      ["02-10", CNY],
+      ["02-11", CNY],
+      ["03-29", GOOD_FRIDAY],
+      ["04-10", PUASA],
+      ["05-22", VESAK],
+      ["06-17", HAJI],
+      ["10-31", DEEPAVALI],
+    ],
   ],
-  2025: [
-    ["01-29", CNY],
-    ["01-30", CNY],
-    ["03-31", PUASA],
-    ["04-18", GOOD_FRIDAY],
-    ["05-12", VESAK],
-    ["06-07", HAJI],
-    ["10-20", DEEPAVALI],
+  [
+    2025,
+    [
+      ["01-29", CNY],
+      ["01-30", CNY],
+      ["03-31", PUASA],
+      ["04-18", GOOD_FRIDAY],
+      ["05-12", VESAK],
+      ["06-07", HAJI],
+      ["10-20", DEEPAVALI],
+    ],
   ],
-  2026: [
-    ["02-17", CNY],
-    ["02-18", CNY],
-    ["03-21", PUASA],
-    ["04-03", GOOD_FRIDAY],
-    ["05-27", HAJI],
-    ["05-31", VESAK],
-    ["11-08", DEEPAVALI],
+  [
+    2026,
+    [
+      ["02-17", CNY],
+      ["02-18", CNY],
+      ["03-21", PUASA],
+      ["04-03", GOOD_FRIDAY],
+      ["05-27", HAJI],
+      ["05-31", VESAK],
+      ["11-08", DEEPAVALI],
+    ],
   ],
-  2027: [
-    ["02-06", CNY],
-    ["02-07", CNY],
-    ["03-10", PUASA],
-    ["03-26", GOOD_FRIDAY],
-    ["05-17", HAJI],
-    ["05-20", VESAK],
-    ["10-28", DEEPAVALI],
+  [
+    2027,
+    [
+      ["02-06", CNY],
+      ["02-07", CNY],
+      ["03-10", PUASA],
+      ["03-26", GOOD_FRIDAY],
+      ["05-17", HAJI],
+      ["05-20", VESAK],
+      ["10-28", DEEPAVALI],
+    ],
   ],
-};
+]);
 
 /** Special holidays by gazette (polling days of general and presidential elections) */
 const SPECIAL_DAYS: readonly (readonly [DateString, string])[] = [
@@ -190,50 +213,42 @@ const FIXED: readonly (readonly [number, number, string])[] = [
   [12, 25, CHRISTMAS],
 ];
 
+/** A holiday of the year being computed; every property is present (key undefined for a special holiday) */
 interface Entry {
   readonly date: DateString;
   readonly name: string;
   readonly kind: KnownSgHolidayKind;
+  readonly key: KnownSgHolidayKey | undefined;
 }
 
 /**
  * Computes the Singapore public holidays of a year: fixed dates, the listed movable dates of that year, special days,
  * and for each holiday on a Sunday the next day that is not a holiday (kind "substitute").
- * @param year - Integer; a year present in the MOVABLE table.
- * @returns New frozen holidays sorted by date, all confirmed; `nameEn` equals `name`.
- * @throws RangeError `invalid-argument` when the year is not an integer; `out-of-range` for a year without data.
+ * The year is checked by createHolidayProvider (src/sg/index.ts): a supported year, all of which are in MOVABLE.
+ * @param year - A supported year.
+ * @returns New holidays sorted by date, all confirmed (names in English, the provider's language; no other names).
  * @internal
  */
-export function computeSgHolidays(year: number): Holiday<SgHolidayKind>[] {
-  // A year that is not an integer (the string "2026", ...) is a wrong argument, not out of range (see
-  // KnownErrorCode)
-  if (!Number.isInteger(year))
-    throw rangeError(
-      "invalid-argument",
-      `Invalid year: ${describeValue(year)} (expected an integer)`,
-    );
-  const movable = MOVABLE[year];
-  if (movable === undefined) {
-    throw rangeError(
-      "out-of-range",
-      `Singapore public holidays are supported for ${SUPPORTED_YEARS.from}-${SUPPORTED_YEARS.to}; requested ${year}`,
-    );
-  }
+export function computeSgHolidays(year: number): HolidayInput<SgHolidayKind>[] {
+  const movable = MOVABLE.get(year) ?? [];
   const entries: Entry[] = [
     ...FIXED.map(([m, d, name]) => ({
       date: formatDate(year, m, d),
       name,
       kind: "regular" as const,
+      key: KEY_OF.get(name),
     })),
     ...movable.map(([md, name]) => ({
       date: `${year}-${md}` as DateString,
       name,
       kind: "regular" as const,
+      key: KEY_OF.get(name),
     })),
     ...SPECIAL_DAYS.filter(([date]) => date.startsWith(`${year}-`)).map(([date, name]) => ({
       date,
       name,
       kind: "special" as const,
+      key: undefined,
     })),
   ].sort((a, b) => (a.date < b.date ? -1 : 1));
   // Holidays on a Sunday are substituted in date order (the substitute is the first following day that is not
@@ -243,20 +258,10 @@ export function computeSgHolidays(year: number): Holiday<SgHolidayKind>[] {
   for (const e of sundays) {
     let day = addDays(e.date, 1);
     while (taken.has(day)) day = addDays(day, 1);
-    entries.push({ date: day, name: e.name, kind: "substitute" });
+    entries.push({ date: day, name: e.name, kind: "substitute", key: e.key });
     taken.add(day);
   }
   return entries
     .sort((a, b) => (a.date < b.date ? -1 : 1))
-    .map((e) => {
-      const key = KEY_OF[e.name];
-      return Object.freeze({
-        date: e.date,
-        name: e.name,
-        nameEn: e.name,
-        kind: e.kind,
-        confirmed: true,
-        ...(key === undefined ? {} : { key }),
-      });
-    });
+    .map((e) => ({ date: e.date, name: e.name, kind: e.kind, confirmed: true, key: e.key }));
 }

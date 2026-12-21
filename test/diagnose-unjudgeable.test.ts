@@ -20,6 +20,7 @@ import { toDayNumber } from "../src/core/date.ts";
 import { compileScheduleOptions } from "../src/core/schedule.ts";
 import { sg } from "../src/sg/index.ts";
 import { jp } from "../src/jp/index.ts";
+import { testProvider } from "./support/provider.ts";
 
 /** A calendar with Singapore's holidays (2020-2027) and closed weekends. It throws in months outside the supported years */
 const basis = createCalendar({
@@ -223,16 +224,14 @@ test("unsureOf: 規則の中のオプションの位置は、path の先頭の�
  * A provider whose only unconfirmed holiday is June 15, 2026 (a basis calendar with unconfirmedHolidayPolicy:
  * "throw" throws in June only)
  */
-const oneUnconfirmed: HolidayProvider = {
+const oneUnconfirmed: HolidayProvider = testProvider({
   id: "ONE-UNCONFIRMED",
   timeZone: "UTC",
   dataVersion: "1",
   supportedYears: { from: 2025, to: 2027 },
   holidaysInYear: (year) =>
-    year === 2026
-      ? [{ date: "2026-06-15", name: "X", nameEn: "X", kind: "regular", confirmed: false }]
-      : [],
-};
+    year === 2026 ? [{ date: "2026-06-15", name: "X", kind: "regular", confirmed: false }] : [],
+});
 const juneThrows = createCalendar({
   holidayProvider: oneUnconfirmed,
   closedWeekdays: [0, 6],
@@ -557,24 +556,24 @@ test("基準のカレンダーの提供元の対応年が診断の範囲より�
       if (new Date(`${date}T00:00:00Z`).getUTCDay() % 6 !== 0) return date;
     }
   };
-  const wide = (holidaysFrom: number, holidaysTo: number): HolidayProvider => ({
-    id: "W",
-    timeZone: "UTC",
-    supportedYears: { from: 1800, to: 2400 },
-    dataVersion: "1",
-    holidaysInYear: (year) =>
-      year >= holidaysFrom && year <= holidaysTo
-        ? [
-            {
-              date: firstWeekdayOfJune(year),
-              name: "H",
-              nameEn: "H",
-              kind: "regular",
-              confirmed: true,
-            },
-          ]
-        : [],
-  });
+  const wide = (holidaysFrom: number, holidaysTo: number): HolidayProvider =>
+    testProvider({
+      id: "W",
+      timeZone: "UTC",
+      supportedYears: { from: 1800, to: 2400 },
+      dataVersion: "1",
+      holidaysInYear: (year) =>
+        year >= holidaysFrom && year <= holidaysTo
+          ? [
+              {
+                date: firstWeekdayOfJune(year),
+                name: "H",
+                kind: "regular",
+                confirmed: true,
+              },
+            ]
+          : [],
+    });
   const plain = createCalendar({ closedWeekdays: [0, 6] });
   const options = (basis: ReturnType<typeof createCalendar>) => ({
     weekdayValues: ["c", "A", "A", "A", "A", "A", "c"] as const,
@@ -650,21 +649,21 @@ test("診断の範囲（DIAGNOSTIC_YEARS）: 28 年の繰り返しが成り立�
 
 test("提供元のデータの検査（invalid-provider-data）は、対応年のうち診断の範囲に入る年だけを調べる", () => {
   /** A provider of 1800-2400 whose data is wrong (a date of another year) in `bad` only */
-  const provider = (bad: number): HolidayProvider => ({
-    id: "W",
-    timeZone: "UTC",
-    supportedYears: { from: 1800, to: 2400 },
-    dataVersion: "1",
-    holidaysInYear: (year) => [
-      {
-        date: `${year === bad ? year + 1 : year}-01-01`,
-        name: "N",
-        nameEn: "N",
-        kind: "regular",
-        confirmed: true,
-      },
-    ],
-  });
+  const provider = (bad: number): HolidayProvider =>
+    testProvider({
+      id: "W",
+      timeZone: "UTC",
+      supportedYears: { from: 1800, to: 2400 },
+      dataVersion: "1",
+      holidaysInYear: (year) => [
+        {
+          date: `${year === bad ? year + 1 : year}-01-01`,
+          name: "N",
+          kind: "regular",
+          confirmed: true,
+        },
+      ],
+    });
   const codes = (bad: number): string[] =>
     diagnoseCalendar({ holidayProvider: provider(bad) }).map((d) => d.code);
   // The first and the last year of the diagnostic range are examined; the years next to them are not (the
@@ -683,15 +682,15 @@ test("提供元のデータの検査（invalid-provider-data）は、対応年�
 });
 
 test("基準のカレンダー（中の isOpen）が例外を投げる月は、例外の種類によらず判定できない月として扱い、error を出さない（0.32.8 までは holidayProvider の invalid-provider-data を出した。0.34.0 から基準は作成済みのカレンダーだけ）", () => {
-  const holidays: HolidayProvider<string> = {
+  const holidays: HolidayProvider<string> = testProvider({
     id: "H",
     timeZone: "UTC",
     supportedYears: { from: 2000, to: 2030 },
     dataVersion: "1",
     holidaysInYear: (year) => [
-      { date: `${year}-05-05`, name: "N", nameEn: "N", kind: "regular", confirmed: true },
+      { date: `${year}-05-05`, name: "N", kind: "regular", confirmed: true },
     ],
-  };
+  });
   const week = ["a", "b", "c", "d", "e", "f", "g"];
   const afterHoliday = {
     weekday: 1,
@@ -764,15 +763,16 @@ test("基準のカレンダー（中の isOpen）が例外を投げる月は、�
 });
 
 test("第 n 営業日の規則の基準のカレンダーの提供元の対応年の外に個別の日付があっても、診断は例外を投げず、error を出さない（0.32.6〜0.32.8 は、この 72 通りのうち 32 通りで InternalError を投げた）", () => {
-  const provider = (from: number, to: number): HolidayProvider => ({
-    id: `C${from}`,
-    timeZone: "UTC",
-    supportedYears: { from, to },
-    dataVersion: "1",
-    holidaysInYear: (year) => [
-      { date: `${year}-01-01`, name: "N", nameEn: "N", kind: "regular", confirmed: true },
-    ],
-  });
+  const provider = (from: number, to: number): HolidayProvider =>
+    testProvider({
+      id: `C${from}`,
+      timeZone: "UTC",
+      supportedYears: { from, to },
+      dataVersion: "1",
+      holidaysInYear: (year) => [
+        { date: `${year}-01-01`, name: "N", kind: "regular", confirmed: true },
+      ],
+    });
   const rules = [{ businessDayOfMonth: 1 }, { businessDayOfWeek: 1, weekStart: 0 }];
   // The supported years of the provider of the basis (it throws outside them)
   const basisYears: [number, number][] = [

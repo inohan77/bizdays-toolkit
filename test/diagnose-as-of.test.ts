@@ -7,7 +7,7 @@ import {
   type CalendarOptions,
   type HolidayProvider,
 } from "../src/index.ts";
-import { SHORT_PROVIDER } from "./support/provider.ts";
+import { SHORT_PROVIDER, testProvider } from "./support/provider.ts";
 import { diagnoseCalendar, diagnoseSchedule } from "../src/diagnose/index.ts";
 import { jp } from "../src/jp/index.ts";
 import { sg } from "../src/sg/index.ts";
@@ -239,7 +239,7 @@ const holidaysOf = (
   dates: readonly string[],
   extra: Record<string, unknown> = {},
 ): HolidayProvider<string> =>
-  ({
+  testProvider({
     id: "H",
     timeZone: "UTC",
     supportedYears: { from: 1955, to: 2099 },
@@ -247,7 +247,7 @@ const holidaysOf = (
     holidaysInYear: (y: number) =>
       dates
         .filter((d) => d.startsWith(`${y}-`))
-        .map((date) => ({ date, name: "h", nameEn: "h", kind: "regular", confirmed: true })),
+        .map((date) => ({ date, name: "h", kind: "regular", confirmed: true })),
     ...extra,
   }) as never;
 /** Consecutive days from `from` */
@@ -426,7 +426,6 @@ test("no-more-matches: 第 n 営業日の規則も、関わる提供元の祝日
 const holidayOf = (y: number, key: string, day: number, confirmed: boolean) => ({
   date: `${y}-05-${day}`,
   name: key,
-  nameEn: key,
   kind: "regular",
   confirmed,
   key,
@@ -435,7 +434,7 @@ const withoutConfirmedThrough = (
   predicted: readonly number[],
   throwsIn?: number,
 ): HolidayProvider<string> =>
-  ({
+  testProvider({
     id: "P",
     timeZone: "UTC",
     supportedYears: { from: 2020, to: 2035 },
@@ -475,9 +474,7 @@ test("no-more-matches: confirmedThrough のない提供元は、調べる年の�
     ({
       ...holidaysOf([]),
       holidaysInYear: (y: number) =>
-        y === 2028
-          ? [{ date: "2028-03-20", name: "h", nameEn: "h", kind: "regular", confirmed }]
-          : [],
+        y === 2028 ? [{ date: "2028-03-20", name: "h", kind: "regular", confirmed }] : [],
     }) as never;
   const withBasis = (confirmed: boolean) =>
     ({
@@ -498,20 +495,57 @@ test("no-more-matches: confirmedThrough のない提供元は、調べる年の�
   assert.deepEqual(brief(diagnoseSchedule(withBasis(true), { asOf: "2028-01-01" })), [
     ["info", MORE, "recurringRules[0]"],
   ]);
-  // A provider that breaks the contract of the same result every time: it throws from the third read of 2029, after
-  // the check of the provider data and the holiday lookup (which keeps the year) have read it, so only the check of
-  // the confirmed years meets the exception. The diagnostics do not throw (decisions.md #30), and the year counts as
-  // not confirmed, so no-more-matches is not reported (counting it as confirmed would report it)
+  // A provider that breaks the contract of the same result every time: it would throw from the second read of 2029.
+  // Since 0.36.0 one diagnosis reads each year of a provider once (decisions.md #24): the check of the provider data,
+  // the holiday lookup and the check of the confirmed years share what was read, so the exception is never met and
+  // the confirmed years are those the check of the data read. Until 0.35.1 the check of the confirmed years called
+  // the provider again (the third read), met the exception and did not report no-more-matches
   const reads = new Map<number, number>();
   const flaky = {
     ...withoutConfirmedThrough([]),
     holidaysInYear: (y: number) => {
       reads.set(y, (reads.get(y) ?? 0) + 1);
-      if (y === 2029 && reads.get(y)! > 2) throw new Error("no data any more");
+      if (y === 2029 && reads.get(y)! > 1) throw new Error("no data any more");
       return withoutConfirmedThrough([]).holidaysInYear(y);
     },
   } as never;
-  assert.deepEqual(at(flaky), []);
+  assert.deepEqual(at(flaky), [["info", MORE, "closedRecurringRules[0]"]]);
+  assert.equal(reads.get(2029), 1);
+  // The provider of a basis calendar is read by the basis itself (its own memo) and by the check of the confirmed years
+  // (the reader of the diagnosis): one that throws from its second read of 2029 meets only the check of the confirmed
+  // years, which counts the year as not confirmed without throwing (decisions.md #30), so no-more-matches is not
+  // reported. The rule (the 23rd business day of March) matches March 2028 (23 weekdays) and no March after it
+  const onBasis = (flaky: boolean) => {
+    const basisReads = new Map<number, number>();
+    const basis = createCalendar({
+      holidayProvider: {
+        ...holidaysOf([]),
+        holidaysInYear: (y: number) => {
+          basisReads.set(y, (basisReads.get(y) ?? 0) + 1);
+          if (flaky && y === 2029 && basisReads.get(y)! > 1) throw new Error("no data any more");
+          return [];
+        },
+      } as never,
+      closedWeekdays: [0, 6],
+    });
+    const options = {
+      weekdayValues: [0, 1, 1, 1, 1, 1, 0],
+      recurringRules: [
+        {
+          businessDayOfMonth: 23,
+          months: [3],
+          calendar: basis,
+          value: 9,
+          effectiveTo: "2030-12-31",
+        },
+      ],
+    } as never;
+    return { found: brief(diagnoseSchedule(options, { asOf: "2028-04-01" })), basisReads };
+  };
+  assert.deepEqual(onBasis(false).found, [["info", MORE, "recurringRules[0]"]]);
+  const flakyRun = onBasis(true);
+  assert.deepEqual(flakyRun.found, []);
+  assert.equal(flakyRun.basisReads.get(2029), 2);
   // A provider that throws in a year: the check of the provider data reports it, and no-more-matches is not
   // reported (the same in 0.33.0)
   assert.deepEqual(

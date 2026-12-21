@@ -25,7 +25,8 @@ import {
   type Weekday,
 } from "../core/date.ts";
 import { describeValue, rangeError } from "../core/errors.ts";
-import type { Holiday } from "../core/types.ts";
+import { copyNames } from "../core/names.ts";
+import type { Holiday, HolidayInput } from "../core/types.ts";
 import {
   checkHolidays,
   checkMonth,
@@ -33,6 +34,8 @@ import {
   checkYear,
   RENAMED_HOLIDAY_KEYS,
 } from "./checks.ts";
+
+export { createHolidayProvider } from "../core/holiday-provider.ts";
 
 /**
  * Easter Sunday of a year (Gregorian calendar). Good Friday is 2 days before, Easter Monday 1 day after, Ascension
@@ -143,15 +146,15 @@ export interface WithSubstituteDaysOptions<Kind extends string> {
   /** Kind given to substitute days (Holiday.kind; e.g. "substitute", "observed") */
   readonly kind: Kind;
   /**
-   * Names of a substitute day (name, nameEn). When omitted, those of the original holiday are inherited (the
-   * practice of GOV.UK and MOM). `names` are inherited from the original holiday even when the name is changed
+   * Names of a substitute day (`name`, and optionally `names`). When omitted, those of the original holiday are
+   * inherited (the practice of GOV.UK and MOM). `names` not returned are inherited from the original holiday
    * (decisions.md #26).
    * To change them, give a function that takes the original holiday (e.g. Japan's substitute holiday name, the
    * US "(observed)")
    */
-  readonly renameSubstitute?: (holiday: Holiday<Kind>) => {
+  readonly renameSubstitute?: (holiday: HolidayInput<Kind>) => {
     readonly name: string;
-    readonly nameEn: string;
+    readonly names?: Readonly<Record<string, string>> | undefined;
   };
   /**
    * Whether the original holiday (the day on a substituted weekday) stays in the result. "keep" (default) keeps
@@ -167,19 +170,20 @@ export interface WithSubstituteDaysOptions<Kind extends string> {
  * The holidays are processed in date order. For each holiday on a weekday listed in `directions`, the substitute is
  * the first day in that direction that is not an input holiday, not an earlier substitute and not on a listed
  * weekday. A substitute is never substituted again. It inherits `key`, `names` and `confirmed` of its holiday; its
- * `kind` is `options.kind`; its name is the holiday's unless `renameSubstitute` is given.
+ * `kind` is `options.kind`; its name is the holiday's unless `renameSubstitute` is given (`names` it returns
+ * replace the holiday's).
  *
  * @example US federal holidays (Saturday to the Friday before, Sunday to the Monday after)
  * withSubstituteDays(federal, { directions: { 6: "previous", 0: "next" }, kind: "observed",
- *   renameSubstitute: (h) => ({ name: `${h.name} (observed)`, nameEn: `${h.nameEn} (observed)` }) });
+ *   renameSubstitute: (h) => ({ name: `${h.name} (observed)` }) });
  * @example Japanese substitute holidays (a Sunday holiday moves to the next day that is not a holiday)
  * withSubstituteDays(holidays, { directions: { 0: "next" }, kind: "substitute",
- *   renameSubstitute: () => ({ name: "振替休日", nameEn: "Substitute Holiday" }) });
+ *   renameSubstitute: () => ({ name: "振替休日", names: { en: "Substitute Holiday" } }) });
  * @param holidays - Holidays of one year, with valid and distinct dates.
  * @param options - `directions` (weekday → "next" | "previous"), `kind` of the substitutes, optional
  *   `renameSubstitute`, and `originalPolicy` ("keep", the default, keeps the holiday that was moved; "drop" returns
  *   only its substitute).
- * @returns A frozen array of frozen holidays (copies holding only the contract's properties). A substitute can fall
+ * @returns A frozen array of frozen holidays (copies holding the six properties of Holiday as their own). A substitute can fall
  *   in the adjacent year (December 31 on a Sunday moves to January 1); a provider must return it for the year it
  *   falls in. Country-specific rules (a day between two holidays) are not included.
  * @throws RangeError `invalid-argument`, `invalid-date`, `invalid-weekday` for invalid arguments or an invalid result
@@ -188,7 +192,7 @@ export interface WithSubstituteDaysOptions<Kind extends string> {
  * @see decisions.md #4, #26
  */
 export function withSubstituteDays<Kind extends string>(
-  holidays: readonly Holiday<Kind>[],
+  holidays: readonly HolidayInput<Kind>[],
   options: WithSubstituteDaysOptions<Kind>,
 ): readonly Holiday<Kind>[] {
   // The result is made from the checked copies only (the given holidays are not read again. decisions.md #26);
@@ -214,47 +218,62 @@ export function withSubstituteDays<Kind extends string>(
     let day = addDays(h.date, step);
     while (taken.has(day) || rules[weekdayOf(day)] !== undefined) day = addDays(day, step);
     taken.add(day);
-    const named = name === undefined ? { name: h.name, nameEn: h.nameEn } : name(given.get(h)!);
-    // The names returned by the caller's function are checked too (so that a mistake does not surface only after
-    // the result is used as a provider. decisions.md #26); the values checked are the values used
-    const isObject = typeof named === "object" && named !== null;
-    // An unknown key of the result is an error, and its value is not read (docs/decisions.md #8)
-    const unknown =
-      isObject && !Array.isArray(named)
-        ? Object.keys(named).find((k) => !RENAMED_HOLIDAY_KEYS.includes(k))
-        : undefined;
-    if (unknown !== undefined)
-      throw rangeError(
-        "invalid-argument",
-        `options.renameSubstitute must return { name, nameEn } (for ${h.date}): ${JSON.stringify(unknown)} is not a known key`,
-      );
-    // name is read first, and nameEn only when name is a string (as in 0.34.1)
-    const newName: unknown = isObject ? named.name : undefined;
-    const newNameEn: unknown = typeof newName === "string" ? named!.nameEn : undefined;
-    if (typeof newName !== "string" || typeof newNameEn !== "string") {
-      // When name was read (it is not undefined), the message shows the values read, so the object is not read
-      // again for it; otherwise (a value that is not an object, an array, a Map, a Date, an object without name)
-      // the value is shown as it is, as in 0.34.1. Nothing else of the value is read here (no trap of a Proxy runs)
-      const shown =
-        newName === undefined
-          ? named
-          : typeof newName === "string"
-            ? { name: newName, nameEn: newNameEn }
-            : { name: newName };
-      throw rangeError(
-        "invalid-argument",
-        `options.renameSubstitute must return { name, nameEn } as strings (for ${h.date}): ${describeValue(shown)}`,
-      );
+    let newName = h.name;
+    let newNames = h.names;
+    if (name !== undefined) {
+      const named = name(given.get(h)!);
+      // The names returned by the caller's function are checked too (so that a mistake does not surface only after
+      // the result is used as a provider. decisions.md #26); the values checked are the values used
+      const isObject = typeof named === "object" && named !== null;
+      // An unknown key of the result is an error, and its value is not read (docs/decisions.md #8). Only the own
+      // enumerable keys are read (an inherited name is not taken. decisions.md #24)
+      const own = isObject && !Array.isArray(named) ? Object.keys(named) : [];
+      const unknown = own.find((k) => !RENAMED_HOLIDAY_KEYS.includes(k));
+      if (unknown !== undefined)
+        throw rangeError(
+          "invalid-argument",
+          `options.renameSubstitute must return { name, names? } (for ${h.date}): ${describeValue(unknown)} is not a known key`,
+        );
+      // name is read first, and names only when name is a string
+      const read: unknown = own.includes("name") ? named!.name : undefined;
+      if (typeof read !== "string") {
+        // The message shows only what was read (decisions.md #6): the name read, or what kind of value came back (with
+        // the own keys listed above). An object is not read again for the message (no getter, toJSON or trap of a
+        // Proxy runs)
+        const shown = !isObject
+          ? describeValue(named)
+          : Array.isArray(named)
+            ? "an array"
+            : read === undefined
+              ? `an object without name (its keys: ${describeValue(own)})`
+              : `{"name":${describeValue(read)}}`;
+        throw rangeError(
+          "invalid-argument",
+          `options.renameSubstitute must return { name, names? } with a string name (for ${h.date}): ${shown}`,
+        );
+      }
+      newName = read;
+      const names: unknown = own.includes("names") ? named!.names : undefined;
+      if (names !== undefined) {
+        // The same validation as for provider data (decisions.md #26), on a copy
+        const copied = copyNames(names);
+        if (typeof copied === "string")
+          throw rangeError(
+            "invalid-argument",
+            `options.renameSubstitute must return valid names (for ${h.date}): ${copied}`,
+          );
+        newNames = copied;
+      }
     }
+    // Every property is the substitute's own (decisions.md #24)
     result.push(
       Object.freeze({
         date: day,
         name: newName,
-        nameEn: newNameEn,
-        ...(h.names === undefined ? {} : { names: h.names }),
+        names: newNames,
         kind,
         confirmed: h.confirmed,
-        ...(h.key === undefined ? {} : { key: h.key }),
+        key: h.key,
       }),
     );
   }

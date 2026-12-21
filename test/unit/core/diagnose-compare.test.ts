@@ -41,6 +41,7 @@ import {
   type HolidaySource,
 } from "../../../src/core/schedule.ts";
 import type { HolidayProvider } from "../../../src/core/types.ts";
+import { testProvider } from "../../support/provider.ts";
 
 const day = dayNumberOf;
 const FROM = day(`${DIAGNOSTIC_YEARS.from}-01-01`);
@@ -48,13 +49,14 @@ const P2001 = day("2001-01-01");
 const DAYS_28 = day("2028-12-31") - P2001 + 1;
 type Week = [string, string, string, string, string, string, string];
 const WEEK: Week = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-const provider = (id: string, from: number, to: number): HolidayProvider<string> => ({
-  id,
-  timeZone: "UTC",
-  supportedYears: { from, to },
-  dataVersion: "1",
-  holidaysInYear: () => [],
-});
+const provider = (id: string, from: number, to: number): HolidayProvider<string> =>
+  testProvider({
+    id,
+    timeZone: "UTC",
+    supportedYears: { from, to },
+    dataVersion: "1",
+    holidaysInYear: () => [],
+  });
 /** Compiled valid schedule options */
 function compiledOf(options: Record<string, unknown>): CompiledSchedule<unknown, string> {
   const c = new IssueCollector();
@@ -207,6 +209,26 @@ describe("collectBasis", () => {
       out.rules.map((r) => r.weekday),
       [3, 4],
     );
+  });
+  test("a calendar shared by several paths is followed once (0.36.0; the fourth security audit, finding 4)", () => {
+    let p = createCalendar({ closedRecurringRules: [{ weekday: 3 }] });
+    let q = createCalendar({ closedRecurringRules: [{ weekday: 4 }] });
+    // Each level combines the two calendars below in both orders: 2^20 paths to each leaf
+    for (let i = 0; i < 20; i++)
+      [p, q] = [
+        combineCalendars([p, q], { open: "all" }),
+        combineCalendars([q, p], { open: "all" }),
+      ];
+    const out = inside();
+    collectBasis(p, out);
+    assert.deepEqual(
+      out.rules.map((r) => r.weekday),
+      [3, 4],
+    );
+    // A set of calendars already followed can be passed: nothing is added for them
+    const again = inside();
+    collectBasis(p, again, new Set([p]));
+    assert.deepEqual(again, inside());
   });
   test("the output is appended to", () => {
     const out: BasisInside = { edges: [1], spans: [{ from: 1, to: 2 }], rules: [] };

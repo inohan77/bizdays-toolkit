@@ -3,8 +3,9 @@ import "./strict-warnings.ts";
  * Checks how the time grows with the size of the input, shape by shape (docs/development-log.md, 0.33.3; run by the bench job
  * of CI after the bench, not by pnpm check: it measures time). Each shape is measured at a size and at a larger
  * size, and the ratio of the times is compared with a threshold: a time that grows with the size gives about the
- * ratio of the sizes, one that grows with its square gives about the square of it. 0.33.2 missed a part of NV-1
- * because the bench compared only two shapes with the previous version; a shape whose time grows too fast fails here
+ * ratio of the sizes, one that grows with its square gives about the square of it. 0.33.2 missed a part of the slow
+ * lookup of specific dates (docs/development-log.md, 0.33.3) because the bench compared only two shapes with the
+ * previous version; a shape whose time grows too fast fails here
  * however fast the machine is (the two sizes are measured one after the other on the same runner).
  *
  * The ranges of the calendar shapes grow with the number of specific dates (from the first to the last date): with a
@@ -23,6 +24,10 @@ import "./strict-warnings.ts";
  *   each time (design decisions 31)
  * - the diagnostics of a schedule with a removal chain of specific dates, and with overlapping annual ranges (found by
  *   the third security audit; design decisions 31; docs/development-log.md, 0.33.4)
+ * - the diagnostics of a schedule whose counting basis has many recurring rules (the fourth security audit, finding 4:
+ *   150,000 rules threw RangeError until 0.36.0; the time grows with the number of rules as in 0.35.1, the same
+ *   audit's proposal 28, not a vulnerability: 30.7 seconds for 100,000 rules there; the diagnostics judge the days of the basis for every
+ *   rule)
  *
  *   node scripts/check-scaling.ts [--package <dir>]
  *
@@ -218,6 +223,41 @@ for (const [name, method] of Object.entries(METHODS)) {
     sizes: [at(10), at(14)],
   });
 }
+
+/**
+ * The diagnostics of a schedule that counts business days on a calendar given as its basis (the fourth security
+ * audit, finding 4): a basis with many recurring rules (150,000 rules threw RangeError until 0.36.0, as the list of
+ * rules was spread into the arguments of a call; measured here at smaller sizes to keep the run short), and the
+ * combined calendars above as the basis (depth 18 threw RangeError until 0.36.0; each shared calendar is now
+ * followed once)
+ */
+const countingOn = (calendar: unknown) => () =>
+  diagnoseSchedule(
+    {
+      timeZone: "Asia/Tokyo",
+      weekdayValues: ["F", "W", "W", "W", "W", "W", "F"],
+      recurringRules: [{ businessDayOfMonth: 1, calendar, value: "X" }],
+    } as never,
+    { asOf: "2026-01-01" } as never,
+  );
+const manyRules = (n: number) =>
+  createCalendar({
+    timeZone: "Asia/Tokyo",
+    closedRecurringRules: Array.from({ length: n }, (_, i) => ({
+      dayOfMonth: 1 + (i % 28),
+      months: [1 + (i % 12)],
+    })),
+  } as never);
+shapes.push({
+  name: "schedule diagnostics, counting basis with many recurring rules",
+  known: true,
+  sizes: [countingOn(manyRules(2500)), countingOn(manyRules(10_000))],
+});
+shapes.push({
+  name: "schedule diagnostics, combined counting basis, depth 14 and 18",
+  known: false,
+  sizes: [countingOn(diamond(14)), countingOn(diamond(18))],
+});
 
 const now = () => performance.now();
 const measure = ({ name, known, sizes }: Shape): ScalingResult => ({

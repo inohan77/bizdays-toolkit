@@ -6,6 +6,46 @@ Entries from 0.31.0 are in English. Earlier entries remain in Japanese (their **
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-22
+
+This minor version contains breaking changes. It stops treating Japan specially, makes the bundled holiday providers with one published function, `createHolidayProvider`, and gives every returned holiday the same shape: the English name moves from `nameEn` to `names.en`, and a provider names the language of its `name` in `language`. It also fixes the handling of very large inputs, the number of times the diagnostics call a provider, and the text of messages that contain your strings. Work is needed if you use the four holiday functions of `bizdays-toolkit/jp`, `nameEn`, or a holiday provider you wrote yourself. See Migration below.
+
+### Added
+
+- `createHolidayProvider` (`bizdays-toolkit/provider`) makes a holiday provider from its members and a function that computes the holidays of a year. It reads the definition once (an unknown key is an `invalid-argument`, an invalid member an `invalid-provider`), checks the holidays of each year with the same checks as a calendar (`invalid-provider-data`), keeps each year that passed the checks, and returns frozen holidays in a frozen array sorted by date. The type `CreatedHolidayProvider` is what it returns, and `HolidayInput` is the type of the holidays that the definition's `holidaysInYear` returns. The bundled providers (`jp`, the four UK providers, `sg`, `metropole` and `alsaceMoselle`) are made with it, and their holiday data is unchanged (design decisions 26, 27)
+
+### Changed
+
+- **Breaking:** Every holiday the library returns (the methods of a calendar, the bundled providers, `withSubstituteDays`) has the same six own keys: `date`, `name`, `names`, `kind`, `confirmed` and `key`; `names` and `key` are `undefined` when the holiday has none. `JSON.stringify` leaves out keys whose value is `undefined`, so these two keys add nothing to its text (the text of a Japanese or French holiday still changes, because `nameEn` moves to `names.en`), but `"key" in holiday` is now `true` and a deep comparison with an object without `names` or `key` fails (design decisions 24)
+- **Breaking:** A holiday provider has a new required member `language`: the language of the holidays' `name`, a canonical BCP 47 language tag. A provider without it, or with a tag that is not canonical, is an `invalid-provider` when you create a calendar or a schedule, and an `error` of the diagnostics. The bundled providers have `"ja"` (`jp`), `"en"` (the UK providers and `sg`) and `"fr"` (the French providers). A key of a holiday's `names` that is the provider's `language` is an `invalid-provider-data` (design decisions 24)
+- **Breaking:** `renameSubstitute` of `withSubstituteDays` returns `{ name, names? }` (it returned `{ name, nameEn }`); a substitute day keeps the original holiday's `names` when it returns none. `nameEn` in its result is an `invalid-argument` (design decisions 26)
+- **Breaking:** The keys of a holiday (returned by a provider, passed to `withSubstituteDays`, or returned by `renameSubstitute`) are read from its own enumerable properties only: a key on its prototype or a key that is not enumerable is read as absent. 0.35.x read inherited keys too (design decisions 6)
+- The kind `"national"` in `kinds` is a kind like any other: options with a holiday provider whose ID is `"JP"` no longer throw `invalid-option` for it, and the diagnostics report a rule that names it as `never-matches`, as they do for any kind that no holiday has. `migrateCalendarOptions` and `migrateScheduleOptions` still rewrite it to `"regular"` when every provider has the ID `"JP"` (design decisions 10)
+- The bundled providers have the members `language` and `confirmedThrough` as own properties (`confirmedThrough` is `undefined` for the French providers), and their `out-of-range` message names the provider's ID: `Holidays for JP are supported for 1955-2099; requested 1900` (it was `Japanese holidays are supported for 1955-2099; requested 1900`, and so on for each country)
+- The diagnostics read each year of a holiday provider once per call: a provider is no longer called once per rule (0.35.1 called it again for each rule that needed the year). A calendar given as the `calendar` of a rule still reads its own providers through its own cache, so their years can be read twice in one call (design decisions 24)
+
+### Removed
+
+- **Breaking:** `isHoliday`, `holidayOn`, `holidaysInYear` and `holidaysBetween` of `bizdays-toolkit/jp`. Make a calendar with `createCalendar({ holidayProvider: jp })` and call its methods of the same names: for every day of the supported years (1955-2099), `isHoliday` gives the same result, and `holidayOn`, `holidaysInYear` and `holidaysBetween` return the same holidays, in the new shape of this version (six keys, no `nameEn`). `bizdays-toolkit/jp` now exports the provider `jp` and types only, like the other countries (design decisions 7)
+- **Breaking:** `nameEn` of a holiday. The English name of a Japanese or French holiday is `names.en`; the UK providers and `sg`, whose `language` is English, have no `names.en`. `nameEn` in a holiday that a provider returns is an `invalid-provider-data`, and in a holiday passed to `withSubstituteDays` an `invalid-argument` (an unknown key)
+
+### Fixed
+
+- Very large inputs (such as 150,000 rules, or calendars nested deeply through shared `calendar` rules) threw a `RangeError` ("Maximum call stack size exceeded") from inside the library, because arrays were spread into function arguments and shared calendars were visited once per path. Such inputs no longer throw; they can still take long (`diagnoseSchedule` of a schedule whose calendar has 150,000 rules took about a minute when measured)
+- After recording an error for a value, the library reads nothing more of that value: the options of `withSubstituteDays` that are not an options object, a `timeZone` that is not valid, and a result of `renameSubstitute` without `name` are no longer read again to write the message (design decisions 6)
+- Your strings in messages (unknown keys of the options, of the holidays a provider returns, of what `renameSubstitute` returns and of a date input; the ID of a provider; the name of a holiday; values shown in messages; and what a holiday provider threw, as the diagnostics show it) are written with control characters, line and paragraph separators, format characters and unusual spaces escaped as `\uXXXX`, so a message is always one line of visible text
+- Documents: the guide said that unknown keys in the second argument of the diagnostics are ignored; they are an `invalid-argument` (since 0.35.0)
+
+### Migration
+
+This version needs work if one of these applies. The same steps, with examples, are in [docs/migration.md](./docs/migration.md) (in Japanese).
+
+- **You use `isHoliday`, `holidayOn`, `holidaysInYear` or `holidaysBetween` of `bizdays-toolkit/jp`.** Make a calendar once and call its methods: `const calendar = createCalendar({ holidayProvider: jp })`, then `calendar.isHoliday(date)`, `calendar.holidayOn(date)`, `calendar.holidaysInYear(year)`, `calendar.holidaysBetween(from, to)`. They return the same holidays on the same days, in the new shape of this version. Make the calendar once (at module level), not at every call
+- **You read `nameEn` of a holiday.** Read `names?.en` for the Japanese and French providers. For a name in English from any provider, read `name` when the provider's `language` is `"en"` and `names?.en` otherwise
+- **You wrote a holiday provider.** Add `language` (the language of `name`), move `nameEn` to `names: { en: … }` (leave it out when `language` is English), and make `renameSubstitute` return `{ name }` or `{ name, names }`. Make the provider with `createHolidayProvider` to have the holidays checked and each year kept; a provider you write as an object still works. Write the keys of a holiday as its own properties
+- **Your tests compare holidays deeply with objects without `names` or `key`, or check `"key" in holiday`.** Add `names: undefined` and `key: undefined` to the expected objects, or compare the keys you need
+- **Your options have `"national"` in `kinds` with a provider whose ID is `"JP"`.** It no longer throws; it matches no holiday. Rewrite it as before (`"regular"`, or the `keys` of the national holidays when you combine providers), and check that the diagnostics report no `never-matches`
+
 ## [0.35.1] - 2026-12-20
 
 This patch version makes every call stop with the same message when a holiday provider, a calendar or a schedule is passed as its options, removes an outdated part of a diagnostic message, and corrects documents that still described the old names as accepted. Results of valid options and arguments are unchanged.
@@ -1353,7 +1393,8 @@ This version rebuilds the `redundant` diagnostic so that the reported rules can 
 
 - 日本: 2026 年 2 月の官報（2027 年の春分・秋分の日）まで反映（`dataVersion: "2026-02"`、`confirmedThrough: 2027`）
 
-[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.35.1...HEAD
+[Unreleased]: https://github.com/inohan77/bizdays-toolkit/compare/v0.36.0...HEAD
+[0.36.0]: https://github.com/inohan77/bizdays-toolkit/compare/v0.35.1...v0.36.0
 [0.35.1]: https://github.com/inohan77/bizdays-toolkit/compare/v0.35.0...v0.35.1
 [0.35.0]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.2...v0.35.0
 [0.34.2]: https://github.com/inohan77/bizdays-toolkit/compare/v0.34.1...v0.34.2

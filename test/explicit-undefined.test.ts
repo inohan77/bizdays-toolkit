@@ -39,9 +39,7 @@ const schedule = createSchedule({
 });
 const opensOf = (c: { daysBetween(a: string, b: string): readonly { open: boolean }[] }) =>
   c.daysBetween("2026-12-25", "2027-01-10").map((d) => d.open);
-const holidays = [
-  { date: "2026-01-04", name: "X", nameEn: "X", kind: "regular", confirmed: true },
-] as const;
+const holidays = [{ date: "2026-01-04", name: "X", kind: "regular", confirmed: true }] as const;
 
 /**
  * Per option type: the call, the ways of writing tried, and the place of the old names (written undefined, an old
@@ -112,9 +110,8 @@ const CASES: readonly {
       {
         directions: { 0: "next" },
         kind: "substitute",
-        renameSubstitute: (h: { name: string; nameEn: string }) => ({
+        renameSubstitute: (h: { name: string }) => ({
           name: `${h.name}（振替）`,
-          nameEn: `${h.nameEn} (substitute)`,
         }),
       },
       { directions: { 0: "next" }, kind: "substitute", originalPolicy: "drop" },

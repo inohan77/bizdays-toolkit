@@ -2,11 +2,29 @@
 // 2025-2027, so that tests comparing all days run fast.
 // Holidays: New Year's Day, the holidays in May (May 6 is a substitute when one falls on a Sunday), the third
 // Monday of July and December 25.
-import { addDays, type Holiday, type HolidayProvider } from "../../src/index.ts";
+import { addDays, type HolidayInput, type HolidayProvider } from "../../src/index.ts";
 import { jp, type JpHolidayKind } from "../../src/jp/index.ts";
 import { daysOf } from "./compare.ts";
 
-const holidaysIn = (year: number): Holiday[] => {
+/**
+ * A holiday provider for tests: the default members (id "XX", time zone UTC, language "en", supported years
+ * 2020-2030, data version "test", no holidays) with the given members in their place. Tests use this, so that a
+ * change of the provider contract is made here only; a test of the shape of a provider itself (a member left out or
+ * wrong on purpose) writes the object instead.
+ */
+export const testProvider = <Kind extends string = string>(
+  members: Partial<HolidayProvider<Kind>> = {},
+): HolidayProvider<Kind> => ({
+  id: "XX",
+  timeZone: "UTC",
+  language: "en",
+  supportedYears: { from: 2020, to: 2030 },
+  dataVersion: "test",
+  holidaysInYear: () => [],
+  ...members,
+});
+
+const holidaysIn = (year: number): HolidayInput[] => {
   const list: [string, string, string][] = [
     [`${year}-01-01`, "regular", "new-year"],
     [`${year}-05-03`, "regular", "a"],
@@ -25,16 +43,14 @@ const holidaysIn = (year: number): Holiday[] => {
     list.push([`${year}-05-06`, "substitute", "c"]);
   return list
     .sort((a, b) => (a[0] < b[0] ? -1 : 1))
-    .map(([date, kind, key]) => ({ date, name: key, nameEn: key, kind, key, confirmed: true }));
+    .map(([date, kind, key]) => ({ date, name: key, kind, key, confirmed: true }));
 };
 
-export const SHORT_PROVIDER: HolidayProvider<string> = {
-  id: "XX",
-  timeZone: "UTC",
+export const SHORT_PROVIDER: HolidayProvider<string> = testProvider({
   supportedYears: { from: 2025, to: 2027 },
   dataVersion: "2026-10",
   holidaysInYear: holidaysIn,
-};
+});
 export const SHORT_KINDS = ["regular", "substitute"] as const;
 export const SHORT_KEYS = ["new-year", "b", "mon", "xmas"] as const;
 
@@ -62,22 +78,20 @@ export const holidaysOn = (
   dates: readonly string[],
   supportedYears: { readonly from: number; readonly to: number } = { from: 2020, to: 2030 },
   id = "XX",
-): HolidayProvider<string> => ({
-  id,
-  timeZone: "UTC",
-  supportedYears,
-  dataVersion: "test",
-  holidaysInYear: (year) =>
-    dates
-      .filter((date) => Number(date.slice(0, 4)) === year)
-      .map((date) => ({
-        date,
-        name: "shutdown",
-        nameEn: "shutdown",
-        kind: "regular",
-        confirmed: true,
-      })),
-});
+): HolidayProvider<string> =>
+  testProvider({
+    id,
+    supportedYears,
+    holidaysInYear: (year) =>
+      dates
+        .filter((date) => Number(date.slice(0, 4)) === year)
+        .map((date) => ({
+          date,
+          name: "shutdown",
+          kind: "regular",
+          confirmed: true,
+        })),
+  });
 
 /**
  * A provider that returns holidays lasting `days` days from `start` (beyond 31 days the day of an

@@ -5,67 +5,89 @@
         "key": "new-year",
         "kind": "regular",
         "name": "元日",
-        "nameEn": "New Year's Day"
+        "names": {
+          "en": "New Year's Day"
+        }
       },
       {
         "key": "coming-of-age",
         "kind": "regular",
         "name": "成人の日",
-        "nameEn": "Coming of Age Day"
+        "names": {
+          "en": "Coming of Age Day"
+        }
       },
       {
         "key": "vernal-equinox",
         "kind": "regular",
         "name": "春分の日",
-        "nameEn": "Vernal Equinox Day"
+        "names": {
+          "en": "Vernal Equinox Day"
+        }
       },
       {
         "key": "emperors-birthday",
         "kind": "regular",
         "name": "天皇誕生日",
-        "nameEn": "The Emperor's Birthday"
+        "names": {
+          "en": "The Emperor's Birthday"
+        }
       },
       {
         "key": "constitution-memorial",
         "kind": "regular",
         "name": "憲法記念日",
-        "nameEn": "Constitution Memorial Day"
+        "names": {
+          "en": "Constitution Memorial Day"
+        }
       },
       {
         "key": "childrens",
         "kind": "regular",
         "name": "こどもの日",
-        "nameEn": "Children's Day"
+        "names": {
+          "en": "Children's Day"
+        }
       },
       {
         "key": "autumnal-equinox",
         "kind": "regular",
         "name": "秋分の日",
-        "nameEn": "Autumnal Equinox Day"
+        "names": {
+          "en": "Autumnal Equinox Day"
+        }
       },
       {
         "key": "culture",
         "kind": "regular",
         "name": "文化の日",
-        "nameEn": "Culture Day"
+        "names": {
+          "en": "Culture Day"
+        }
       },
       {
         "key": "labor-thanksgiving",
         "kind": "regular",
         "name": "勤労感謝の日",
-        "nameEn": "Labor Thanksgiving Day"
+        "names": {
+          "en": "Labor Thanksgiving Day"
+        }
       },
       {
         "key": "respect-for-the-aged",
         "kind": "regular",
         "name": "敬老の日",
-        "nameEn": "Respect for the Aged Day"
+        "names": {
+          "en": "Respect for the Aged Day"
+        }
       },
       {
         "key": "sports",
         "kind": "regular",
         "name": "体育の日",
-        "nameEn": "Health and Sports Day",
+        "names": {
+          "en": "Health and Sports Day"
+        },
         "from": 1966,
         "to": 2019
       },
@@ -73,7 +95,9 @@
         "key": "sports",
         "kind": "regular",
         "name": "スポーツの日",
-        "nameEn": "Sports Day",
+        "names": {
+          "en": "Sports Day"
+        },
         "from": 2020,
         "to": 2099
       },
@@ -81,127 +105,169 @@
         "key": "national-foundation",
         "kind": "regular",
         "name": "建国記念の日",
-        "nameEn": "National Foundation Day"
+        "names": {
+          "en": "National Foundation Day"
+        }
       },
       {
         "key": "emperors-birthday",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       },
       {
         "key": "autumnal-equinox",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       },
       {
         "key": "childrens",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       },
       {
         "key": "respect-for-the-aged",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       },
       {
         "key": "culture",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       },
       {
         "key": "labor-thanksgiving",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       },
       {
         "key": "sports",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       },
       {
         "key": "new-year",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       },
       {
         "key": "coming-of-age",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       },
       {
         "key": "national-foundation",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       },
       {
         "key": "constitution-memorial",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       },
       {
         "key": "vernal-equinox",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       },
       {
         "key": "greenery",
         "kind": "regular",
         "name": "みどりの日",
-        "nameEn": "Greenery Day"
+        "names": {
+          "en": "Greenery Day"
+        }
       },
       {
         "key": "greenery",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       },
       {
         "key": "marine",
         "kind": "regular",
         "name": "海の日",
-        "nameEn": "Marine Day"
+        "names": {
+          "en": "Marine Day"
+        }
       },
       {
         "key": "marine",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       },
       {
         "key": "showa",
         "kind": "regular",
         "name": "昭和の日",
-        "nameEn": "Showa Day"
+        "names": {
+          "en": "Showa Day"
+        }
       },
       {
         "key": "showa",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       },
       {
         "key": "mountain",
         "kind": "regular",
         "name": "山の日",
-        "nameEn": "Mountain Day"
+        "names": {
+          "en": "Mountain Day"
+        }
       },
       {
         "key": "mountain",
         "kind": "substitute",
         "name": "振替休日",
-        "nameEn": "Substitute Holiday"
+        "names": {
+          "en": "Substitute Holiday"
+        }
       }
     ],
     "special": [
@@ -209,223 +275,297 @@
         "date": "1959-04-10",
         "kind": "special",
         "name": "皇太子明仁親王の結婚の儀",
-        "nameEn": "Wedding Ceremony of Crown Prince Akihito"
+        "names": {
+          "en": "Wedding Ceremony of Crown Prince Akihito"
+        }
       },
       {
         "date": "1988-05-04",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "1989-02-24",
         "kind": "special",
         "name": "昭和天皇の大喪の礼",
-        "nameEn": "Funeral Ceremony of Emperor Showa"
+        "names": {
+          "en": "Funeral Ceremony of Emperor Showa"
+        }
       },
       {
         "date": "1989-05-04",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "1990-05-04",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "1990-11-12",
         "kind": "special",
         "name": "即位礼正殿の儀",
-        "nameEn": "Enthronement Ceremony"
+        "names": {
+          "en": "Enthronement Ceremony"
+        }
       },
       {
         "date": "1991-05-04",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "1993-05-04",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "1993-06-09",
         "kind": "special",
         "name": "皇太子徳仁親王の結婚の儀",
-        "nameEn": "Wedding Ceremony of Crown Prince Naruhito"
+        "names": {
+          "en": "Wedding Ceremony of Crown Prince Naruhito"
+        }
       },
       {
         "date": "1994-05-04",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "1995-05-04",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "1996-05-04",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "1999-05-04",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2000-05-04",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2001-05-04",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2002-05-04",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2004-05-04",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2005-05-04",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2006-05-04",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2009-09-22",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2015-09-22",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2019-04-30",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2019-05-01",
         "kind": "special",
         "name": "天皇の即位の日",
-        "nameEn": "Enthronement Day"
+        "names": {
+          "en": "Enthronement Day"
+        }
       },
       {
         "date": "2019-05-02",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2019-10-22",
         "kind": "special",
         "name": "即位礼正殿の儀の行われる日",
-        "nameEn": "Enthronement Ceremony Day"
+        "names": {
+          "en": "Enthronement Ceremony Day"
+        }
       },
       {
         "date": "2026-09-22",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2032-09-21",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2037-09-22",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2043-09-22",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2049-09-21",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2054-09-22",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2060-09-21",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2071-09-22",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2077-09-21",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2088-09-21",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2094-09-21",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       },
       {
         "date": "2099-09-22",
         "kind": "citizens",
         "name": "国民の休日",
-        "nameEn": "Citizens' Holiday"
+        "names": {
+          "en": "Citizens' Holiday"
+        }
       }
     ]
   },
@@ -434,68 +574,57 @@
       {
         "key": "new-year",
         "kind": "regular",
-        "name": "New Year’s Day",
-        "nameEn": "New Year’s Day"
+        "name": "New Year’s Day"
       },
       {
         "key": "good-friday",
         "kind": "regular",
-        "name": "Good Friday",
-        "nameEn": "Good Friday"
+        "name": "Good Friday"
       },
       {
         "key": "easter-monday",
         "kind": "regular",
-        "name": "Easter Monday",
-        "nameEn": "Easter Monday"
+        "name": "Easter Monday"
       },
       {
         "key": "spring",
         "kind": "regular",
-        "name": "Spring bank holiday",
-        "nameEn": "Spring bank holiday"
+        "name": "Spring bank holiday"
       },
       {
         "key": "summer",
         "kind": "regular",
-        "name": "Summer bank holiday",
-        "nameEn": "Summer bank holiday"
+        "name": "Summer bank holiday"
       },
       {
         "key": "christmas",
         "kind": "regular",
-        "name": "Christmas Day",
-        "nameEn": "Christmas Day"
+        "name": "Christmas Day"
       },
       {
         "key": "boxing-day",
         "kind": "regular",
-        "name": "Boxing Day",
-        "nameEn": "Boxing Day"
+        "name": "Boxing Day"
       },
       {
         "key": "boxing-day",
         "kind": "substitute",
-        "name": "Boxing Day",
-        "nameEn": "Boxing Day"
+        "name": "Boxing Day"
       },
       {
         "key": "christmas",
         "kind": "substitute",
-        "name": "Christmas Day",
-        "nameEn": "Christmas Day"
+        "name": "Christmas Day"
       },
       {
         "key": "new-year",
         "kind": "substitute",
-        "name": "New Year’s Day",
-        "nameEn": "New Year’s Day"
+        "name": "New Year’s Day"
       },
       {
         "key": "early-may",
         "kind": "regular",
         "name": "Early May bank holiday",
-        "nameEn": "Early May bank holiday",
         "from": 1978,
         "to": 2099
       },
@@ -503,7 +632,6 @@
         "key": "early-may",
         "kind": "regular",
         "name": "Early May bank holiday (VE day)",
-        "nameEn": "Early May bank holiday (VE day)",
         "from": 2020,
         "to": 2020
       }
@@ -512,56 +640,47 @@
       {
         "date": "1977-06-07",
         "kind": "special",
-        "name": "Silver Jubilee bank holiday",
-        "nameEn": "Silver Jubilee bank holiday"
+        "name": "Silver Jubilee bank holiday"
       },
       {
         "date": "1981-07-29",
         "kind": "special",
-        "name": "Royal Wedding bank holiday",
-        "nameEn": "Royal Wedding bank holiday"
+        "name": "Royal Wedding bank holiday"
       },
       {
         "date": "1999-12-31",
         "kind": "special",
-        "name": "Additional bank holiday (Millennium)",
-        "nameEn": "Additional bank holiday (Millennium)"
+        "name": "Additional bank holiday (Millennium)"
       },
       {
         "date": "2002-06-03",
         "kind": "special",
-        "name": "Golden Jubilee bank holiday",
-        "nameEn": "Golden Jubilee bank holiday"
+        "name": "Golden Jubilee bank holiday"
       },
       {
         "date": "2011-04-29",
         "kind": "special",
-        "name": "Royal Wedding bank holiday",
-        "nameEn": "Royal Wedding bank holiday"
+        "name": "Royal Wedding bank holiday"
       },
       {
         "date": "2012-06-05",
         "kind": "special",
-        "name": "Queen’s Diamond Jubilee",
-        "nameEn": "Queen’s Diamond Jubilee"
+        "name": "Queen’s Diamond Jubilee"
       },
       {
         "date": "2022-06-03",
         "kind": "special",
-        "name": "Platinum Jubilee bank holiday",
-        "nameEn": "Platinum Jubilee bank holiday"
+        "name": "Platinum Jubilee bank holiday"
       },
       {
         "date": "2022-09-19",
         "kind": "special",
-        "name": "Bank Holiday for the State Funeral of Queen Elizabeth II",
-        "nameEn": "Bank Holiday for the State Funeral of Queen Elizabeth II"
+        "name": "Bank Holiday for the State Funeral of Queen Elizabeth II"
       },
       {
         "date": "2023-05-08",
         "kind": "special",
-        "name": "Bank holiday for the coronation of King Charles III",
-        "nameEn": "Bank holiday for the coronation of King Charles III"
+        "name": "Bank holiday for the coronation of King Charles III"
       }
     ]
   },
@@ -571,7 +690,6 @@
         "key": "new-year",
         "kind": "regular",
         "name": "New Year’s Day",
-        "nameEn": "New Year’s Day",
         "names": {
           "cy": "Dydd Calan"
         }
@@ -580,7 +698,6 @@
         "key": "good-friday",
         "kind": "regular",
         "name": "Good Friday",
-        "nameEn": "Good Friday",
         "names": {
           "cy": "Gwener y Groglith"
         }
@@ -589,7 +706,6 @@
         "key": "easter-monday",
         "kind": "regular",
         "name": "Easter Monday",
-        "nameEn": "Easter Monday",
         "names": {
           "cy": "Llun y Pasg"
         }
@@ -598,7 +714,6 @@
         "key": "spring",
         "kind": "regular",
         "name": "Spring bank holiday",
-        "nameEn": "Spring bank holiday",
         "names": {
           "cy": "Gŵyl banc y gwanwyn"
         }
@@ -607,7 +722,6 @@
         "key": "summer",
         "kind": "regular",
         "name": "Summer bank holiday",
-        "nameEn": "Summer bank holiday",
         "names": {
           "cy": "Gŵyl banc yr haf"
         }
@@ -616,7 +730,6 @@
         "key": "christmas",
         "kind": "regular",
         "name": "Christmas Day",
-        "nameEn": "Christmas Day",
         "names": {
           "cy": "Dydd Nadolig"
         }
@@ -625,7 +738,6 @@
         "key": "boxing-day",
         "kind": "regular",
         "name": "Boxing Day",
-        "nameEn": "Boxing Day",
         "names": {
           "cy": "Dydd San Steffan"
         }
@@ -634,7 +746,6 @@
         "key": "boxing-day",
         "kind": "substitute",
         "name": "Boxing Day",
-        "nameEn": "Boxing Day",
         "names": {
           "cy": "Dydd San Steffan"
         }
@@ -643,7 +754,6 @@
         "key": "christmas",
         "kind": "substitute",
         "name": "Christmas Day",
-        "nameEn": "Christmas Day",
         "names": {
           "cy": "Dydd Nadolig"
         }
@@ -652,7 +762,6 @@
         "key": "new-year",
         "kind": "substitute",
         "name": "New Year’s Day",
-        "nameEn": "New Year’s Day",
         "names": {
           "cy": "Dydd Calan"
         }
@@ -661,7 +770,6 @@
         "key": "early-may",
         "kind": "regular",
         "name": "Early May bank holiday",
-        "nameEn": "Early May bank holiday",
         "names": {
           "cy": "Gŵyl banc dechrau Mai"
         },
@@ -672,7 +780,6 @@
         "key": "early-may",
         "kind": "regular",
         "name": "Early May bank holiday (VE day)",
-        "nameEn": "Early May bank holiday (VE day)",
         "names": {
           "cy": "Gŵyl banc dechrau Mai (diwrnod VE)"
         },
@@ -684,38 +791,32 @@
       {
         "date": "1977-06-07",
         "kind": "special",
-        "name": "Silver Jubilee bank holiday",
-        "nameEn": "Silver Jubilee bank holiday"
+        "name": "Silver Jubilee bank holiday"
       },
       {
         "date": "1981-07-29",
         "kind": "special",
-        "name": "Royal Wedding bank holiday",
-        "nameEn": "Royal Wedding bank holiday"
+        "name": "Royal Wedding bank holiday"
       },
       {
         "date": "1999-12-31",
         "kind": "special",
-        "name": "Additional bank holiday (Millennium)",
-        "nameEn": "Additional bank holiday (Millennium)"
+        "name": "Additional bank holiday (Millennium)"
       },
       {
         "date": "2002-06-03",
         "kind": "special",
-        "name": "Golden Jubilee bank holiday",
-        "nameEn": "Golden Jubilee bank holiday"
+        "name": "Golden Jubilee bank holiday"
       },
       {
         "date": "2011-04-29",
         "kind": "special",
-        "name": "Royal Wedding bank holiday",
-        "nameEn": "Royal Wedding bank holiday"
+        "name": "Royal Wedding bank holiday"
       },
       {
         "date": "2012-06-05",
         "kind": "special",
         "name": "Queen’s Diamond Jubilee",
-        "nameEn": "Queen’s Diamond Jubilee",
         "names": {
           "cy": "Jiwbilî Ddiemwnt y Frenhines"
         }
@@ -724,7 +825,6 @@
         "date": "2022-06-03",
         "kind": "special",
         "name": "Platinum Jubilee bank holiday",
-        "nameEn": "Platinum Jubilee bank holiday",
         "names": {
           "cy": "Gŵyl banc Jiwbilî Blatinwm"
         }
@@ -733,7 +833,6 @@
         "date": "2022-09-19",
         "kind": "special",
         "name": "Bank Holiday for the State Funeral of Queen Elizabeth II",
-        "nameEn": "Bank Holiday for the State Funeral of Queen Elizabeth II",
         "names": {
           "cy": "Gŵyl y Banc ar gyfer Angladd Gwladol y Frenhines Elizabeth II"
         }
@@ -742,7 +841,6 @@
         "date": "2023-05-08",
         "kind": "special",
         "name": "Bank holiday for the coronation of King Charles III",
-        "nameEn": "Bank holiday for the coronation of King Charles III",
         "names": {
           "cy": "Gŵyl y banc ar gyfer coroni Brenin Siarl III"
         }
@@ -754,26 +852,22 @@
       {
         "key": "new-year",
         "kind": "regular",
-        "name": "New Year’s Day",
-        "nameEn": "New Year’s Day"
+        "name": "New Year’s Day"
       },
       {
         "key": "2nd-january",
         "kind": "regular",
-        "name": "2nd January",
-        "nameEn": "2nd January"
+        "name": "2nd January"
       },
       {
         "key": "good-friday",
         "kind": "regular",
-        "name": "Good Friday",
-        "nameEn": "Good Friday"
+        "name": "Good Friday"
       },
       {
         "key": "early-may",
         "kind": "regular",
         "name": "Early May bank holiday",
-        "nameEn": "Early May bank holiday",
         "from": 1974,
         "to": 2099
       },
@@ -781,137 +875,115 @@
         "key": "early-may",
         "kind": "regular",
         "name": "Early May bank holiday (VE day)",
-        "nameEn": "Early May bank holiday (VE day)",
         "from": 2020,
         "to": 2020
       },
       {
         "key": "summer",
         "kind": "regular",
-        "name": "Summer bank holiday",
-        "nameEn": "Summer bank holiday"
+        "name": "Summer bank holiday"
       },
       {
         "key": "christmas",
         "kind": "regular",
-        "name": "Christmas Day",
-        "nameEn": "Christmas Day"
+        "name": "Christmas Day"
       },
       {
         "key": "boxing-day",
         "kind": "regular",
-        "name": "Boxing Day",
-        "nameEn": "Boxing Day"
+        "name": "Boxing Day"
       },
       {
         "key": "boxing-day",
         "kind": "substitute",
-        "name": "Boxing Day",
-        "nameEn": "Boxing Day"
+        "name": "Boxing Day"
       },
       {
         "key": "christmas",
         "kind": "substitute",
-        "name": "Christmas Day",
-        "nameEn": "Christmas Day"
+        "name": "Christmas Day"
       },
       {
         "key": "2nd-january",
         "kind": "substitute",
-        "name": "2nd January",
-        "nameEn": "2nd January"
+        "name": "2nd January"
       },
       {
         "key": "new-year",
         "kind": "substitute",
-        "name": "New Year’s Day",
-        "nameEn": "New Year’s Day"
+        "name": "New Year’s Day"
       },
       {
         "key": "spring",
         "kind": "regular",
-        "name": "Spring bank holiday",
-        "nameEn": "Spring bank holiday"
+        "name": "Spring bank holiday"
       },
       {
         "key": "st-andrews",
         "kind": "regular",
-        "name": "St Andrew’s Day",
-        "nameEn": "St Andrew’s Day"
+        "name": "St Andrew’s Day"
       },
       {
         "key": "st-andrews",
         "kind": "substitute",
-        "name": "St Andrew’s Day",
-        "nameEn": "St Andrew’s Day"
+        "name": "St Andrew’s Day"
       }
     ],
     "special": [
       {
         "date": "1977-06-06",
         "kind": "special",
-        "name": "Silver Jubilee bank holiday",
-        "nameEn": "Silver Jubilee bank holiday"
+        "name": "Silver Jubilee bank holiday"
       },
       {
         "date": "1981-07-29",
         "kind": "special",
-        "name": "Royal Wedding bank holiday",
-        "nameEn": "Royal Wedding bank holiday"
+        "name": "Royal Wedding bank holiday"
       },
       {
         "date": "1995-05-08",
         "kind": "special",
-        "name": "Additional bank holiday (VE Day 50th anniversary)",
-        "nameEn": "Additional bank holiday (VE Day 50th anniversary)"
+        "name": "Additional bank holiday (VE Day 50th anniversary)"
       },
       {
         "date": "1999-12-31",
         "kind": "special",
-        "name": "Additional bank holiday (Millennium)",
-        "nameEn": "Additional bank holiday (Millennium)"
+        "name": "Additional bank holiday (Millennium)"
       },
       {
         "date": "2002-06-03",
         "kind": "special",
-        "name": "Golden Jubilee bank holiday",
-        "nameEn": "Golden Jubilee bank holiday"
+        "name": "Golden Jubilee bank holiday"
       },
       {
         "date": "2011-04-29",
         "kind": "special",
-        "name": "Royal Wedding bank holiday",
-        "nameEn": "Royal Wedding bank holiday"
+        "name": "Royal Wedding bank holiday"
       },
       {
         "date": "2012-06-05",
         "kind": "special",
-        "name": "Queen’s Diamond Jubilee",
-        "nameEn": "Queen’s Diamond Jubilee"
+        "name": "Queen’s Diamond Jubilee"
       },
       {
         "date": "2022-06-03",
         "kind": "special",
-        "name": "Platinum Jubilee bank holiday",
-        "nameEn": "Platinum Jubilee bank holiday"
+        "name": "Platinum Jubilee bank holiday"
       },
       {
         "date": "2022-09-19",
         "kind": "special",
-        "name": "Bank Holiday for the State Funeral of Queen Elizabeth II",
-        "nameEn": "Bank Holiday for the State Funeral of Queen Elizabeth II"
+        "name": "Bank Holiday for the State Funeral of Queen Elizabeth II"
       },
       {
         "date": "2023-05-08",
         "kind": "special",
-        "name": "Bank holiday for the coronation of King Charles III",
-        "nameEn": "Bank holiday for the coronation of King Charles III"
+        "name": "Bank holiday for the coronation of King Charles III"
       },
       {
         "date": "2026-06-15",
         "kind": "special",
-        "name": "World Cup bank holiday",
-        "nameEn": "World Cup bank holiday"
+        "name": "World Cup bank holiday"
       }
     ]
   },
@@ -920,92 +992,77 @@
       {
         "key": "new-year",
         "kind": "regular",
-        "name": "New Year’s Day",
-        "nameEn": "New Year’s Day"
+        "name": "New Year’s Day"
       },
       {
         "key": "st-patricks",
         "kind": "substitute",
-        "name": "St Patrick’s Day",
-        "nameEn": "St Patrick’s Day"
+        "name": "St Patrick’s Day"
       },
       {
         "key": "good-friday",
         "kind": "regular",
-        "name": "Good Friday",
-        "nameEn": "Good Friday"
+        "name": "Good Friday"
       },
       {
         "key": "easter-monday",
         "kind": "regular",
-        "name": "Easter Monday",
-        "nameEn": "Easter Monday"
+        "name": "Easter Monday"
       },
       {
         "key": "spring",
         "kind": "regular",
-        "name": "Spring bank holiday",
-        "nameEn": "Spring bank holiday"
+        "name": "Spring bank holiday"
       },
       {
         "key": "battle-of-the-boyne",
         "kind": "regular",
-        "name": "Battle of the Boyne (Orangemen’s Day)",
-        "nameEn": "Battle of the Boyne (Orangemen’s Day)"
+        "name": "Battle of the Boyne (Orangemen’s Day)"
       },
       {
         "key": "summer",
         "kind": "regular",
-        "name": "Summer bank holiday",
-        "nameEn": "Summer bank holiday"
+        "name": "Summer bank holiday"
       },
       {
         "key": "christmas",
         "kind": "regular",
-        "name": "Christmas Day",
-        "nameEn": "Christmas Day"
+        "name": "Christmas Day"
       },
       {
         "key": "boxing-day",
         "kind": "regular",
-        "name": "Boxing Day",
-        "nameEn": "Boxing Day"
+        "name": "Boxing Day"
       },
       {
         "key": "st-patricks",
         "kind": "regular",
-        "name": "St Patrick’s Day",
-        "nameEn": "St Patrick’s Day"
+        "name": "St Patrick’s Day"
       },
       {
         "key": "battle-of-the-boyne",
         "kind": "substitute",
-        "name": "Battle of the Boyne (Orangemen’s Day)",
-        "nameEn": "Battle of the Boyne (Orangemen’s Day)"
+        "name": "Battle of the Boyne (Orangemen’s Day)"
       },
       {
         "key": "boxing-day",
         "kind": "substitute",
-        "name": "Boxing Day",
-        "nameEn": "Boxing Day"
+        "name": "Boxing Day"
       },
       {
         "key": "christmas",
         "kind": "substitute",
-        "name": "Christmas Day",
-        "nameEn": "Christmas Day"
+        "name": "Christmas Day"
       },
       {
         "key": "new-year",
         "kind": "substitute",
-        "name": "New Year’s Day",
-        "nameEn": "New Year’s Day"
+        "name": "New Year’s Day"
       },
       {
         "key": "early-may",
         "kind": "regular",
         "name": "Early May bank holiday",
-        "nameEn": "Early May bank holiday",
         "from": 1978,
         "to": 2099
       },
@@ -1013,7 +1070,6 @@
         "key": "early-may",
         "kind": "regular",
         "name": "Early May bank holiday (VE day)",
-        "nameEn": "Early May bank holiday (VE day)",
         "from": 2020,
         "to": 2020
       }
@@ -1022,56 +1078,47 @@
       {
         "date": "1977-06-07",
         "kind": "special",
-        "name": "Silver Jubilee bank holiday",
-        "nameEn": "Silver Jubilee bank holiday"
+        "name": "Silver Jubilee bank holiday"
       },
       {
         "date": "1981-07-29",
         "kind": "special",
-        "name": "Royal Wedding bank holiday",
-        "nameEn": "Royal Wedding bank holiday"
+        "name": "Royal Wedding bank holiday"
       },
       {
         "date": "1999-12-31",
         "kind": "special",
-        "name": "Additional bank holiday (Millennium)",
-        "nameEn": "Additional bank holiday (Millennium)"
+        "name": "Additional bank holiday (Millennium)"
       },
       {
         "date": "2002-06-03",
         "kind": "special",
-        "name": "Golden Jubilee bank holiday",
-        "nameEn": "Golden Jubilee bank holiday"
+        "name": "Golden Jubilee bank holiday"
       },
       {
         "date": "2011-04-29",
         "kind": "special",
-        "name": "Royal Wedding bank holiday",
-        "nameEn": "Royal Wedding bank holiday"
+        "name": "Royal Wedding bank holiday"
       },
       {
         "date": "2012-06-05",
         "kind": "special",
-        "name": "Queen’s Diamond Jubilee",
-        "nameEn": "Queen’s Diamond Jubilee"
+        "name": "Queen’s Diamond Jubilee"
       },
       {
         "date": "2022-06-03",
         "kind": "special",
-        "name": "Platinum Jubilee bank holiday",
-        "nameEn": "Platinum Jubilee bank holiday"
+        "name": "Platinum Jubilee bank holiday"
       },
       {
         "date": "2022-09-19",
         "kind": "special",
-        "name": "Bank Holiday for the State Funeral of Queen Elizabeth II",
-        "nameEn": "Bank Holiday for the State Funeral of Queen Elizabeth II"
+        "name": "Bank Holiday for the State Funeral of Queen Elizabeth II"
       },
       {
         "date": "2023-05-08",
         "kind": "special",
-        "name": "Bank holiday for the coronation of King Charles III",
-        "nameEn": "Bank holiday for the coronation of King Charles III"
+        "name": "Bank holiday for the coronation of King Charles III"
       }
     ]
   },
@@ -1080,136 +1127,114 @@
       {
         "key": "new-year",
         "kind": "regular",
-        "name": "New Year’s Day",
-        "nameEn": "New Year’s Day"
+        "name": "New Year’s Day"
       },
       {
         "key": "chinese-new-year",
         "kind": "regular",
-        "name": "Chinese New Year",
-        "nameEn": "Chinese New Year"
+        "name": "Chinese New Year"
       },
       {
         "key": "chinese-new-year",
         "kind": "substitute",
-        "name": "Chinese New Year",
-        "nameEn": "Chinese New Year"
+        "name": "Chinese New Year"
       },
       {
         "key": "good-friday",
         "kind": "regular",
-        "name": "Good Friday",
-        "nameEn": "Good Friday"
+        "name": "Good Friday"
       },
       {
         "key": "labour-day",
         "kind": "regular",
-        "name": "Labour Day",
-        "nameEn": "Labour Day"
+        "name": "Labour Day"
       },
       {
         "key": "vesak",
         "kind": "regular",
-        "name": "Vesak Day",
-        "nameEn": "Vesak Day"
+        "name": "Vesak Day"
       },
       {
         "key": "hari-raya-puasa",
         "kind": "regular",
-        "name": "Hari Raya Puasa",
-        "nameEn": "Hari Raya Puasa"
+        "name": "Hari Raya Puasa"
       },
       {
         "key": "hari-raya-puasa",
         "kind": "substitute",
-        "name": "Hari Raya Puasa",
-        "nameEn": "Hari Raya Puasa"
+        "name": "Hari Raya Puasa"
       },
       {
         "key": "hari-raya-haji",
         "kind": "regular",
-        "name": "Hari Raya Haji",
-        "nameEn": "Hari Raya Haji"
+        "name": "Hari Raya Haji"
       },
       {
         "key": "national-day",
         "kind": "regular",
-        "name": "National Day",
-        "nameEn": "National Day"
+        "name": "National Day"
       },
       {
         "key": "national-day",
         "kind": "substitute",
-        "name": "National Day",
-        "nameEn": "National Day"
+        "name": "National Day"
       },
       {
         "key": "deepavali",
         "kind": "regular",
-        "name": "Deepavali",
-        "nameEn": "Deepavali"
+        "name": "Deepavali"
       },
       {
         "key": "christmas",
         "kind": "regular",
-        "name": "Christmas Day",
-        "nameEn": "Christmas Day"
+        "name": "Christmas Day"
       },
       {
         "key": "labour-day",
         "kind": "substitute",
-        "name": "Labour Day",
-        "nameEn": "Labour Day"
+        "name": "Labour Day"
       },
       {
         "key": "vesak",
         "kind": "substitute",
-        "name": "Vesak Day",
-        "nameEn": "Vesak Day"
+        "name": "Vesak Day"
       },
       {
         "key": "hari-raya-haji",
         "kind": "substitute",
-        "name": "Hari Raya Haji",
-        "nameEn": "Hari Raya Haji"
+        "name": "Hari Raya Haji"
       },
       {
         "key": "christmas",
         "kind": "substitute",
-        "name": "Christmas Day",
-        "nameEn": "Christmas Day"
+        "name": "Christmas Day"
       },
       {
         "key": "new-year",
         "kind": "substitute",
-        "name": "New Year’s Day",
-        "nameEn": "New Year’s Day"
+        "name": "New Year’s Day"
       },
       {
         "key": "deepavali",
         "kind": "substitute",
-        "name": "Deepavali",
-        "nameEn": "Deepavali"
+        "name": "Deepavali"
       }
     ],
     "special": [
       {
         "date": "2020-07-10",
         "kind": "special",
-        "name": "Polling Day",
-        "nameEn": "Polling Day"
+        "name": "Polling Day"
       },
       {
         "date": "2023-09-01",
         "kind": "special",
-        "name": "Polling Day",
-        "nameEn": "Polling Day"
+        "name": "Polling Day"
       },
       {
         "date": "2025-05-03",
         "kind": "special",
-        "name": "Polling Day",
-        "nameEn": "Polling Day"
+        "name": "Polling Day"
       }
     ]
   },
@@ -1219,67 +1244,89 @@
         "key": "new-year",
         "kind": "regular",
         "name": "1er janvier",
-        "nameEn": "New Year’s Day"
+        "names": {
+          "en": "New Year’s Day"
+        }
       },
       {
         "key": "easter-monday",
         "kind": "regular",
         "name": "Lundi de Pâques",
-        "nameEn": "Easter Monday"
+        "names": {
+          "en": "Easter Monday"
+        }
       },
       {
         "key": "labour-day",
         "kind": "regular",
         "name": "1er mai",
-        "nameEn": "Labour Day"
+        "names": {
+          "en": "Labour Day"
+        }
       },
       {
         "key": "victory-in-europe",
         "kind": "regular",
         "name": "8 mai",
-        "nameEn": "Victory in Europe Day"
+        "names": {
+          "en": "Victory in Europe Day"
+        }
       },
       {
         "key": "ascension",
         "kind": "regular",
         "name": "Ascension",
-        "nameEn": "Ascension Day"
+        "names": {
+          "en": "Ascension Day"
+        }
       },
       {
         "key": "pentecost-monday",
         "kind": "regular",
         "name": "Lundi de Pentecôte",
-        "nameEn": "Pentecost Monday"
+        "names": {
+          "en": "Pentecost Monday"
+        }
       },
       {
         "key": "bastille",
         "kind": "regular",
         "name": "14 juillet",
-        "nameEn": "Bastille Day"
+        "names": {
+          "en": "Bastille Day"
+        }
       },
       {
         "key": "assumption",
         "kind": "regular",
         "name": "Assomption",
-        "nameEn": "Assumption"
+        "names": {
+          "en": "Assumption"
+        }
       },
       {
         "key": "all-saints",
         "kind": "regular",
         "name": "Toussaint",
-        "nameEn": "All Saints’ Day"
+        "names": {
+          "en": "All Saints’ Day"
+        }
       },
       {
         "key": "armistice",
         "kind": "regular",
         "name": "11 novembre",
-        "nameEn": "Armistice Day"
+        "names": {
+          "en": "Armistice Day"
+        }
       },
       {
         "key": "christmas",
         "kind": "regular",
         "name": "Jour de Noël",
-        "nameEn": "Christmas Day"
+        "names": {
+          "en": "Christmas Day"
+        }
       }
     ],
     "special": []
@@ -1290,79 +1337,105 @@
         "key": "new-year",
         "kind": "regular",
         "name": "1er janvier",
-        "nameEn": "New Year’s Day"
+        "names": {
+          "en": "New Year’s Day"
+        }
       },
       {
         "key": "good-friday",
         "kind": "regular",
         "name": "Vendredi saint",
-        "nameEn": "Good Friday"
+        "names": {
+          "en": "Good Friday"
+        }
       },
       {
         "key": "easter-monday",
         "kind": "regular",
         "name": "Lundi de Pâques",
-        "nameEn": "Easter Monday"
+        "names": {
+          "en": "Easter Monday"
+        }
       },
       {
         "key": "labour-day",
         "kind": "regular",
         "name": "1er mai",
-        "nameEn": "Labour Day"
+        "names": {
+          "en": "Labour Day"
+        }
       },
       {
         "key": "victory-in-europe",
         "kind": "regular",
         "name": "8 mai",
-        "nameEn": "Victory in Europe Day"
+        "names": {
+          "en": "Victory in Europe Day"
+        }
       },
       {
         "key": "ascension",
         "kind": "regular",
         "name": "Ascension",
-        "nameEn": "Ascension Day"
+        "names": {
+          "en": "Ascension Day"
+        }
       },
       {
         "key": "pentecost-monday",
         "kind": "regular",
         "name": "Lundi de Pentecôte",
-        "nameEn": "Pentecost Monday"
+        "names": {
+          "en": "Pentecost Monday"
+        }
       },
       {
         "key": "bastille",
         "kind": "regular",
         "name": "14 juillet",
-        "nameEn": "Bastille Day"
+        "names": {
+          "en": "Bastille Day"
+        }
       },
       {
         "key": "assumption",
         "kind": "regular",
         "name": "Assomption",
-        "nameEn": "Assumption"
+        "names": {
+          "en": "Assumption"
+        }
       },
       {
         "key": "all-saints",
         "kind": "regular",
         "name": "Toussaint",
-        "nameEn": "All Saints’ Day"
+        "names": {
+          "en": "All Saints’ Day"
+        }
       },
       {
         "key": "armistice",
         "kind": "regular",
         "name": "11 novembre",
-        "nameEn": "Armistice Day"
+        "names": {
+          "en": "Armistice Day"
+        }
       },
       {
         "key": "christmas",
         "kind": "regular",
         "name": "Jour de Noël",
-        "nameEn": "Christmas Day"
+        "names": {
+          "en": "Christmas Day"
+        }
       },
       {
         "key": "saint-stephens",
         "kind": "regular",
         "name": "2ème jour de Noël",
-        "nameEn": "Saint Stephen’s Day"
+        "names": {
+          "en": "Saint Stephen’s Day"
+        }
       }
     ],
     "special": []

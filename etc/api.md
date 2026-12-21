@@ -221,6 +221,15 @@ export declare function createCalendar<Kind extends string = string>(options?: C
 export declare function createCalendarFromSchedule<Value, Kind extends string = string>(schedule: Schedule<Value, Kind>, isOpen: (value: Value) => boolean, options?: CalendarFromScheduleOptions): Calendar<Kind>;
 ```
 
+### CreatedHolidayProvider (@public)
+
+```ts
+export interface CreatedHolidayProvider<Kind extends string = string> extends HolidayProvider<Kind> {
+    readonly confirmedThrough: number | undefined;
+    holidaysInYear(year: number): readonly Holiday<Kind>[];
+}
+```
+
 ### createSchedule (@public)
 
 ```ts
@@ -426,11 +435,23 @@ export type ErrorCode = KnownErrorCode | (string & {});
 export interface Holiday<Kind extends string = string> {
     readonly date: DateString;
     readonly name: string;
-    readonly nameEn: string;
-    readonly names?: Readonly<Record<string, string>>;
+    readonly names: Readonly<Record<string, string>> | undefined;
     readonly kind: Kind;
-    readonly key?: string;
     readonly confirmed: boolean;
+    readonly key: string | undefined;
+}
+```
+
+### HolidayInput (@public)
+
+```ts
+export interface HolidayInput<Kind extends string = string> {
+    readonly date: DateString;
+    readonly name: string;
+    readonly names?: Readonly<Record<string, string>> | undefined;
+    readonly kind: Kind;
+    readonly confirmed: boolean;
+    readonly key?: string | undefined;
 }
 ```
 
@@ -499,13 +520,14 @@ export type HolidayPolicy = "closed" | "open" | "ignore";
 export interface HolidayProvider<Kind extends string = string> {
     readonly id: string;
     readonly timeZone: string;
+    readonly language: string;
     readonly supportedYears: {
         readonly from: number;
         readonly to: number;
     };
     readonly dataVersion: string;
-    readonly confirmedThrough?: number;
-    holidaysInYear(year: number): readonly Holiday<Kind>[];
+    readonly confirmedThrough?: number | undefined;
+    holidaysInYear(year: number): readonly HolidayInput<Kind>[];
 }
 ```
 
@@ -822,34 +844,10 @@ export interface WeekdayPattern {
 
 ## bizdays-toolkit/jp
 
-### holidayOn (@public)
-
-```ts
-export declare function holidayOn(input: DateInput): JpHoliday | undefined;
-```
-
-### holidaysBetween (@public)
-
-```ts
-export declare function holidaysBetween(from: DateInput, to: DateInput): readonly JpHoliday[];
-```
-
-### holidaysInYear (@public)
-
-```ts
-export declare function holidaysInYear(year: number): readonly JpHoliday[];
-```
-
-### isHoliday (@public)
-
-```ts
-export declare function isHoliday(input: DateInput): boolean;
-```
-
 ### jp (@public)
 
 ```ts
-export declare const jp: HolidayProvider<JpHolidayKind>;
+export declare const jp: CreatedHolidayProvider<JpHolidayKind>;
 ```
 
 ### JpHoliday (@public)
@@ -881,7 +879,7 @@ export type KnownJpHolidayKind = "regular" | "substitute" | "citizens" | "specia
 ### england (@public)
 
 ```ts
-export declare const england: HolidayProvider<UkHolidayKind>;
+export declare const england: CreatedHolidayProvider<UkHolidayKind>;
 ```
 
 ### KnownUkHolidayKey (@public)
@@ -899,13 +897,13 @@ export type KnownUkHolidayKind = "regular" | "substitute" | "special";
 ### northernIreland (@public)
 
 ```ts
-export declare const northernIreland: HolidayProvider<UkHolidayKind>;
+export declare const northernIreland: CreatedHolidayProvider<UkHolidayKind>;
 ```
 
 ### scotland (@public)
 
 ```ts
-export declare const scotland: HolidayProvider<UkHolidayKind>;
+export declare const scotland: CreatedHolidayProvider<UkHolidayKind>;
 ```
 
 ### UkHoliday (@public)
@@ -923,7 +921,7 @@ export type UkHolidayKind = KnownUkHolidayKind | (string & {});
 ### wales (@public)
 
 ```ts
-export declare const wales: HolidayProvider<UkHolidayKind>;
+export declare const wales: CreatedHolidayProvider<UkHolidayKind>;
 ```
 
 ## bizdays-toolkit/sg
@@ -943,7 +941,7 @@ export type KnownSgHolidayKind = "regular" | "substitute" | "special";
 ### sg (@public)
 
 ```ts
-export declare const sg: HolidayProvider<SgHolidayKind>;
+export declare const sg: CreatedHolidayProvider<SgHolidayKind>;
 ```
 
 ### SgHoliday (@public)
@@ -963,7 +961,7 @@ export type SgHolidayKind = KnownSgHolidayKind | (string & {});
 ### alsaceMoselle (@public)
 
 ```ts
-export declare const alsaceMoselle: HolidayProvider<FrHolidayKind>;
+export declare const alsaceMoselle: CreatedHolidayProvider<FrHolidayKind>;
 ```
 
 ### FrHoliday (@public)
@@ -993,7 +991,7 @@ export type KnownFrHolidayKind = "regular";
 ### metropole (@public)
 
 ```ts
-export declare const metropole: HolidayProvider<FrHolidayKind>;
+export declare const metropole: CreatedHolidayProvider<FrHolidayKind>;
 ```
 
 ## bizdays-toolkit/diagnose
@@ -1082,6 +1080,12 @@ export interface OptionsMigration<Options> {
 
 ## bizdays-toolkit/provider
 
+### createHolidayProvider (@public)
+
+```ts
+export declare function createHolidayProvider<Kind extends string>(definition: HolidayProvider<Kind>): CreatedHolidayProvider<Kind>;
+```
+
 ### easterSunday (@public)
 
 ```ts
@@ -1115,7 +1119,7 @@ export type SubstituteDirection = "next" | "previous";
 ### withSubstituteDays (@public)
 
 ```ts
-export declare function withSubstituteDays<Kind extends string>(holidays: readonly Holiday<Kind>[], options: WithSubstituteDaysOptions<Kind>): readonly Holiday<Kind>[];
+export declare function withSubstituteDays<Kind extends string>(holidays: readonly HolidayInput<Kind>[], options: WithSubstituteDaysOptions<Kind>): readonly Holiday<Kind>[];
 ```
 
 ### WithSubstituteDaysOptions (@public)
@@ -1124,9 +1128,9 @@ export declare function withSubstituteDays<Kind extends string>(holidays: readon
 export interface WithSubstituteDaysOptions<Kind extends string> {
     readonly directions: Readonly<Partial<Record<Weekday, SubstituteDirection>>>;
     readonly kind: Kind;
-    readonly renameSubstitute?: (holiday: Holiday<Kind>) => {
+    readonly renameSubstitute?: (holiday: HolidayInput<Kind>) => {
         readonly name: string;
-        readonly nameEn: string;
+        readonly names?: Readonly<Record<string, string>> | undefined;
     };
     readonly originalPolicy?: "keep" | "drop";
 }

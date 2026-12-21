@@ -8,23 +8,28 @@
 //   効く (the same as own), 黙って無視 (the same as left out; "（診断が知らせる）" when the diagnostics say something
 //   they do not say for the own key), 誤り(code), code のない例外, ほかの結果, 見分けられない (own and left out give
 //   the same result: the value of the sample does not tell; a problem of the sample).
+// For the forms that are not an own enumerable property (継承した項目, プロトタイプの getter, 列挙できない項目) a result
+// that is the same as left out (the same value, or the same code and message) is 省いたときと同じ: since 0.36.0 the
+// library reads only the own enumerable properties of the holidays (and of the definition of createHolidayProvider),
+// so such a key is read as not written (docs/decisions.md #6).
 // Arrays are passed in the forms of ARRAY_FORMS, and every level gets an unknown key (a typo of a known key).
 import { runInNewContext } from "node:vm";
 import { readFileSync } from "node:fs";
 import * as root from "../../src/index.ts";
 import * as diagnose from "../../src/diagnose/index.ts";
-import { withSubstituteDays } from "../../src/provider/index.ts";
+import { createHolidayProvider, withSubstituteDays } from "../../src/provider/index.ts";
 import { jp } from "../../src/jp/index.ts";
 import { calendar } from "./public-calls.ts";
+import { testProvider } from "./provider.ts";
 
 type Obj = Record<string, unknown>;
 
-/** The result of a call as a text: the observed value, or the error */
+/** The result of a call as a text: the observed value, or the error (its code and message) */
 export function outcomeOf(f: () => unknown): string {
   try {
     return `ok ${JSON.stringify(f())}`;
   } catch (e) {
-    if (root.isBizdaysError(e)) return `誤り(${e.code})`;
+    if (root.isBizdaysError(e)) return `誤り(${e.code}) ${e.message}`;
     return `code のない例外(${e instanceof Error ? e.constructor.name : typeof e})`;
   }
 }
@@ -65,13 +70,13 @@ const diagnosticsText = (
 
 /** A provider written by the caller, whose holidays come from a function of the test */
 function providerOf(holidays: (year: number) => unknown[]): Obj {
-  return {
+  return testProvider({
     id: "FORMS",
     timeZone: "Asia/Tokyo",
     supportedYears: { from: 2020, to: 2030 },
     dataVersion: "1",
-    holidaysInYear: (year: number) => holidays(year),
-  };
+    holidaysInYear: (year: number) => holidays(year) as never,
+  }) as unknown as Obj;
 }
 
 /** A level: its known keys (from the public types), the values, and the calls that read it */
@@ -228,7 +233,7 @@ const FILTERED_HOLIDAYS = [
   ["2026-12-01", "a", "k1"],
   ["2026-11-27", "a", "k1"],
   ["2026-12-08", "a", "k1"],
-].map(([date, kind, key]) => ({ date, name: date, nameEn: date, kind, key, confirmed: true }));
+].map(([date, kind, key]) => ({ date, name: date, kind, key, confirmed: true }));
 
 /** A calendar of the holidays above (holidays are business days unless a rule closes them) with a closed rule */
 const holidayRuleCalendar = (o: object): root.Calendar =>
@@ -342,6 +347,10 @@ export const TYPES_WITHOUT_LEVEL: Readonly<Record<string, string>> = {
   OptionChange: "出力の型（移行の関数の結果）",
   OptionsMigration: "出力の型（移行の関数の結果）",
   HolidayLookup: "出力の型（作ったカレンダーとスケジュールのメソッド）",
+  Holiday:
+    "出力の型（提供元・カレンダー・withSubstituteDays が返す祝日。受け付ける形は HolidayInput）",
+  CreatedHolidayProvider:
+    "出力の型（createHolidayProvider の結果。定義は createHolidayProvider の定義の段）",
   closingPeriod: "関数（結果の型の項目 from・to を持つ）",
   isBizdaysError: "関数（型の述語に code を持つ）",
   HolidayProvider:
@@ -570,9 +579,8 @@ export const LEVELS: readonly Level[] = [
     base: () => ({
       directions: { 0: "next" },
       kind: "sub",
-      renameSubstitute: (h: { name: string; nameEn: string }) => ({
+      renameSubstitute: (h: { name: string }) => ({
         name: `${h.name}*`,
-        nameEn: `${h.nameEn}*`,
       }),
       originalPolicy: "drop",
     }),
@@ -580,7 +588,7 @@ export const LEVELS: readonly Level[] = [
       withSubstituteDays: (o) =>
         outcomeOf(() =>
           withSubstituteDays(
-            [{ date: "2026-11-22", name: "x", nameEn: "x", kind: "k", confirmed: true }],
+            [{ date: "2026-11-22", name: "x", kind: "k", confirmed: true }],
             o as never,
           ),
         ),
@@ -595,8 +603,8 @@ export const LEVELS: readonly Level[] = [
         outcomeOf(() =>
           withSubstituteDays(
             [
-              { date: "2026-11-22", name: "x", nameEn: "x", kind: "k", confirmed: true },
-              { date: "2026-11-28", name: "y", nameEn: "y", kind: "k", confirmed: true },
+              { date: "2026-11-22", name: "x", kind: "k", confirmed: true },
+              { date: "2026-11-28", name: "y", kind: "k", confirmed: true },
             ],
             { directions: o as never, kind: "sub" },
           ),
@@ -616,11 +624,10 @@ export const LEVELS: readonly Level[] = [
   },
   {
     name: "提供元が返す祝日",
-    types: ["Holiday"],
+    types: ["HolidayInput"],
     base: () => ({
       date: "2026-11-24",
       name: "n",
-      nameEn: "e",
       kind: "k",
       confirmed: false,
       key: "kk",
@@ -654,7 +661,6 @@ export const LEVELS: readonly Level[] = [
                       {
                         date: "2026-11-24",
                         name: "n",
-                        nameEn: "e",
                         kind: "k",
                         confirmed: true,
                         names: o,
@@ -669,11 +675,10 @@ export const LEVELS: readonly Level[] = [
   },
   {
     name: "withSubstituteDays に渡す祝日",
-    types: ["Holiday"],
+    types: ["HolidayInput"],
     base: () => ({
       date: "2026-11-22",
       name: "n",
-      nameEn: "e",
       kind: "k",
       confirmed: false,
       key: "kk",
@@ -689,19 +694,38 @@ export const LEVELS: readonly Level[] = [
   {
     name: "renameSubstitute の戻り値",
     types: [],
-    base: () => ({ name: "s", nameEn: "t" }),
+    base: () => ({ name: "s", names: { fr: "f" } }),
     calls: {
       withSubstituteDays: (o) =>
         outcomeOf(() =>
-          withSubstituteDays(
-            [{ date: "2026-11-22", name: "x", nameEn: "x", kind: "k", confirmed: true }],
-            {
-              directions: { 0: "next" },
-              kind: "sub",
-              renameSubstitute: () => o as never,
-            },
-          ),
+          withSubstituteDays([{ date: "2026-11-22", name: "x", kind: "k", confirmed: true }], {
+            directions: { 0: "next" },
+            kind: "sub",
+            renameSubstitute: () => o as never,
+          }),
         ),
+    },
+  },
+  {
+    name: "createHolidayProvider の定義",
+    types: [],
+    base: () => ({
+      id: "XX",
+      timeZone: "Asia/Tokyo",
+      language: "fr",
+      supportedYears: { from: 2025, to: 2027 },
+      dataVersion: "d",
+      confirmedThrough: 2025,
+      holidaysInYear: (year: number) => [
+        { date: `${year}-11-24`, name: "n", kind: "k", confirmed: true },
+      ],
+    }),
+    calls: {
+      createHolidayProvider: (o) =>
+        outcomeOf(() => {
+          const p = createHolidayProvider(o as never);
+          return { ...p, holidaysInYear: p.holidaysInYear(2026) };
+        }),
     },
   },
   {
@@ -762,7 +786,16 @@ export const LEVELS: readonly Level[] = [
 const KEYS_WITHOUT_TYPES: Readonly<Record<string, readonly string[]>> = {
   directions: ["0", "6"],
   "祝日の names": ["fr", "de"],
-  "renameSubstitute の戻り値": ["name", "nameEn"],
+  "renameSubstitute の戻り値": ["name", "names"],
+  "createHolidayProvider の定義": [
+    "id",
+    "timeZone",
+    "language",
+    "supportedYears",
+    "dataVersion",
+    "confirmedThrough",
+    "holidaysInYear",
+  ],
 };
 
 /**
@@ -876,10 +909,42 @@ export interface FormRow {
   readonly treatment: string;
 }
 
-/** The text of a treatment: the result of a form compared with the own key and with the key left out */
-export function treatmentOf(own: string, left: string, form: string, diagnosed?: boolean): string {
-  if (!form.startsWith("ok "))
-    return form.replace(/\(.*\)$/, (m) => (form.startsWith("誤り") ? m : ""));
+/** The forms that are not an own enumerable property of the object passed */
+export const NOT_OWN_FORMS: ReadonlySet<string> = new Set([
+  "継承した項目",
+  "プロトタイプの getter",
+  "列挙できない項目",
+]);
+
+/**
+ * The text of a treatment: the result of a form compared with the own key and with the key left out.
+ * @param own - The outcome with the key written as an own data property.
+ * @param left - The outcome with the key left out.
+ * @param form - The outcome with the key passed in the form.
+ * @param diagnosed - Whether the diagnostics say something for the form they do not say for the own key.
+ * @param formName - The name of the form (a form of NOT_OWN_FORMS can be 省いたときと同じ).
+ * @returns The treatment.
+ */
+export function treatmentOf(
+  own: string,
+  left: string,
+  form: string,
+  diagnosed?: boolean,
+  formName?: string,
+): string {
+  if (
+    formName !== undefined &&
+    NOT_OWN_FORMS.has(formName) &&
+    form === left &&
+    own !== left &&
+    diagnosed !== true
+  )
+    return "省いたときと同じ";
+  if (!form.startsWith("ok ")) {
+    // 誤り(code) without the message; an exception without a code without its kind
+    const kind = form.startsWith("誤り(") ? form.slice(0, form.indexOf(")") + 1) : form;
+    return kind.replace(/\(.*\)$/, (m) => (kind.startsWith("誤り") ? m : ""));
+  }
   if (own === left) return "見分けられない";
   if (form === own) return "効く";
   if (form === left) return diagnosed === true ? "黙って無視（診断が知らせる）" : "黙って無視";
@@ -939,7 +1004,7 @@ export function observeForms(deprecated: ReadonlySet<string>): {
           const f = call(make(level.base(), key));
           const diagnosed =
             diagnose !== undefined && f === left && diagnose(make(level.base(), key)) !== diagOwn;
-          const treatment = treatmentOf(o, left, f, diagnosed);
+          const treatment = treatmentOf(o, left, f, diagnosed, form);
           rows.push({ entry, level: level.name, key, form, treatment });
         }
         const value = base[key];
@@ -991,7 +1056,7 @@ export function observeForms(deprecated: ReadonlySet<string>): {
     const out = outcomeOf(() => calendar.civilOf(input as never));
     const treatment = out.startsWith("ok ")
       ? `時刻 ${String((JSON.parse(out.slice(3)) as { time: string | null }).time ?? "なし")}`
-      : out.replace(/\(.*\)$/, (m) => (out.startsWith("誤り") ? m : ""));
+      : treatmentOf(out, out, out);
     rows.push({ entry: "calendar.civilOf", level: dateLevel, key, form, treatment });
   }
   const covered = new Set(LEVELS.flatMap((l) => l.types));

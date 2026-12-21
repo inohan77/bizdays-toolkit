@@ -150,6 +150,38 @@ export function internalError(message: string): InternalError {
 }
 
 /**
+ * The characters {@link escapeText} escapes: control characters (category Cc: U+0000-U+001F, U+007F-U+009F), U+2028,
+ * U+2029, format characters (category Cf: bidirectional controls, zero-width characters, the byte order mark) and
+ * spaces (category Zs) other than U+0020
+ */
+const ESCAPED = /[\p{Cc}\u2028\u2029\p{Cf}]|(?! )\p{Zs}/gu;
+/** A character outside printable ASCII (U+0020-U+007E) */
+const NOT_PRINTABLE_ASCII = /[^\x20-\x7e]/;
+
+/**
+ * Writes a text of the caller (a key, a provider's id, a holiday's name, the text form of a value) into a message:
+ * the characters that could break the message into lines, reorder or hide the text around them, or look like
+ * another character are written as \uXXXX (the same characters as reportLine of scripts/verify-parts.ts, which writes
+ * fetched data into reports; the backtick is kept: a message is not Markdown). Every text of the caller goes into a
+ * message through this function (directly or through {@link describeValue}; test/message-sources.test.ts checks every
+ * message made in src); the `path` of an issue stays as it is (a program reads it).
+ * @param text - The text.
+ * @returns The text with control characters (U+0000-U+001F, U+007F-U+009F), U+2028, U+2029, format characters
+ *   (category Cf) and spaces other than U+0020 (category Zs) escaped; a character outside the BMP is escaped as its
+ *   two UTF-16 code units. Other characters are kept.
+ * @internal
+ */
+export function escapeText(text: string): string {
+  // Printable ASCII has none of these characters (the common case, checked by a simpler expression)
+  if (!NOT_PRINTABLE_ASCII.test(text)) return text;
+  return text.replace(ESCAPED, (c) => {
+    let out = "";
+    for (let i = 0; i < c.length; i++) out += `\\u${c.charCodeAt(i).toString(16).padStart(4, "0")}`;
+    return out;
+  });
+}
+
+/**
  * Text form of any value for error messages. An error thrown by code of the caller while the kind of the value is
  * read (a trap of a Proxy, a getter of `Symbol.toStringTag`) propagates (decisions.md #3). An error thrown while the
  * JSON form is made (a `toJSON` method, an enumerable getter) does not: the kind is shown instead. Nothing else
@@ -158,22 +190,25 @@ export function internalError(message: string): InternalError {
  * @returns Numbers and symbols by String(); bigint with an `n` suffix; "a function" for functions; the
  *   Object.prototype.toString tag (e.g. "[object Date]") for objects other than plain objects and arrays, and for
  *   objects JSON cannot serialize; otherwise the JSON form (strings are quoted), or String() when JSON has none
- *   (undefined).
+ *   (undefined). The text goes through {@link escapeText} (0.36.0): the description of a symbol, a tag and the
+ *   strings in the JSON form cannot break the message.
  * @internal
  */
 export function describeValue(value: unknown): string {
-  if (typeof value === "number" || typeof value === "symbol") return String(value);
+  if (typeof value === "number") return String(value);
+  if (typeof value === "symbol") return escapeText(String(value));
   if (typeof value === "bigint") return `${value}n`;
   if (typeof value === "function") return "a function";
   // Date, Map and the like are shown by their kind (as JSON a Date looks like a string and a Map like {})
   const tag = Object.prototype.toString.call(value);
-  if (value && typeof value === "object" && !/^\[object (Object|Array)\]$/.test(tag)) return tag;
+  if (value && typeof value === "object" && !/^\[object (Object|Array)\]$/.test(tag))
+    return escapeText(tag);
   try {
     // The same form as earlier versions (JSON). Values without a JSON form, such as undefined, use String
-    return JSON.stringify(value) ?? String(value);
+    return escapeText(JSON.stringify(value) ?? String(value));
   } catch {
     // An object without a JSON form (circular, containing a BigInt, throwing when read)
-    return tag;
+    return escapeText(tag);
   }
 }
 
@@ -272,7 +307,8 @@ export class IssueCollector {
   throwFirstError(): void {
     const first = this.issues.find((i) => i.severity === "error");
     if (!first) return;
-    const message = first.path ? `${first.path}: ${first.message}` : first.message;
+    // The path is written into the message through escapeText (it can hold an unknown key of the caller)
+    const message = first.path ? `${escapeText(first.path)}: ${first.message}` : first.message;
     throw rangeError(first.code as KnownErrorCode, message);
   }
 }

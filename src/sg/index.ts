@@ -7,7 +7,8 @@
  * const calendar = createCalendar({ holidayProvider: sg, closedWeekdays: [0, 6] });
  */
 
-import type { Holiday, HolidayProvider } from "../core/types.ts";
+import { createHolidayProvider } from "../core/holiday-provider.ts";
+import type { CreatedHolidayProvider, Holiday } from "../core/types.ts";
 import {
   CONFIRMED_THROUGH,
   DATA_VERSION,
@@ -24,8 +25,6 @@ export type { KnownSgHolidayKey, KnownSgHolidayKind, SgHolidayKind } from "./rul
  */
 export type SgHoliday = Holiday<SgHolidayKind>;
 
-const cache = new Map<number, readonly SgHoliday[]>();
-
 /**
  * The holiday provider of Singapore. The supported years are only those gazetted by MOM (from 2020); later years
  * are not predicted and are out-of-range (Chinese New Year, Hari Raya, Vesak Day and Deepavali cannot be
@@ -33,25 +32,12 @@ const cache = new Map<number, readonly SgHoliday[]>();
  * Holidays Act.
  * @public
  */
-export const sg: HolidayProvider<SgHolidayKind> = Object.freeze({
+export const sg: CreatedHolidayProvider<SgHolidayKind> = createHolidayProvider<SgHolidayKind>({
   id: "SG",
   timeZone: "Asia/Singapore",
+  language: "en",
   supportedYears: SUPPORTED_YEARS,
   dataVersion: DATA_VERSION,
   confirmedThrough: CONFIRMED_THROUGH,
-  /**
-   * The holidays of a year, computed once and cached.
-   * @param year - A supported year.
-   * @returns A frozen array of frozen holidays sorted by date.
-   * @throws RangeError `invalid-argument` when the year is not an integer; `out-of-range` outside the supported
-   *   years.
-   */
-  holidaysInYear(year: number): readonly SgHoliday[] {
-    let list = cache.get(year);
-    if (!list) {
-      list = Object.freeze(computeSgHolidays(year));
-      cache.set(year, list);
-    }
-    return list;
-  },
+  holidaysInYear: computeSgHolidays,
 });

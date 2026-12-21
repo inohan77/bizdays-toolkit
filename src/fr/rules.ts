@@ -8,7 +8,7 @@
  * - In years in which two holidays fall on the same day (Easter on March 23: May 1 = Ascension; on March 30:
  *   May 8 = Ascension), they become one entry with the name and key of the holiday tied to Easter (as in the JSON
  *   of data.gouv.fr; a provider's contract is one entry per day)
- * - Names follow data.gouv.fr (French). nameEn is the library's English translation
+ * - Names follow data.gouv.fr (French). names.en is the library's English translation
  * - Keys: one per holiday, from the English name (KnownFrHolidayKey)
  *
  * A test fixture (test/fixtures/datagouv-jours-feries.json) verifies that every date and name agrees in the part
@@ -18,8 +18,8 @@
  */
 
 import { addDays, easterSunday, formatDate, type DateString } from "../core/date.ts";
-import { describeValue, rangeError } from "../core/errors.ts";
-import type { Holiday, HolidayProvider } from "../core/types.ts";
+import { createHolidayProvider } from "../core/holiday-provider.ts";
+import type { CreatedHolidayProvider, HolidayInput } from "../core/types.ts";
 
 /**
  * Kinds of holidays of France (known values).
@@ -68,7 +68,7 @@ export const DATA_VERSION = "2026-10";
 interface Entry {
   readonly date: DateString;
   readonly name: string;
-  readonly nameEn: string;
+  readonly english: string;
   readonly key: KnownFrHolidayKey;
 }
 
@@ -108,88 +108,60 @@ const EASTER_BASED_ALSACE_MOSELLE: readonly (readonly [
  * Computes the French public holidays of a year for a zone: fixed dates and days counted from Easter; Alsace-Moselle
  * adds its two local holidays.
  * @param zone - "metropole" or "alsace-moselle".
- * @param year - Integer within SUPPORTED_YEARS.
- * @returns New frozen holidays sorted by date, one per date, all of kind "regular" and confirmed.
- * @throws RangeError `invalid-argument` when the year is not an integer; `out-of-range` outside the supported years.
+ * The year is checked by createHolidayProvider (createFrProvider).
+ * @param year - A year within SUPPORTED_YEARS.
+ * @returns New holidays sorted by date, one per date, all of kind "regular" and confirmed (names in French, the
+ *   provider's language; the English name in names.en).
  * @internal
  */
-export function computeFrHolidays(zone: FrZone, year: number): Holiday<FrHolidayKind>[] {
-  // A year that is not an integer (the string "2026", ...) is a wrong argument, not out of range (see
-  // KnownErrorCode)
-  if (!Number.isInteger(year))
-    throw rangeError(
-      "invalid-argument",
-      `Invalid year: ${describeValue(year)} (expected an integer)`,
-    );
-  if (year < SUPPORTED_YEARS.from || year > SUPPORTED_YEARS.to) {
-    throw rangeError(
-      "out-of-range",
-      `French public holidays are supported for ${SUPPORTED_YEARS.from}-${SUPPORTED_YEARS.to}; requested ${year}`,
-    );
-  }
+export function computeFrHolidays(zone: FrZone, year: number): HolidayInput<FrHolidayKind>[] {
   const alsaceMoselle = zone === "alsace-moselle";
   const byDate = new Map<DateString, Entry>();
-  for (const [month, day, name, nameEn, key] of alsaceMoselle
+  for (const [month, day, name, english, key] of alsaceMoselle
     ? [...FIXED, ...FIXED_ALSACE_MOSELLE]
     : FIXED) {
     byDate.set(formatDate(year, month, day), {
       date: formatDate(year, month, day),
       name,
-      nameEn,
+      english,
       key,
     });
   }
   // In a year in which a holiday tied to Easter falls on a fixed date, the Easter side overwrites it (as in the
   // JSON of data.gouv.fr)
   const easter = easterSunday(year);
-  for (const [offset, name, nameEn, key] of alsaceMoselle
+  for (const [offset, name, english, key] of alsaceMoselle
     ? [...EASTER_BASED_ALSACE_MOSELLE, ...EASTER_BASED]
     : EASTER_BASED) {
     const date = addDays(easter, offset);
-    byDate.set(date, { date, name, nameEn, key });
+    byDate.set(date, { date, name, english, key });
   }
   return [...byDate.values()]
     .sort((a, b) => (a.date < b.date ? -1 : 1))
-    .map((e) =>
-      Object.freeze({
-        date: e.date,
-        name: e.name,
-        nameEn: e.nameEn,
-        kind: "regular" as const,
-        confirmed: true,
-        key: e.key,
-      }),
-    );
+    .map((e) => ({
+      date: e.date,
+      name: e.name,
+      names: { en: e.english },
+      kind: "regular" as const,
+      confirmed: true,
+      key: e.key,
+    }));
 }
 
 /**
- * Creates a French provider for a zone.
+ * Creates a French provider for a zone with createHolidayProvider (no confirmedThrough: every year is confirmed).
  * @param id - Provider ID.
  * @param zone - "metropole" or "alsace-moselle".
- * @returns A frozen HolidayProvider (time zone Europe/Paris) that caches each year.
+ * @returns The provider (time zone Europe/Paris, language "fr").
  * @internal
  */
-export function createFrProvider(id: string, zone: FrZone): HolidayProvider<FrHolidayKind> {
-  const cache = new Map<number, readonly Holiday<FrHolidayKind>[]>();
-  return Object.freeze({
+export function createFrProvider(id: string, zone: FrZone): CreatedHolidayProvider<FrHolidayKind> {
+  return createHolidayProvider<FrHolidayKind>({
     id,
     timeZone: "Europe/Paris",
+    language: "fr",
     supportedYears: SUPPORTED_YEARS,
     dataVersion: DATA_VERSION,
-    /**
-     * The holidays of a year, computed once and cached.
-     * @param year - A supported year.
-     * @returns A frozen array of frozen holidays sorted by date.
-     * @throws RangeError `invalid-argument` when the year is not an integer; `out-of-range` outside the supported
-     *   years.
-     */
-    holidaysInYear(year: number): readonly Holiday<FrHolidayKind>[] {
-      let list = cache.get(year);
-      if (!list) {
-        list = Object.freeze(computeFrHolidays(zone, year));
-        cache.set(year, list);
-      }
-      return list;
-    },
+    holidaysInYear: (year) => computeFrHolidays(zone, year),
   });
 }

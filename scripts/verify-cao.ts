@@ -26,8 +26,12 @@ import "./strict-warnings.ts";
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { holidaysInYear, jp, type JpHoliday } from "../src/jp/index.ts";
+import { createCalendar } from "../src/index.ts";
+import { jp, type JpHoliday } from "../src/jp/index.ts";
 import { reportLine, reportLines } from "./verify-parts.ts";
+
+/** The calendar of Japan with the default options (bizdays-toolkit/jp has no functions of its own from 0.36.0) */
+const jpCalendar = createCalendar({ holidayProvider: jp });
 
 const CSV_URL = "https://www8.cao.go.jp/chosei/shukujitsu/syukujitsu.csv";
 const FIXTURE = new URL("../test/fixtures/cao-dates.txt", import.meta.url);
@@ -117,7 +121,7 @@ async function main(): Promise<number> {
   const expected = new Map(rows.map((r) => [r.date, r.name]));
   const actual = new Map<string, JpHoliday>();
   for (let y = firstYear; y <= lastYear; y++)
-    for (const h of holidaysInYear(y)) actual.set(h.date, h);
+    for (const h of jpCalendar.holidaysInYear(y)) actual.set(h.date, h);
 
   // 1. Verification against the library's calculation
   const mismatches: string[] = [];

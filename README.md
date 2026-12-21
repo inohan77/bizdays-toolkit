@@ -24,8 +24,8 @@ A business-day calendar that combines public holidays with company or store clos
 - **Recurring rules**: "closed on the 3rd Wednesday", "every other Wednesday", "stocktaking on the last day of the month", "closed on Mondays, moved to the next non-holiday when Monday is a holiday", "the day after (or before) a holiday", "the last weekday before a bank holiday", shift cycles such as four days on and two days off, each with its own behaviour on holidays and an optional effective period
 - **Day-by-day values and combined calendars**: store hours that change by weekday, holiday and date; a business-day calendar made from such a schedule; and the days on which all (or any) of several calendars are open
 - **Option diagnostics**: `bizdays-toolkit/diagnose` lists rules that never apply, rules that are shadowed or redundant, rules that have ended, typos in option names and options with no business day at all, without throwing. One line in a test keeps options honest
-- **Lightweight, zero dependencies, time-zone safe**: about 16.0 KB min+gzip (about 17.8 KB with Japanese holidays, about 18.2 KB with UK bank holidays, about 16.9 KB with French holidays, about 16.9 KB with Singapore holidays; measured for 0.35.0). Standard JavaScript and `Intl` only, ESM with bundled types; tested on Node.js, Chrome, Firefox, Edge, Safari, Cloudflare Workers, Bun and Deno (on Safari without Temporal, aliases of one time zone such as `"UTC"` and `"Etc/UTC"` are a `time-zone-conflict`: write the same spelling). Instants such as `Date` are converted to a civil date in the calendar's time zone before evaluation
-- **Extensible to other countries and regions**: holiday providers are pluggable through the `HolidayProvider` interface, and `bizdays-toolkit/provider` exposes the calendar arithmetic (nth weekday of a month, Easter, substitute days for holidays on a weekend) that most countries' holidays are built from
+- **Lightweight, zero dependencies, time-zone safe**: about 16.2 KB min+gzip (about 18.2 KB with Japanese holidays, about 18.6 KB with UK bank holidays, about 17.3 KB with French holidays, about 17.4 KB with Singapore holidays; measured for 0.36.0). Standard JavaScript and `Intl` only, ESM with bundled types; tested on Node.js, Chrome, Firefox, Edge, Safari, Cloudflare Workers, Bun and Deno (on Safari without Temporal, aliases of one time zone such as `"UTC"` and `"Etc/UTC"` are a `time-zone-conflict`: write the same spelling). Instants such as `Date` are converted to a civil date in the calendar's time zone before evaluation
+- **Extensible to other countries and regions**: holiday providers are pluggable through the `HolidayProvider` interface, and `bizdays-toolkit/provider` exposes `createHolidayProvider`, which the bundled providers are made with, and the calendar arithmetic (nth weekday of a month, Easter, substitute days for holidays on a weekend) that most countries' holidays are built from
 
 ## Installation
 
@@ -41,15 +41,14 @@ Types are bundled. CI type-checks a consumer project against the published type 
 
 ```ts
 import { createCalendar } from "bizdays-toolkit";
-import { isHoliday, jp } from "bizdays-toolkit/jp";
-
-isHoliday("2026-11-23"); // true (Labor Thanksgiving Day)
+import { jp } from "bizdays-toolkit/jp";
 
 const calendar = createCalendar({
   holidayProvider: jp,
   closedWeekdays: [0, 6],
   closedAnnualDates: [{ from: "12-29", to: "01-03", name: "New Year closure" }],
 });
+calendar.isHoliday("2026-11-23"); // true (Labor Thanksgiving Day)
 calendar.isBusinessDay("2026-12-30"); // false
 calendar.addBusinessDays("2026-12-28", 1); // "2027-01-04"
 calendar.businessDayOnOrAfter("2026-12-28T15:30", { cutoff: "14:00" }); // "2027-01-04" (after the cutoff, so the next business day)
@@ -117,7 +116,7 @@ diagnoseCalendar({
 
 ### Other countries and regions
 
-A holiday provider is an object with `id`, `timeZone`, `supportedYears`, `dataVersion` (a string) and `holidaysInYear(year)`. `bizdays-toolkit/provider` exposes `nthWeekdayOfMonth` and `easterSunday`, which most countries' holidays are built from. See [providers.md](https://github.com/inohan77/bizdays-toolkit/blob/main/docs/providers.md).
+A holiday provider has `id`, `timeZone`, `language` (the language of the holiday names), `supportedYears`, `dataVersion` (a string) and `holidaysInYear(year)`. Make one with `createHolidayProvider` of `bizdays-toolkit/provider`, which checks the holidays and keeps each year; it also exposes `nthWeekdayOfMonth` and `easterSunday`, which most countries' holidays are built from. See [providers.md](https://github.com/inohan77/bizdays-toolkit/blob/main/docs/providers.md).
 
 ## Documentation
 

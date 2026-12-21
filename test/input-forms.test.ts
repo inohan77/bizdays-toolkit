@@ -4,7 +4,8 @@
 // and the rows that differ from it. 0.34.2 reads the levels differently (the causes R1, R2 and R4 of test/support/record-lists.ts); 0.35.0
 // rewrites the table of rules to "効く" for every known key in every form and "誤り" for unknown keys (except the
 // migration functions and the names of a holiday), and the rows marked "remove" disappear. A row that stays has the
-// reason.
+// reason. 0.36.0 reads only the own enumerable properties of the holidays and of the definition of
+// createHolidayProvider: there the forms that are not own enumerable properties are "省いたときと同じ".
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";

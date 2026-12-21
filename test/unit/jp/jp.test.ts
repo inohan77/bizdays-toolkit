@@ -3,18 +3,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { weekdayOf } from "../../../src/core/date.ts";
-import {
-  holidayOn,
-  holidaysBetween,
-  holidaysInYear,
-  isHoliday,
-  jp,
-} from "../../../src/jp/index.ts";
+import { jp } from "../../../src/jp/index.ts";
 import {
   autumnalEquinoxDay,
   baseHolidays,
   computeJapaneseHolidays,
-  sharedCalendar,
   vernalEquinoxDay,
 } from "../../../src/jp/rules.ts";
 
@@ -107,7 +100,7 @@ describe("baseHolidays", () => {
       list.filter((e) => e.equinox).map((e) => e.key),
       ["vernal-equinox", "autumnal-equinox"],
     );
-    assert.equal(list[0]!.nameEn, "New Year's Day");
+    assert.equal(list[0]!.english, "New Year's Day");
   });
   test("Coming of Age Day: January 15 up to 1999, the second Monday from 2000", () => {
     assert.ok(base(1999).includes("01-15 成人の日"));
@@ -192,17 +185,16 @@ describe("baseHolidays", () => {
 });
 
 describe("computeJapaneseHolidays", () => {
-  test("the base holidays with their properties, frozen and sorted by date", () => {
+  test("the base holidays with their properties (the English name in names), sorted by date", () => {
     const list = computeJapaneseHolidays(2026);
     assert.deepEqual(list[0], {
       date: "2026-01-01",
       name: "元日",
-      nameEn: "New Year's Day",
+      names: { en: "New Year's Day" },
       kind: "regular",
       confirmed: true,
       key: "new-year",
     });
-    assert.ok(list.every((h) => Object.isFrozen(h)));
     assert.deepEqual(
       list.map((h) => h.date),
       list.map((h) => h.date).sort(),
@@ -214,7 +206,7 @@ describe("computeJapaneseHolidays", () => {
     assert.deepEqual(on("2026-05-06"), {
       date: "2026-05-06",
       name: "振替休日",
-      nameEn: "Substitute Holiday",
+      names: { en: "Substitute Holiday" },
       kind: "substitute",
       confirmed: true,
       key: "constitution-memorial",
@@ -242,9 +234,10 @@ describe("computeJapaneseHolidays", () => {
     assert.deepEqual(on("1988-05-04"), {
       date: "1988-05-04",
       name: "国民の休日",
-      nameEn: "Citizens' Holiday",
+      names: { en: "Citizens' Holiday" },
       kind: "citizens",
       confirmed: true,
+      key: undefined,
     });
     // 2015-09-21 (Respect for the Aged Day) and 2015-09-23 (Autumnal Equinox Day)
     assert.equal(on("2015-09-22")?.kind, "citizens");
@@ -263,7 +256,7 @@ describe("computeJapaneseHolidays", () => {
   test("special holidays count as holidays for substitute and citizens' holidays", () => {
     // 2019-04-29 (Showa Day), 2019-05-01 (special) and 2019-05-03: April 30 and May 2 are citizens' holidays
     assert.equal(on("2019-05-01")?.kind, "special");
-    assert.equal("key" in on("2019-05-01")!, false);
+    assert.equal(on("2019-05-01")?.key, undefined);
     assert.equal(on("2019-04-30")?.kind, "citizens");
     assert.equal(on("2019-05-02")?.kind, "citizens");
   });
@@ -290,109 +283,46 @@ describe("computeJapaneseHolidays", () => {
     assert.equal(citizens?.date, "2032-09-21");
     assert.equal(citizens?.confirmed, false);
   });
-  test("invalid-argument when the year is not an integer", () => {
-    for (const year of ["2026", 2026.5, Number.NaN, null, undefined])
-      assert.throws(() => computeJapaneseHolidays(year as never), {
-        name: "RangeError",
-        code: "invalid-argument",
-      });
-  });
-  test("out-of-range outside the supported years", () => {
-    assert.throws(() => computeJapaneseHolidays(1954), {
-      name: "RangeError",
-      code: "out-of-range",
-    });
-    assert.throws(() => computeJapaneseHolidays(2100), { code: "out-of-range" });
+  test("the first and last supported years (the year itself is checked by createHolidayProvider)", () => {
     assert.equal(computeJapaneseHolidays(1955).length, 9);
     assert.ok(computeJapaneseHolidays(2099).length > 0);
   });
 });
 
-describe("sharedCalendar", () => {
-  test("a calendar with the provider and default options; the same object on every call", () => {
-    const calendar = sharedCalendar(jp);
-    assert.equal(sharedCalendar(jp), calendar);
-    assert.equal(calendar.isHoliday("2026-01-01"), true);
-    // The defaults: holidays are closed, and no weekday is closed (2026-01-03 is a Saturday)
-    assert.equal(calendar.isBusinessDay("2026-01-01"), false);
-    assert.equal(calendar.isBusinessDay("2026-01-03"), true);
-  });
-  test("the provider is read on the first call only", () => {
-    const other = { ...jp, id: "OTHER" };
-    assert.equal(sharedCalendar(other), sharedCalendar(jp));
-  });
+// jp is a constant made by createHolidayProvider (no function of src/jp/index.ts): top-level tests
+test("jp: the provider of Japan made by createHolidayProvider: its members, all its own", () => {
+  assert.deepEqual(Object.keys(jp), [
+    "id",
+    "timeZone",
+    "language",
+    "supportedYears",
+    "dataVersion",
+    "confirmedThrough",
+    "holidaysInYear",
+  ]);
+  assert.deepEqual(
+    [jp.id, jp.timeZone, jp.language, jp.supportedYears],
+    ["JP", "Asia/Tokyo", "ja", { from: 1955, to: 2099 }],
+  );
+  assert.ok(Object.isFrozen(jp) && Object.isFrozen(jp.supportedYears));
 });
-
-describe("isHoliday", () => {
-  test("true for a Japanese public holiday", () => {
-    assert.equal(isHoliday("2026-01-01"), true);
-    assert.equal(isHoliday("2026-05-06"), true);
-    assert.equal(isHoliday("2026-01-02"), false);
-  });
-  test("an instant is read in Japan time", () => {
-    assert.equal(isHoliday(new Date("2025-12-31T15:00:00Z")), true);
-    assert.equal(isHoliday(new Date("2025-12-31T14:59:59Z")), false);
-  });
-  test("out-of-range outside the supported years, and the errors of the input", () => {
-    assert.throws(() => isHoliday("1954-12-31"), { name: "RangeError", code: "out-of-range" });
-    assert.throws(() => isHoliday("2100-01-01"), { code: "out-of-range" });
-    assert.throws(() => isHoliday("2026-02-30"), { code: "invalid-date" });
-    assert.throws(() => isHoliday(1 as never), { name: "TypeError", code: "invalid-input" });
-  });
+test("jp: holidaysInYear: the computed holidays with the six properties, frozen and sorted; the same array again", () => {
+  const list = jp.holidaysInYear(2026);
+  assert.ok(Object.isFrozen(list) && list.every((h) => Object.isFrozen(h)));
+  assert.deepEqual(list, computeJapaneseHolidays(2026));
+  assert.deepEqual(Object.keys(list[0]!), ["date", "name", "names", "kind", "confirmed", "key"]);
+  assert.equal(jp.holidaysInYear(2026), list);
 });
-
-describe("holidayOn", () => {
-  test("the holiday of the day, or undefined", () => {
-    assert.equal(holidayOn("2026-01-01")?.name, "元日");
-    assert.equal(holidayOn(new Date("2025-12-31T15:00:00Z"))?.key, "new-year");
-    assert.equal(holidayOn("2026-01-02"), undefined);
-  });
-  test("the errors of isHoliday", () => {
-    assert.throws(() => holidayOn("2100-01-01"), { name: "RangeError", code: "out-of-range" });
-    assert.throws(() => holidayOn("2026-13-01"), { code: "invalid-date" });
-  });
-});
-
-describe("holidaysInYear", () => {
-  test("the holidays of the year, frozen and sorted by date", () => {
-    const list = holidaysInYear(2026);
-    assert.ok(Object.isFrozen(list));
-    assert.equal(list[0]!.date, "2026-01-01");
-    assert.equal(list.at(-1)!.date, "2026-11-23");
-    assert.equal(list.length, 18);
-  });
-  test("invalid-argument when not an integer; out-of-range outside the supported years", () => {
-    assert.throws(() => holidaysInYear("2026" as never), {
+test("jp: holidaysInYear: invalid-argument when the year is not an integer; out-of-range outside 1955-2099", () => {
+  for (const year of ["2026", 2026.5, Number.NaN, null, undefined])
+    assert.throws(() => jp.holidaysInYear(year as never), {
       name: "RangeError",
       code: "invalid-argument",
     });
-    assert.throws(() => holidaysInYear(1954), { code: "out-of-range" });
-    assert.throws(() => holidaysInYear(2100), { code: "out-of-range" });
+  assert.throws(() => jp.holidaysInYear(1954), {
+    name: "RangeError",
+    code: "out-of-range",
+    message: "Holidays for JP are supported for 1955-2099; requested 1954",
   });
-});
-
-describe("holidaysBetween", () => {
-  test("the holidays of the period, both ends inclusive, frozen and sorted", () => {
-    const list = holidaysBetween("2026-05-03", "2026-05-06");
-    assert.deepEqual(
-      list.map((h) => h.date),
-      ["2026-05-03", "2026-05-04", "2026-05-05", "2026-05-06"],
-    );
-    assert.ok(Object.isFrozen(list));
-    assert.deepEqual(holidaysBetween("2026-05-07", "2026-05-08"), []);
-    assert.deepEqual(
-      holidaysBetween("2025-12-31", "2026-01-01").map((h) => h.date),
-      ["2026-01-01"],
-    );
-  });
-  test("invalid-range when from is after to", () => {
-    assert.throws(() => holidaysBetween("2026-05-06", "2026-05-03"), {
-      name: "RangeError",
-      code: "invalid-range",
-    });
-  });
-  test("out-of-range outside the supported years", () => {
-    assert.throws(() => holidaysBetween("1954-12-01", "1955-01-31"), { code: "out-of-range" });
-    assert.throws(() => holidaysBetween("2099-12-01", "2100-01-31"), { code: "out-of-range" });
-  });
+  assert.throws(() => jp.holidaysInYear(2100), { code: "out-of-range" });
 });

@@ -20,14 +20,15 @@ import "./strict-warnings.ts";
 import { copyArray, MAX_ARRAY_LENGTH } from "../src/core/boundary.ts";
 import { IssueCollector } from "../src/core/errors.ts";
 import { toCivil } from "../src/core/input.ts";
-import { loadProviderYear, MAX_HOLIDAYS_IN_YEAR, validateProvider } from "../src/core/schedule.ts";
+import { loadProviderYear } from "../src/core/schedule.ts";
+import { MAX_HOLIDAYS_IN_YEAR, validateProvider } from "../src/core/provider.ts";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { CONVENTIONS } from "../src/core/calendar.ts";
 import { DIAGNOSTIC_YEARS } from "../src/core/diagnose.ts";
 import { diagnoseCalendar } from "../src/diagnose/index.ts";
 import { addDays, closingMonth, createCalendar, isValidDate } from "../src/index.ts";
-import { holidayOn, jp } from "../src/jp/index.ts";
+import { jp } from "../src/jp/index.ts";
 import { england, northernIreland, scotland, wales } from "../src/uk/index.ts";
 import { sg } from "../src/sg/index.ts";
 import { alsaceMoselle, metropole } from "../src/fr/index.ts";
@@ -40,6 +41,9 @@ import {
   PROSE_DOCUMENTS,
 } from "./doc-check-parts.ts";
 import { markProblems } from "../test/support/record-lists.ts";
+
+/** The calendar of Japan with the default options (bizdays-toolkit/jp has no functions of its own from 0.36.0) */
+const jpCalendar = createCalendar({ holidayProvider: jp });
 
 const TABLE = "etc/doc-numbers.json";
 /** The rows of the kind "record" whose form does not fit their reason */
@@ -143,14 +147,13 @@ const longestJpRun = (withWeekends: boolean): number => {
     const d = new Date(t);
     const date = d.toISOString().slice(0, 10);
     const off =
-      holidayOn(date) !== undefined ||
+      jpCalendar.holidayOn(date) !== undefined ||
       (withWeekends && (d.getUTCDay() === 0 || d.getUTCDay() === 6));
     run = off ? run + 1 : 0;
     best = Math.max(best, run);
   }
   return best;
 };
-const schedule = readFileSync("src/core/schedule.ts", "utf8");
 /** A number of the record of the 0.32.10 survey in the development log ("2,562" is read as 2562) */
 const devLog = readFileSync("docs/development-log.md", "utf8");
 const recordIn = (re: RegExp, group = 1): number => {
@@ -174,7 +177,7 @@ const numbersOf = (holds: boolean, dates: readonly string[]): string =>
     : "";
 /** The date ("MM-DD" or the full date) of a holiday of a provider in a year, by key */
 const keyDate = (
-  p: { holidaysInYear: (y: number) => readonly { date: string; key?: string }[] },
+  p: { holidaysInYear: (y: number) => readonly { date: string; key?: string | undefined }[] },
   year: number,
   key: string,
 ): string | undefined => p.holidaysInYear(year).find((h) => h.key === key)?.date;
@@ -257,7 +260,7 @@ const longestJpRunYears = (withWeekends: boolean): string => {
     for (let t = Date.UTC(y, 0, 1); t <= Date.UTC(y, 11, 31); t += 86_400_000) {
       const d = new Date(t);
       const off =
-        holidayOn(d.toISOString().slice(0, 10)) !== undefined ||
+        jpCalendar.holidayOn(d.toISOString().slice(0, 10)) !== undefined ||
         (withWeekends && (d.getUTCDay() === 0 || d.getUTCDay() === 6));
       run = off ? run + 1 : 0;
       best = Math.max(best, run);
@@ -342,13 +345,10 @@ const childrensEve2026 = closedDaysOf(
 ).filter((d) => !jp2026.has(d));
 /** The substitute day withSubstituteDays gives for one holiday, moved to the next or the previous day */
 const substituteOf = (date: string, direction: "next" | "previous"): string | undefined =>
-  withSubstituteDays(
-    [{ date, name: "祝日", nameEn: "Holiday", kind: "regular", confirmed: true } as never],
-    {
-      directions: { [new Date(`${date}T00:00:00Z`).getUTCDay()]: direction },
-      kind: "substitute",
-    } as never,
-  ).find((h) => h.kind === "substitute")?.date;
+  withSubstituteDays([{ date, name: "祝日", kind: "regular", confirmed: true } as never], {
+    directions: { [new Date(`${date}T00:00:00Z`).getUTCDay()]: direction },
+    kind: "substitute",
+  } as never).find((h) => h.kind === "substitute")?.date;
 /**
  * The minute of an input that is before a cutoff with seconds ("14:00:30": 14:00 is before it, 14:01 after it) and
  * after a cutoff without seconds ("14:00": 14:00 is after it): the input is taken to the minute and compared at the
@@ -464,6 +464,7 @@ function mostHolidays(): number {
     const record = validateProvider<string>(new IssueCollector(), "", {
       id: "X",
       timeZone: "UTC",
+      language: "en",
       supportedYears: { from: 2000, to: 2001 },
       dataVersion: "1",
       holidaysInYear: () => sparse(n),
@@ -570,8 +571,8 @@ const FACTS: Readonly<Record<string, number | string>> = {
   "Bun: CI": numberIn(ci, /BUN_VERSION: "(\d+\.\d+)/),
   "Deno: CI": numberIn(ci, /DENO_VERSION: "(\d+\.\d+)/),
   "after-holiday: days scanned for a move out of reach": numberIn(
-    schedule,
-    /const MAX_HOLIDAY_RUN_SCAN = (\d+);/,
+    readFileSync("src/core/constants.ts", "utf8"),
+    /export const HOLIDAY_RUN_SCAN_DAYS = (\d+);/,
   ),
   // The numbers of the survey of 0.32.10 that RELEASING.md gives as the reason of "誤りを入れて確かめる": they must be the
   // numbers of the record in the development log
@@ -814,6 +815,8 @@ const FACTS: Readonly<Record<string, number | string>> = {
     /promise-inventory\.ts --every (\d+)/,
   ),
   "check-size: headroom (%)": numberIn(checkSize, /^const HEADROOM = ([\d.]+);$/m) * 100,
+  "check-size: lower below (% of the limit)":
+    numberIn(checkSize, /^const LOWER_BELOW = ([\d.]+);$/m) * 100,
   "measure-bundle: gzip level": numberIn(
     readFileSync("scripts/measure-bundle.ts", "utf8"),
     /gzipSync\(out, \{ level: (\d+) \}\)/,
@@ -829,6 +832,10 @@ const FACTS: Readonly<Record<string, number | string>> = {
   "time zone names kept, at most": numberIn(
     inputSource,
     /if \(zoneNames\.size >= (\d+)\) zoneNames\.clear\(\);/,
+  ),
+  "language tags kept, at most": numberIn(
+    readFileSync("src/core/names.ts", "utf8"),
+    /if \(canonicalTags\.size >= (\d+)\) canonicalTags\.clear\(\);/,
   ),
   "searchDayLimit: smallest": (() => {
     const ok = (n: number): boolean => {

@@ -86,9 +86,9 @@ test("knownCodes・readDocs: KnownErrorCode の値と、公開の名前の説明
   const docs = readDocs(root);
   for (const name of [
     "addDays",
-    "jp/holidayOn",
+    "provider/createHolidayProvider",
     "Calendar.nextClosedDay",
-    "src/jp/index.ts#holidaysInYear",
+    "CreatedHolidayProvider.holidaysInYear",
   ])
     assert.ok(docs.get(name)?.throws !== undefined, name);
   assert.equal(docs.get("isBizdaysError")?.throws, undefined);

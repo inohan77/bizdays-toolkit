@@ -196,16 +196,16 @@ if (
 const custom = (id: string, from: number, to: number, unconfirmedFrom = 99999): Obj => ({
   id,
   timeZone: "UTC",
+  language: "en",
   supportedYears: { from, to },
   dataVersion: "1",
   holidaysInYear: (y: number) => [
-    { date: `${pad4(y)}-01-01`, name: "N", nameEn: "N", kind: "regular", confirmed: true },
+    { date: `${pad4(y)}-01-01`, name: "N", kind: "regular", confirmed: true },
     ...(y % 2
       ? [
           {
             date: `${pad4(y)}-05-0${1 + (y % 7)}`,
             name: "M",
-            nameEn: "M",
             kind: "regular",
             confirmed: y < unconfirmedFrom,
           },
@@ -221,6 +221,7 @@ const custom = (id: string, from: number, to: number, unconfirmedFrom = 99999): 
 const runs = (): Obj => ({
   id: "R",
   timeZone: "UTC",
+  language: "en",
   supportedYears: { from: 2000, to: 2100 },
   dataVersion: "1",
   holidaysInYear: (y: number) =>
@@ -229,7 +230,6 @@ const runs = (): Obj => ({
       return {
         date: `${y}-${String(t.getUTCMonth() + 1).padStart(2, "0")}-${String(t.getUTCDate()).padStart(2, "0")}`,
         name: "G",
-        nameEn: "G",
         kind: i % 2 ? "regular" : "national",
         confirmed: true,
       };
@@ -361,6 +361,7 @@ const longBlock = (start: string): Obj => {
   return {
     id: "L",
     timeZone: "UTC",
+    language: "en",
     supportedYears: { from: 1955, to: 2099 },
     dataVersion: "1",
     holidaysInYear: (y: number) =>
@@ -370,7 +371,6 @@ const longBlock = (start: string): Obj => {
         .map((date) => ({
           date,
           name: "L",
-          nameEn: "L",
           kind: "regular",
           confirmed: true,
         })),
@@ -694,8 +694,8 @@ function buildBase(p: Picker, group: Group): Made {
     append(RK[0]!, [
       { dayOfMonth: 1, months: [5], holidayOverlapPolicy: "after-holiday", ...val() },
     ]);
-  // With only the Japanese provider, two holiday rules make the diagnostics compare their kinds (the old kind
-  // "national" of the Japanese provider is an error from 0.35.0, so the first rule names "regular")
+  // With only the Japanese provider, two holiday rules make the diagnostics compare their kinds (the first rule names
+  // "regular": the Japanese provider has no kind "national", so a rule naming it would match no holiday)
   if (name === "jp" && p.chance(0.6))
     append(RK[0]!, [
       { holiday: true, kinds: ["regular"], ...val() },
@@ -705,7 +705,7 @@ function buildBase(p: Picker, group: Group): Made {
     append(RK[0]!, [
       {
         ...p.pick<Obj>([
-          // "national" is a kind of the provider "R" (runs); with the Japanese provider it is an error from 0.35.0
+          // "national" is a kind of the provider "R" (runs); the Japanese provider has none
           {
             holiday: true,
             kinds: p.pick(
@@ -1008,7 +1008,12 @@ function complete(made: Made, kind: Group["kind"]): Obj {
           ? createCalendarFromSchedule(
               createSchedule({
                 weekdayValues: ["closed", "open", "open", "open", "open", "open", "closed"],
-                recurringRules: [{ businessDayOfMonth: -1, calendar: plain, value: "closed" }],
+                // The same rule twice: the basis then meets the calendar plain twice, as a shared nesting does
+                // (holidaysConfirmedThrough examines a calendar met again once; the days do not change)
+                recurringRules: [
+                  { businessDayOfMonth: -1, calendar: plain, value: "closed" },
+                  { businessDayOfMonth: -1, calendar: plain, value: "closed" },
+                ],
                 ...sourceOptions,
               } as never),
               (v) => v === "open",
@@ -1040,6 +1045,7 @@ function complete(made: Made, kind: Group["kind"]): Obj {
                         holidayProvider: {
                           id: "CALLER",
                           timeZone: plain.timeZone,
+                          language: "en",
                           dataVersion: "1",
                           supportedYears: { from: 1000, to: 9999 },
                           holidaysInYear: (year: number) =>
@@ -1047,7 +1053,6 @@ function complete(made: Made, kind: Group["kind"]): Obj {
                               ? callerHolidaysOf(year).map((date) => ({
                                   date,
                                   name: "c",
-                                  nameEn: "c",
                                   kind: "caller",
                                   confirmed: true,
                                 }))

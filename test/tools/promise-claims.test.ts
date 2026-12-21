@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { checkComplete, COMPLETE_CONDITIONS } from "../../scripts/promise-claims.ts";
 import { createCalendar, createSchedule } from "../../src/index.ts";
+import { testProvider } from "../support/provider.ts";
 
 type Obj = Record<string, unknown>;
 const daysOf = (from: string, to: string): string[] => {
@@ -23,15 +24,15 @@ const calendar = (o: Obj) => {
 };
 const DAYS_2026 = daysOf("2026-01-01", "2026-03-31");
 /** A provider with one holiday a year (May 4), supported 2000-2050 */
-const PROVIDER = {
+const PROVIDER = testProvider({
   id: "X",
   timeZone: "UTC",
   dataVersion: "1",
   supportedYears: { from: 2000, to: 2050 },
   holidaysInYear: (y: number) => [
-    { date: `${y}-05-04`, name: "H", nameEn: "H", kind: "regular", confirmed: true },
+    { date: `${y}-05-04`, name: "H", kind: "regular", confirmed: true },
   ],
-};
+});
 const run = (options: Obj, days: readonly string[], judgeOf = calendar) =>
   checkComplete({ options, list: [], days, judgeOf });
 

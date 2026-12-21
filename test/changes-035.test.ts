@@ -19,12 +19,13 @@ import {
 } from "../src/diagnose/index.ts";
 import { jp } from "../src/jp/index.ts";
 import { withSubstituteDays } from "../src/provider/index.ts";
+import { testProvider } from "./support/provider.ts";
 
 const WEEK = ["c", "o", "o", "o", "o", "o", "c"] as const;
 const calendar = createCalendar({ closedWeekdays: [0, 6] });
 const other = createCalendar({ closedWeekdays: [0] });
 const schedule = createSchedule({ weekdayValues: WEEK });
-const holiday = { date: "2026-01-04", name: "N", nameEn: "N", kind: "k", confirmed: true };
+const holiday = { date: "2026-01-04", name: "N", kind: "k", confirmed: true };
 
 const codeOf = (call: () => unknown): string => {
   try {
@@ -38,16 +39,17 @@ const codeOf = (call: () => unknown): string => {
 const sized = (length: unknown): never =>
   new Proxy([], { get: (t, k, r) => (k === "length" ? length : Reflect.get(t, k, r)) }) as never;
 /** A provider with one holiday a year, whose holidays get `extra` */
-const provider = (extra: object = {}, list?: () => unknown): HolidayProvider<string> => ({
-  id: "X",
-  timeZone: "UTC",
-  supportedYears: { from: 2000, to: 2050 },
-  dataVersion: "1",
-  holidaysInYear: (y: number) =>
-    (list?.() ?? [
-      { date: `${y}-01-05`, name: "H", nameEn: "H", kind: "regular", confirmed: true, ...extra },
-    ]) as never,
-});
+const provider = (extra: object = {}, list?: () => unknown): HolidayProvider<string> =>
+  testProvider({
+    id: "X",
+    timeZone: "UTC",
+    supportedYears: { from: 2000, to: 2050 },
+    dataVersion: "1",
+    holidaysInYear: (y: number) =>
+      (list?.() ?? [
+        { date: `${y}-01-05`, name: "H", kind: "regular", confirmed: true, ...extra },
+      ]) as never,
+  });
 
 test("C-4: 知らないキーは、値が undefined でも誤り（設定・要素・合成・createCalendarFromSchedule は invalid-option、メソッドのオプションと診断の第 2 引数は invalid-argument）", () => {
   for (const extra of [{ memo: "x" }, { memo: undefined }]) {
@@ -173,7 +175,6 @@ test("C-7: 配列は添字で読む。length が 0 以上の整数でない配�
   const everyDay = Array.from({ length: 366 }, (_, i) => ({
     date: new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10),
     name: "H",
-    nameEn: "H",
     kind: "regular",
     confirmed: true,
   }));
@@ -416,7 +417,7 @@ test("C-11: 提供元が返す祝日・withSubstituteDays に渡す祝日・rena
       withSubstituteDays([holiday], {
         directions: { 0: "next" },
         kind: "s",
-        renameSubstitute: () => ({ name: "a", nameEn: "b", memo: 1 }),
+        renameSubstitute: () => ({ name: "a", memo: 1 }),
       }),
     ),
     "invalid-argument",

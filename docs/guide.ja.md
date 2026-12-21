@@ -34,20 +34,24 @@ bizdays-toolkit の詳しい使い方です。同梱の祝日の提供元・営�
 ### 日本の祝日
 
 ```ts
-import { holidayOn, holidaysInYear, isHoliday } from "bizdays-toolkit/jp";
+import { createCalendar } from "bizdays-toolkit";
+import { jp } from "bizdays-toolkit/jp";
 
-isHoliday("2026-11-23"); // true
-holidayOn("2026-09-22");
-// { date: "2026-09-22", name: "国民の休日", nameEn: "Citizens' Holiday", kind: "citizens", confirmed: true }
-holidaysInYear(2027);
+const japan = createCalendar({ holidayProvider: jp });
+japan.isHoliday("2026-11-23"); // true
+japan.holidayOn("2026-09-22");
+// { date: "2026-09-22", name: "国民の休日", names: { en: "Citizens' Holiday" }, kind: "citizens", confirmed: true, key: undefined }
+japan.holidaysInYear(2027);
 
-// 瞬間（Date）は日本時間で判定する
-isHoliday(new Date("2026-11-22T15:30:00Z")); // true（日本時間では 11/23）
+// 瞬間（Date）は日本時間（jp のタイムゾーン）で判定する
+japan.isHoliday(new Date("2026-11-22T15:30:00Z")); // true（日本時間では 11/23）
 ```
 
 `kind` は `regular`（国民の祝日）・`substitute`（振替休日）・`citizens`（国民の休日）・`special`（皇室行事などによる休日）のいずれかです。
 
 `confirmed` は、その日付が公式に確定しているかを表します。春分・秋分の日は前年 2 月の官報で確定するため、それより先の年は近似式による予測（`confirmed: false`）です。
+
+ライブラリが返す祝日（カレンダーと同梱の提供元が返すもの）は、どれも同じ 6 つのキー `date`・`name`・`names`・`kind`・`confirmed`・`key` を持ちます。ない `names`・`key` は `undefined` です。`name` は提供元の `language` の言葉（`jp` は `"ja"`、英国の提供元と `sg` は `"en"`、フランスの提供元は `"fr"`）で、`names` はほかの言葉の名前です。日本とフランスの祝日の英語の名前は `names.en` です。
 
 ### 英国の bank holidays
 
@@ -60,7 +64,7 @@ edinburgh.isBusinessDay("2026-01-02"); // false（2nd January）
 edinburgh.addBusinessDays("2026-06-12", 1); // "2026-06-16"（6/15 は World Cup bank holiday）
 
 scotland.holidaysInYear(2026)[0];
-// { date: "2026-01-01", name: "New Year’s Day", nameEn: "New Year’s Day", kind: "regular", confirmed: true, key: "new-year" }
+// { date: "2026-01-01", name: "New Year’s Day", names: undefined, kind: "regular", confirmed: true, key: "new-year" }
 wales.holidaysInYear(2026)[0]?.names; // { cy: "Dydd Calan" }
 
 // 複数の地域にまたがる場合は和集合（いずれかの地域の祝日を祝日とする）
@@ -92,7 +96,7 @@ const paris = createCalendar({ holidayProvider: metropole, closedWeekdays: [0, 6
 paris.isBusinessDay("2026-05-14"); // false（Ascension）
 paris.addBusinessDays("2026-05-22", 1); // "2026-05-26"（5 月 25 日は Lundi de Pentecôte）
 metropole.holidaysInYear(2026)[1];
-// { date: "2026-04-06", name: "Lundi de Pâques", nameEn: "Easter Monday", kind: "regular", confirmed: true, key: "easter-monday" }
+// { date: "2026-04-06", name: "Lundi de Pâques", names: { en: "Easter Monday" }, kind: "regular", confirmed: true, key: "easter-monday" }
 alsaceMoselle.holidaysInYear(2026).length; // 13（全国の 11 日に Vendredi saint と 12 月 26 日が加わる）
 
 // Lundi de Pentecôte を「連帯の日」として出勤日にする企業。法律上は祝日のまま
@@ -112,7 +116,7 @@ company.isBusinessDay("2026-05-25"); // true
 | `alsaceMoselle` | `FR-AM` | Alsace-Moselle        | 11 日に Vendredi saint（`good-friday`）と 12 月 26 日（`saint-stephens`。地方法）が加わる |
 
 - 全国の 11 日は固定日 8 日（1/1・5/1・5/8・7/14・8/15・11/1・11/11・12/25）と復活祭から決まる 3 日（Lundi de Pâques、Ascension = +39 日、Lundi de Pentecôte = +50 日）です。振替はなく、週末に当たった祝日はそのまま週末です。`kind` は常に `regular`
-- `name` は data.gouv.fr の表記（フランス語。`1er mai`・`Lundi de Pentecôte`）、`nameEn` は英訳、`key` は安定した識別子（`labour-day`・`pentecost-monday` など。[祝日の識別子](#祝日の識別子)）
+- `name` は data.gouv.fr の表記（フランス語。`1er mai`・`Lundi de Pentecôte`。提供元の `language` は `"fr"`）、`names.en` は英訳、`key` は安定した識別子（`labour-day`・`pentecost-monday` など。[祝日の識別子](#祝日の識別子)）
 - 2 つの祝日が同じ日に当たる年（2008 年の 5 月 1 日と、2059・2070・2081・2092 年の 5 月 8 日が Ascension）は、data.gouv.fr の JSON と同じく復活祭から決まる祝日の名称・`key` で 1 件を返します。`keys: ["labour-day"]` は 2008 年の 5 月 1 日には当てはまりません
 - Lundi de Pentecôte は多くの企業が出勤日にしています（連帯の日）が、法律上は祝日のままなので、提供元は祝日として返します。出勤日にするなら上のように祝日の規則 `keys: ["pentecost-monday"]` で書きます。祝日を休みにするかどうかは利用者が決める、というこのライブラリ全体の分担です
 - 対応年は 2000〜2099 年です。祝日は法令で定まり年ごとの告示はないので、すべての年が `confirmed: true` で、提供元は `confirmedThrough` を持ちません。労働法典の改正はパッチバージョンで反映します。日付は data.gouv.fr の「Jours fériés en France」（DINUM。2 つのゾーンの JSON エクスポート。過去 20 年分・未来 5 年分が対象で、現在は 2006〜2031 年）と照合しています。差分は毎日監視しています
@@ -128,7 +132,7 @@ const singapore = createCalendar({ holidayProvider: sg, closedWeekdays: [0, 6] }
 singapore.isBusinessDay("2026-08-10"); // false（National Day が日曜日に当たり、翌月曜日が振替）
 singapore.addBusinessDays("2026-02-16", 1); // "2026-02-19"（2 月 17・18 日は旧正月）
 sg.holidaysInYear(2026).find((h) => h.kind === "substitute");
-// { date: "2026-06-01", name: "Vesak Day", nameEn: "Vesak Day", kind: "substitute", confirmed: true, key: "vesak" }
+// { date: "2026-06-01", name: "Vesak Day", names: undefined, kind: "substitute", confirmed: true, key: "vesak" }
 ```
 
 - 提供元は `sg`（ID `SG`、タイムゾーン `Asia/Singapore`）の 1 つで、地域ごとの祝日はありません。`kind` は `regular`（毎年の祝日）・`substitute`（日曜日に当たった祝日の翌日。Holidays Act により祝日になり、名称は元の祝日と同じ）・`special`（政府が告示する臨時の祝日。Polling Day など）です。土曜日に当たった祝日は振り替えません
@@ -434,15 +438,16 @@ anyStore.isBusinessDay("2026-12-29"); // true
 
 ## よくある設定の例
 
-**国民の休日（祝日に挟まれた日）を営業日として扱う**: 祝日の提供元を包んで、種別で除外します。
+**国民の休日（祝日に挟まれた日）を営業日として扱う**: `jp` から、種別で除外する提供元を作ります。
 
 ```ts
 import { jp } from "bizdays-toolkit/jp";
+import { createHolidayProvider } from "bizdays-toolkit/provider";
 
-const jpWithoutCitizensHoliday = {
+const jpWithoutCitizensHoliday = createHolidayProvider({
   ...jp,
-  holidaysInYear: (year: number) => jp.holidaysInYear(year).filter((h) => h.kind !== "citizens"),
-};
+  holidaysInYear: (year) => jp.holidaysInYear(year).filter((h) => h.kind !== "citizens"),
+});
 const calendar = createCalendar({
   holidayProvider: jpWithoutCitizensHoliday,
   closedWeekdays: [0, 6],
@@ -863,7 +868,7 @@ diagnoseCalendar({
 - 診断は、大きさの上限では守れません。設定の形によって、小さな設定でも時間が大きく延びます（測った例: 重なる年の期間 125 件・約 5 KB で約 1 秒、外すと前が外せる鎖の形の個別の日付 1,600 件・約 83 KB で約 10 秒、値が 1,000 要素の配列で規則が 8 つの設定で約 2.6 秒）。信頼の低い設定を診断にかけるときは、別のプロセスで、時間の上限を付けて行ってください
 - 診断は誤った設定に気付くための助けで、防ぎにはなりません（7 曜日すべてを休みにした設定は `no-business-day` になりますが、遠い日を 1 日開ければ出ず、探しの時間は変わりません）。本体の判定の防ぎは、大きさと `searchDayLimit` の上限です
 
-**終わった規則を見つける**（`asOf`）: 店舗ごとの設定を JSON で持つ多店舗のサービスなどでは、設定が年を追って溜まります。第 2 引数に `{ asOf: "YYYY-MM-DD" }` を渡すと、`effectiveTo` がその日より前の規則と、その日より前に終わる個別の日付・期間を、`info` の `expired` で返します（`redundant` とは独立です。過去には効いていた規則なので）。`holidayOverlapPolicy: "after-holiday"` の規則は、`effectiveTo` の後の日にも振り替わって効くことがある（月曜日の祝日で終わる月曜の規則は、翌日の火曜日に振り替わる）ので、振替が届きうる最も遠い日である `effectiveTo` の 31 日後を過ぎてから `expired` になります（31 日より長い祝日の続きの後の日は判定が例外になるので、`effectiveTo` 以前に始まるそのような続きが基準日の前日まで続く間は出しません）。同じように、第 n 営業日の規則が自分の営業日を数えるときは、個別の日付・毎年の月日がその数え方を変えるので、終わりの日の属する月の末日（`businessDayOfMonth`）か、終わりの日の 6 日後（`businessDayOfWeek`）を過ぎてから `expired` になります。有効期間がまだ終わっていなくても、基準日からその終わりまでに当たる日がない規則（`effectiveTo: "2027-12-31"` の 2 月 29 日を、`asOf: "2026-03-01"` で）は、`info` の `no-more-matches` で返します。調べるのは診断の範囲の中で終わる規則だけで、祝日に従う規則と第 n 営業日の規則は、その終わりの年まで祝日が確定しているときだけです。`"after-holiday"` の規則は、振り替える前の日で、基準日の前の祝日の続きの初日から調べます。`asOf` を渡さなければ `expired` も `no-more-matches` も返さないので、`assert.deepEqual(diagnoseCalendar(options), [])` のようなテストが日付で変わることはありません。`asOf` は暦日の文字列だけを受け付けます（`Date` だとタイムゾーンが要るため）。それ以外の値は `invalid-date`、第 2 引数がオブジェクトでなければ `invalid-argument` の例外になり、知らないキーは無視します。
+**終わった規則を見つける**（`asOf`）: 店舗ごとの設定を JSON で持つ多店舗のサービスなどでは、設定が年を追って溜まります。第 2 引数に `{ asOf: "YYYY-MM-DD" }` を渡すと、`effectiveTo` がその日より前の規則と、その日より前に終わる個別の日付・期間を、`info` の `expired` で返します（`redundant` とは独立です。過去には効いていた規則なので）。`holidayOverlapPolicy: "after-holiday"` の規則は、`effectiveTo` の後の日にも振り替わって効くことがある（月曜日の祝日で終わる月曜の規則は、翌日の火曜日に振り替わる）ので、振替が届きうる最も遠い日である `effectiveTo` の 31 日後を過ぎてから `expired` になります（31 日より長い祝日の続きの後の日は判定が例外になるので、`effectiveTo` 以前に始まるそのような続きが基準日の前日まで続く間は出しません）。同じように、第 n 営業日の規則が自分の営業日を数えるときは、個別の日付・毎年の月日がその数え方を変えるので、終わりの日の属する月の末日（`businessDayOfMonth`）か、終わりの日の 6 日後（`businessDayOfWeek`）を過ぎてから `expired` になります。有効期間がまだ終わっていなくても、基準日からその終わりまでに当たる日がない規則（`effectiveTo: "2027-12-31"` の 2 月 29 日を、`asOf: "2026-03-01"` で）は、`info` の `no-more-matches` で返します。調べるのは診断の範囲の中で終わる規則だけで、祝日に従う規則と第 n 営業日の規則は、その終わりの年まで祝日が確定しているときだけです。`"after-holiday"` の規則は、振り替える前の日で、基準日の前の祝日の続きの初日から調べます。`asOf` を渡さなければ `expired` も `no-more-matches` も返さないので、`assert.deepEqual(diagnoseCalendar(options), [])` のようなテストが日付で変わることはありません。`asOf` は暦日の文字列だけを受け付けます（`Date` だとタイムゾーンが要るため）。それ以外の値は `invalid-date`、第 2 引数がオブジェクトでなければ `invalid-argument` の例外になり、知らないキーも `invalid-argument` の例外になります。
 
 ```ts
 import { diagnoseCalendar } from "bizdays-toolkit/diagnose";
@@ -924,7 +929,7 @@ const { holidayProvider, ...toSave } = migrated.options; // 保存の前に提�
 toSave; // { closedRecurringRules: [{ holiday: true, kinds: ["regular"] }] }
 ```
 
-書き換えなかった旧名は、書き換えた設定を診断にかけると誤り（`error`）で見つかります。保存した設定を一括で移行するときは、書き換えた後に診断を実行し、誤りが残っていないことを確かめてください。ID `"JP"` の提供元とほかの提供元を合わせた設定の `"national"` は、手で書き換える必要があります:
+書き換えなかった旧名は、書き換えた設定を診断にかけると誤り（`error`）で見つかります。保存した設定を一括で移行するときは、書き換えた後に診断を実行し、誤りと `never-matches` が残っていないことを確かめてください。ID `"JP"` の提供元とほかの提供元を合わせた設定の `"national"` は、手で書き換える必要があります。ほかの種別と同じ扱いで、どの祝日にも当たらないので、診断はその規則を `never-matches` で知らせます:
 
 ```ts
 import { diagnoseCalendar, migrateCalendarOptions } from "bizdays-toolkit/diagnose";
@@ -937,5 +942,5 @@ const { options } = migrateCalendarOptions({
   holidayPolicy: "open",
   closedRecurring: [{ holiday: true, kinds: ["national"] }],
 });
-diagnoseCalendar(options).map((d) => `${d.code} ${d.path}`); // ["invalid-option closedRecurringRules[0].kinds[0]"]
+diagnoseCalendar(options).map((d) => `${d.code} ${d.path}`); // ["never-matches closedRecurringRules[0]"]
 ```

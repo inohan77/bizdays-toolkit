@@ -11,10 +11,11 @@ import {
   createSchedule,
   isBizdaysError,
   type Holiday,
+  type HolidayInput,
   type HolidayProvider,
 } from "../src/index.ts";
-import { holidayRun } from "./support/provider.ts";
-import { holidaysInYear, isHoliday, jp } from "../src/jp/index.ts";
+import { holidayRun, testProvider } from "./support/provider.ts";
+import { jp } from "../src/jp/index.ts";
 import { withSubstituteDays } from "../src/provider/index.ts";
 import {
   diagnoseCalendar,
@@ -23,6 +24,9 @@ import {
 } from "../src/diagnose/index.ts";
 import { IssueCollector } from "../src/core/errors.ts";
 import { compileCalendarOptions } from "../src/core/calendar.ts";
+
+/** The calendar of Japan with the default options (bizdays-toolkit/jp has no functions of its own from 0.36.0) */
+const jpCalendar = createCalendar({ holidayProvider: jp });
 
 /** Checks that an error has a code and is an instance of the class of the table (classOf) */
 function throwsCode(
@@ -54,31 +58,32 @@ function throwsCode(
 const classOf = (code: string): ErrorConstructor =>
   code === "invalid-input" ? TypeError : RangeError;
 const notAProvider = { id: "X" } as unknown as HolidayProvider;
-const badDataProvider = {
+const badDataProvider = testProvider({
   id: "BAD",
   timeZone: "Asia/Tokyo",
   dataVersion: "1",
   supportedYears: { from: 2026, to: 2026 },
   holidaysInYear: () => [{ date: "2026-13-01" } as unknown as Holiday],
-} as HolidayProvider;
+}) as HolidayProvider;
 const TRIGGERS: Readonly<Record<string, readonly (() => unknown)[]>> = {
   "invalid-date": [
     () => addDays("2026-13-01", 1),
-    () => isHoliday("2026/11/23"),
+    () => jpCalendar.isHoliday("2026/11/23"),
     () => toInstant(20261123 as unknown as string, "10:00", "UTC"),
   ],
   "invalid-month": [() => createCalendar().nthBusinessDayOfMonth("2026-13", 1)],
   "invalid-annual-date": [() => createCalendar({ closedAnnualDates: ["02-30"] })],
   "invalid-time": [
-    () => isHoliday("2026-11-23T25:00"),
+    () => jpCalendar.isHoliday("2026-11-23T25:00"),
     () => createCalendar().businessDayOnOrAfter("2026-10-10T10:00", { cutoff: "25:00" }),
   ],
   "invalid-input": [
-    () => isHoliday(20261123 as unknown as string),
+    () => jpCalendar.isHoliday(20261123 as unknown as string),
     // A Temporal shape with a calendar other than ISO (the other path of an input of a kind that is not accepted)
-    () => isHoliday({ year: 2026, month: 11, day: 23, calendarId: "japanese" } as never),
+    () => jpCalendar.isHoliday({ year: 2026, month: 11, day: 23, calendarId: "japanese" } as never),
     // A calendarId that is not a string (it used to fail where the message is built)
-    () => isHoliday({ year: 2026, month: 11, day: 23, calendarId: Symbol("x") } as never),
+    () =>
+      jpCalendar.isHoliday({ year: 2026, month: 11, day: 23, calendarId: Symbol("x") } as never),
   ],
   "invalid-time-zone": [() => createCalendar({ timeZone: "Asia/Nowhere" })],
   "invalid-range": [
@@ -102,11 +107,11 @@ const TRIGGERS: Readonly<Record<string, readonly (() => unknown)[]>> = {
       ),
   ],
   "out-of-range": [
-    () => holidaysInYear(2100),
+    () => jpCalendar.holidaysInYear(2100),
     // An instant beyond the range a Date can represent (±8.64e15 ms) (the year could not be read and Intl's
     // formatting failed)
-    () => isHoliday({ epochMilliseconds: 1e20 } as never),
-    () => isHoliday({ epochMilliseconds: -1e20 } as never),
+    () => jpCalendar.isHoliday({ epochMilliseconds: 1e20 } as never),
+    () => jpCalendar.isHoliday({ epochMilliseconds: -1e20 } as never),
   ],
   "unconfirmed-holiday": [
     () =>
@@ -296,7 +301,7 @@ test("作ったあとに元の設定を書き換えても、結果は変わら�
 test("別の実行環境（vm）で作られた Date も受け付ける", () => {
   const foreign = runInNewContext('new Date("2026-11-22T15:30:00Z")') as Date;
   assert.equal(foreign instanceof Date, false, "前提: instanceof では判定できない");
-  assert.equal(isHoliday(foreign), true);
+  assert.equal(jpCalendar.isHoliday(foreign), true);
 });
 
 test("設定の知らないキーは誤り（作成は invalid-option で止まり、内部では誤りとして記録する。0.35.0 から）", () => {
@@ -322,17 +327,14 @@ function provider(
   holidays: (year: number) => unknown,
   overrides: Partial<HolidayProvider> = {},
 ): HolidayProvider {
-  return {
-    id: "XX",
-    timeZone: "UTC",
+  return testProvider({
     supportedYears: { from: 2000, to: 2100 },
-    dataVersion: "test",
-    holidaysInYear: holidays as (year: number) => readonly Holiday[],
+    holidaysInYear: holidays as (year: number) => readonly HolidayInput[],
     ...overrides,
-  };
+  });
 }
 
-const ok = (date: string) => ({ date, name: "n", nameEn: "n", kind: "public", confirmed: true });
+const ok = (date: string) => ({ date, name: "n", kind: "public", confirmed: true });
 
 test("祝日の提供元の形式を、作る時点で検証する", () => {
   throwsCode(
@@ -362,7 +364,7 @@ test("祝日の提供元が返したデータを、年ごとに初めて使う�
     ["日付の形式の誤り", () => [{ ...ok("2026-1-1") }]],
     ["別の年の日付", () => [ok("2025-12-31")]],
     ["同じ日付が 2 件", () => [ok("2026-05-01"), ok("2026-05-01")]],
-    ["confirmed がない", () => [{ date: "2026-05-01", name: "n", nameEn: "n", kind: "public" }]],
+    ["confirmed がない", () => [{ date: "2026-05-01", name: "n", kind: "public" }]],
   ];
   for (const [label, fn] of cases) {
     const calendar = createCalendar({ holidayProvider: provider(fn) });
@@ -377,7 +379,8 @@ test("祝日の提供元が返したデータを、年ごとに初めて使う�
 test("提供元が返した祝日は、契約の項目だけを持つ変更できないオブジェクトになる。契約にない項目は invalid-provider-data（0.35.0 から）", () => {
   const calendar = createCalendar({ holidayProvider: provider(() => [ok("2026-05-01")]) });
   const h = calendar.holidayOn("2026-05-01");
-  assert.deepEqual(h, ok("2026-05-01"));
+  // Every property of the contract is the holiday's own (names and key undefined when absent. 0.36.0)
+  assert.deepEqual(h, { ...ok("2026-05-01"), names: undefined, key: undefined });
   assert.ok(Object.isFrozen(h));
   const extra = createCalendar({
     holidayProvider: provider(() => [{ ...ok("2026-05-01"), extra: 1 }]),
@@ -397,5 +400,5 @@ test("提供元が返した祝日は、契約の項目だけを持つ変更で�
 });
 
 test("日本の祝日も、提供元の検証を通る", () => {
-  for (let y = jp.supportedYears.from; y <= jp.supportedYears.to; y++) holidaysInYear(y);
+  for (let y = jp.supportedYears.from; y <= jp.supportedYears.to; y++) jpCalendar.holidaysInYear(y);
 });

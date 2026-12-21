@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { combineCalendars, createCalendar, createSchedule, isBizdaysError } from "../src/index.ts";
 import { diagnoseSchedule } from "../src/diagnose/index.ts";
+import { testProvider } from "./support/provider.ts";
 
 const codeOf = (fn: () => unknown): string | undefined => {
   try {
@@ -51,13 +52,14 @@ function fakeTemporal(same: (a: string, b: string) => boolean | never) {
 // A pair of names the runtime does not canonicalize (in every runtime Intl returns different names)
 const paris = createCalendar({ timeZone: "Europe/Paris" });
 const berlin = createCalendar({ timeZone: "Europe/Berlin" });
-const provider = (id: string, timeZone: string) => ({
-  id,
-  timeZone,
-  supportedYears: { from: 2020, to: 2030 },
-  dataVersion: "test",
-  holidaysInYear: () => [],
-});
+const provider = (id: string, timeZone: string) =>
+  testProvider({
+    id,
+    timeZone,
+    supportedYears: { from: 2020, to: 2030 },
+    dataVersion: "test",
+    holidaysInYear: () => [],
+  });
 
 test("同じタイムゾーン: 名前が同じなら Temporal を使わない", () => {
   const fake = fakeTemporal(() => {

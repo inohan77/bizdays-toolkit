@@ -8,6 +8,7 @@ import {
   readKeys,
   readKnown,
   readOptions,
+  readOwnKeys,
   reportUnknownKeys,
 } from "../../../src/core/boundary.ts";
 import { IssueCollector } from "../../../src/core/errors.ts";
@@ -86,6 +87,26 @@ describe("readKeys", () => {
       { value: undefined },
     );
     assert.equal("value" in readKeys({}, ["value"], ["value"]), false);
+  });
+});
+
+describe("readOwnKeys", () => {
+  test("only own enumerable keys, each once; inherited and non-enumerable ones are not read; undefined is omitted", () => {
+    const value = Object.create({ b: 2 }) as Record<string, unknown>;
+    let hidden = 0;
+    Object.defineProperty(value, "c", {
+      get: () => (hidden++, 3),
+      enumerable: false,
+    });
+    value["a"] = 1;
+    value["d"] = undefined;
+    const out = readOwnKeys(value, ["a", "b", "c", "d"]);
+    assert.deepEqual({ ...out }, { a: 1 });
+    assert.equal(Object.getPrototypeOf(out), null);
+    assert.equal(hidden, 0);
+    const { object, reads } = counted("a", 1);
+    readOwnKeys(object, ["a", "x"]);
+    assert.equal(reads(), 1);
   });
 });
 

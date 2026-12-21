@@ -33,7 +33,6 @@ import {
   type CyclePattern,
 } from "../src/index.ts";
 import {
-  holidayOn,
   jp,
   type JpHolidayKind,
   type KnownJpHolidayKey,
@@ -48,6 +47,10 @@ import {
   type DiagnosticCode,
   type KnownDiagnosticCode,
 } from "../src/diagnose/index.ts";
+import { testProvider } from "./support/provider.ts";
+
+/** The calendar of Japan with the default options (bizdays-toolkit/jp has no functions of its own from 0.36.0) */
+const jpCalendar = createCalendar({ holidayProvider: jp });
 
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -100,7 +103,7 @@ function labelOf(r: KnownScheduleDayReason): string {
 void labelOf;
 
 // --- The kind of a holiday is an open type too ---
-const kind: JpHolidayKind | undefined = holidayOn("2026-11-23")?.kind;
+const kind: JpHolidayKind | undefined = jpCalendar.holidayOn("2026-11-23")?.kind;
 void kind;
 const futureKind: JpHolidayKind = "observance";
 void futureKind;
@@ -371,15 +374,13 @@ const holidayNames: Readonly<Record<string, string>> | undefined = createCalenda
 }).holidayOn("2026-11-23")?.names;
 void holidayNames;
 // A provider may omit names (existing providers keep type-checking as they are)
-const withoutNames: HolidayProvider = {
+const withoutNames: HolidayProvider = testProvider({
   id: "XX",
   timeZone: "UTC",
   supportedYears: { from: 2000, to: 2100 },
   dataVersion: "1",
-  holidaysInYear: (year) => [
-    { date: `${year}-12-25`, name: "n", nameEn: "n", kind: "k", confirmed: true },
-  ],
-};
+  holidaysInYear: (year) => [{ date: `${year}-12-25`, name: "n", kind: "k", confirmed: true }],
+});
 void withoutNames;
 
 // ------------------------------------------------------------
@@ -450,7 +451,7 @@ void withoutNames;
   const badKey: KnownJpHolidayKey = "golden-week";
   void badKey;
   const substituted: readonly Holiday<"regular" | "substitute">[] = withSubstituteDays(
-    [{ date: "2026-01-01", name: "X", nameEn: "X", kind: "regular", confirmed: true }],
+    [{ date: "2026-01-01", name: "X", kind: "regular", confirmed: true }],
     { directions: { 0: "next" }, kind: "substitute", originalPolicy: "drop" },
   );
   void substituted;

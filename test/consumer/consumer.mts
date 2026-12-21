@@ -9,13 +9,21 @@ import {
   createCalendarFromSchedule,
   createSchedule,
   toDateTimeParts,
+  type CreatedHolidayProvider,
   type DateInput,
   type DayInfo,
+  type Holiday,
+  type HolidayInput,
   type HolidayProvider,
   type ScheduleDayInfo,
 } from "bizdays-toolkit";
 import { diagnoseCalendar, type Diagnostic } from "bizdays-toolkit/diagnose";
-import { easterSunday, nthWeekdayOfMonth, withSubstituteDays } from "bizdays-toolkit/provider";
+import {
+  createHolidayProvider,
+  easterSunday,
+  nthWeekdayOfMonth,
+  withSubstituteDays,
+} from "bizdays-toolkit/provider";
 import { jp, type JpHoliday, type KnownJpHolidayKey } from "bizdays-toolkit/jp";
 import { sg, type SgHoliday } from "bizdays-toolkit/sg";
 import {
@@ -95,7 +103,6 @@ const observed = withSubstituteDays(
     {
       date: "2026-07-04",
       name: "Independence Day",
-      nameEn: "Independence Day",
       kind: "federal",
       confirmed: true,
     },
@@ -138,6 +145,39 @@ const frHoliday: FrHoliday | undefined = metropole.holidaysInYear(2026)[0];
 void frHoliday;
 const holiday: JpHoliday | UkHoliday | undefined = jp.holidaysInYear(2026)[0];
 const issues: readonly Diagnostic[] = diagnoseCalendar({ holidayProvider: jp });
+
+// 0.36.0: a holiday the library returns has every property (names and key undefined when absent), and it can be
+// given back where a holiday is accepted (names and key of HolidayInput accept an explicit undefined)
+const returned: Holiday<string> = jp.holidaysInYear(2026)[0]!;
+const givenBack: HolidayInput<string> = returned;
+const explicit: HolidayInput = {
+  date: "2026-01-01",
+  name: "New Year",
+  names: undefined,
+  kind: "regular",
+  confirmed: true,
+  key: undefined,
+};
+withSubstituteDays([givenBack, explicit], { directions: { 0: "next" }, kind: "observed" });
+// A provider made by createHolidayProvider (as the bundled ones) is a HolidayProvider; its confirmedThrough is
+// always there and its holidaysInYear returns Holiday
+const made = createHolidayProvider({
+  id: "XX",
+  timeZone: "UTC",
+  language: "en",
+  supportedYears: { from: 2020, to: 2030 },
+  dataVersion: "1",
+  confirmedThrough: undefined,
+  holidaysInYear: (year) => [explicit, { ...explicit, date: `${year}-12-25`, name: "Christmas" }],
+});
+expectType<Equal<typeof made, CreatedHolidayProvider<string>>>();
+expectType<Equal<typeof made.confirmedThrough, number | undefined>>();
+expectType<Equal<ReturnType<typeof made.holidaysInYear>, readonly Holiday<string>[]>>();
+const asProvider: HolidayProvider = made;
+const bundled: CreatedHolidayProvider<string> = jp;
+createCalendar({ holidayProvider: [asProvider, bundled] });
+// @ts-expect-error the name in the provider's language is name: nameEn is no longer a property of a holiday
+withSubstituteDays([{ ...explicit, nameEn: "x" }], { directions: { 0: "next" }, kind: "observed" });
 // @ts-expect-error an option type that does not exist is wrong
 createCalendar({ closedWeekdays: ["sunday"] });
 

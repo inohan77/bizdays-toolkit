@@ -9,7 +9,10 @@ import {
   toDateTimeParts,
   toInstant,
 } from "../src/index.ts";
-import { isHoliday, jp } from "../src/jp/index.ts";
+import { jp } from "../src/jp/index.ts";
+
+/** The calendar of Japan with the default options (bizdays-toolkit/jp has no functions of its own from 0.36.0) */
+const jpCalendar = createCalendar({ holidayProvider: jp });
 
 /** The calendar date in Japan time (toJapanDate of 0.34.x, removed in 0.35.0) */
 const toJapanDate = (input: Parameters<typeof toDateString>[0]): string =>
@@ -19,11 +22,11 @@ test("瞬間は祝日の提供元のタイムゾーン（日本時間）で暦�
   // 11/22 in UTC, 11/23 (Labor Thanksgiving Day) in Japan time
   const instant = new Date("2026-11-22T15:30:00Z");
   assert.equal(toJapanDate(instant), "2026-11-23");
-  assert.equal(isHoliday(instant), true);
-  assert.equal(isHoliday("2026-11-22T15:30:00Z"), true);
-  assert.equal(isHoliday("2026-11-23T00:30:00+09:00"), true);
-  assert.equal(isHoliday("2026-11-23T00:30:00+0900"), true);
-  assert.equal(isHoliday("2026-11-22T14:59:59Z"), false);
+  assert.equal(jpCalendar.isHoliday(instant), true);
+  assert.equal(jpCalendar.isHoliday("2026-11-22T15:30:00Z"), true);
+  assert.equal(jpCalendar.isHoliday("2026-11-23T00:30:00+09:00"), true);
+  assert.equal(jpCalendar.isHoliday("2026-11-23T00:30:00+0900"), true);
+  assert.equal(jpCalendar.isHoliday("2026-11-22T14:59:59Z"), false);
 });
 
 test("オフセットのない日時は、カレンダーのタイムゾーンの壁時計として扱う", () => {

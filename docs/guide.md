@@ -34,20 +34,24 @@ So a rule such as `{ holiday: true, weekdays: [6] }` (holidays on a Saturday) ne
 ### Japan
 
 ```ts
-import { holidayOn, holidaysInYear, isHoliday } from "bizdays-toolkit/jp";
+import { createCalendar } from "bizdays-toolkit";
+import { jp } from "bizdays-toolkit/jp";
 
-isHoliday("2026-11-23"); // true
-holidayOn("2026-09-22");
-// { date: "2026-09-22", name: "国民の休日", nameEn: "Citizens' Holiday", kind: "citizens", confirmed: true }
-holidaysInYear(2027);
+const japan = createCalendar({ holidayProvider: jp });
+japan.isHoliday("2026-11-23"); // true
+japan.holidayOn("2026-09-22");
+// { date: "2026-09-22", name: "国民の休日", names: { en: "Citizens' Holiday" }, kind: "citizens", confirmed: true, key: undefined }
+japan.holidaysInYear(2027);
 
-// Instants (Date) are evaluated in Japan time
-isHoliday(new Date("2026-11-22T15:30:00Z")); // true (Nov 23 in Japan time)
+// Instants (Date) are evaluated in Japan time (the time zone of jp)
+japan.isHoliday(new Date("2026-11-22T15:30:00Z")); // true (Nov 23 in Japan time)
 ```
 
 `kind` is one of `regular` (national holiday), `substitute` (substitute holiday), `citizens` (citizens' holiday, a day between two holidays) and `special` (holidays for imperial ceremonies and similar events).
 
 `confirmed` tells whether the date is officially fixed. The vernal and autumnal equinox days are fixed in the Official Gazette in February of the previous year, so later years are predictions from an approximation formula (`confirmed: false`).
+
+Every holiday the library returns (from a calendar or from a bundled provider) has the same six keys: `date`, `name`, `names`, `kind`, `confirmed` and `key`, with `names` and `key` `undefined` when the holiday has none. `name` is in the provider's `language` (`"ja"` for `jp`, `"en"` for the UK providers and `sg`, `"fr"` for the French providers), and `names` holds the names in other languages: the English name of a Japanese or French holiday is `names.en`.
 
 ### UK bank holidays
 
@@ -60,7 +64,7 @@ edinburgh.isBusinessDay("2026-01-02"); // false (2nd January)
 edinburgh.addBusinessDays("2026-06-12", 1); // "2026-06-16" (June 15 is the World Cup bank holiday)
 
 scotland.holidaysInYear(2026)[0];
-// { date: "2026-01-01", name: "New Year’s Day", nameEn: "New Year’s Day", kind: "regular", confirmed: true, key: "new-year" }
+// { date: "2026-01-01", name: "New Year’s Day", names: undefined, kind: "regular", confirmed: true, key: "new-year" }
 wales.holidaysInYear(2026)[0]?.names; // { cy: "Dydd Calan" }
 
 // Across several regions, use the union (a holiday in any of them is a holiday)
@@ -92,7 +96,7 @@ const paris = createCalendar({ holidayProvider: metropole, closedWeekdays: [0, 6
 paris.isBusinessDay("2026-05-14"); // false (Ascension Day)
 paris.addBusinessDays("2026-05-22", 1); // "2026-05-26" (May 25 is Whit Monday, Lundi de Pentecôte)
 metropole.holidaysInYear(2026)[1];
-// { date: "2026-04-06", name: "Lundi de Pâques", nameEn: "Easter Monday", kind: "regular", confirmed: true, key: "easter-monday" }
+// { date: "2026-04-06", name: "Lundi de Pâques", names: { en: "Easter Monday" }, kind: "regular", confirmed: true, key: "easter-monday" }
 alsaceMoselle.holidaysInYear(2026).length; // 13 (the 11 national holidays plus Good Friday and December 26)
 
 // A company that makes Whit Monday a working day (the "journée de solidarité"): the day stays a public holiday
@@ -112,7 +116,7 @@ company.isBusinessDay("2026-05-25"); // true
 | `alsaceMoselle` | `FR-AM` | Alsace-Moselle       | The 11 plus Good Friday (`good-friday`) and December 26 (`saint-stephens`, local law) |
 
 - The 11 national holidays are 8 fixed dates (January 1, May 1, May 8, July 14, August 15, November 1, November 11, December 25) and 3 days counted from Easter Sunday (Easter Monday, Ascension Day at +39 days, Whit Monday at +50 days). There are no substitute days: a holiday on a weekend is simply a weekend. `kind` is always `regular`
-- `name` is the French name as written on data.gouv.fr (`1er mai`, `Lundi de Pentecôte`), `nameEn` an English rendering, and `key` the stable identifier (`labour-day`, `pentecost-monday`, …; see [Holiday keys](#holiday-keys))
+- `name` is the French name as written on data.gouv.fr (`1er mai`, `Lundi de Pentecôte`; the providers' `language` is `"fr"`), `names.en` an English rendering, and `key` the stable identifier (`labour-day`, `pentecost-monday`, …; see [Holiday keys](#holiday-keys))
 - When two holidays fall on the same day (Ascension Day on May 1 in 2008, and on May 8 in 2059, 2070, 2081 and 2092), the provider returns one holiday for that day with the name and key of the Easter-based holiday, as the data.gouv.fr JSON does, so `keys: ["labour-day"]` does not match May 1, 2008
 - Whit Monday is a working day in many companies (the _journée de solidarité_), but it remains a public holiday by law, so the provider returns it as a holiday; write the exception as a holiday rule with `keys: ["pentecost-monday"]`, as above. Whether a holiday is a day off is the user's decision, as everywhere in this library
 - Supported years are 2000–2099. The dates follow from the law, not from a yearly publication, so every year is `confirmed: true` and the providers have no `confirmedThrough`; a change to the Labour Code would be shipped as a patch version. The dates are verified against the "Jours fériés en France" dataset on data.gouv.fr (DINUM; JSON exports for the two zones, 20 years back and 5 years ahead, currently 2006–2031). Differences are watched daily
@@ -128,7 +132,7 @@ const singapore = createCalendar({ holidayProvider: sg, closedWeekdays: [0, 6] }
 singapore.isBusinessDay("2026-08-10"); // false (National Day falls on a Sunday; Monday is the holiday in lieu)
 singapore.addBusinessDays("2026-02-16", 1); // "2026-02-19" (Chinese New Year on February 17 and 18)
 sg.holidaysInYear(2026).find((h) => h.kind === "substitute");
-// { date: "2026-06-01", name: "Vesak Day", nameEn: "Vesak Day", kind: "substitute", confirmed: true, key: "vesak" }
+// { date: "2026-06-01", name: "Vesak Day", names: undefined, kind: "substitute", confirmed: true, key: "vesak" }
 ```
 
 - `sg` (ID `SG`, time zone `Asia/Singapore`) is one provider; Singapore has no regional holidays. `kind` is `regular` (an annual public holiday), `substitute` (the day after a public holiday that falls on a Sunday, which the Holidays Act makes a public holiday; it has the name of the original holiday) or `special` (a one-off holiday declared by the Government, such as Polling Day). A public holiday on a Saturday has no substitute day
@@ -443,15 +447,16 @@ Combining options instead would not work: a specific open day (`openDates`) in o
 
 ## Common recipes
 
-**Treat citizens' holidays (days between two holidays) as business days**: wrap the holiday provider and filter by kind.
+**Treat citizens' holidays (days between two holidays) as business days**: make a provider from `jp` that filters by kind.
 
 ```ts
 import { jp } from "bizdays-toolkit/jp";
+import { createHolidayProvider } from "bizdays-toolkit/provider";
 
-const jpWithoutCitizensHoliday = {
+const jpWithoutCitizensHoliday = createHolidayProvider({
   ...jp,
-  holidaysInYear: (year: number) => jp.holidaysInYear(year).filter((h) => h.kind !== "citizens"),
-};
+  holidaysInYear: (year) => jp.holidaysInYear(year).filter((h) => h.kind !== "citizens"),
+});
 const calendar = createCalendar({
   holidayProvider: jpWithoutCitizensHoliday,
   closedWeekdays: [0, 6],
@@ -872,7 +877,7 @@ diagnoseCalendar({
 - A limit on the size does not protect the diagnostics: depending on the shape, even small options take long (measured examples: 125 overlapping annual ranges, about 5 KB, took about a second; a chain of 1,600 specific dates where each can be removed only after the next one, about 83 KB, took about 10 seconds; eight rules whose values are arrays of 1,000 elements took about 2.6 seconds). Run the diagnostics of untrusted options in a separate process with a time limit
 - The diagnostics help you notice mistaken options; they do not protect you (options closed on all seven weekdays get `no-business-day`, but not if one distant day is open, and the search takes the same time). The protection of the evaluation is the limits on the size and on `searchDayLimit`
 
-**Finding rules that have ended** (`asOf`): options accumulate over the years, for example in a multi-store service that stores each store's options as JSON. Pass `{ asOf: "YYYY-MM-DD" }` as the second argument and every rule with an `effectiveTo` before that day, and every specific date or range that ends before it, is returned as `info` with code `expired` (independent of `redundant`: these rules did affect the past). A rule with `holidayOverlapPolicy: "after-holiday"` can still close or open a day after its `effectiveTo` (a Monday rule ending on a Monday holiday moves to the Tuesday after), so it becomes `expired` only once more than 31 days have passed since `effectiveTo` (31 days is the furthest a day can be moved; after a run of holidays longer than that, evaluating the day after the run throws, and the rule is not reported while such a run starting on or before `effectiveTo` lasts until the day before `asOf`). Similarly, when an nth-business-day rule counts the business days of the calendar itself, a specific date or an annual date changes that count, so it becomes `expired` only after the end of its month (with `businessDayOfMonth`) or six days after its end (with `businessDayOfWeek`). A rule whose effective period has not ended yet but that matches no day from `asOf` to its end (February 29 with `effectiveTo: "2027-12-31"`, from `asOf: "2026-03-01"`) is returned as `info` with code `no-more-matches`. Only rules ending within the diagnostic range are checked, rules based on holidays and nth-business-day rules only when the holidays are confirmed through that end, and an `"after-holiday"` rule is matched on its original day from the start of the run of holidays before `asOf`. Without `asOf` nothing is returned as `expired` or `no-more-matches`, so a test such as `assert.deepEqual(diagnoseCalendar(options), [])` does not drift with the date. `asOf` takes only a date string (a `Date` would need a time zone); other values throw `invalid-date`, a second argument that is not an object throws `invalid-argument`, and unknown keys in it are ignored.
+**Finding rules that have ended** (`asOf`): options accumulate over the years, for example in a multi-store service that stores each store's options as JSON. Pass `{ asOf: "YYYY-MM-DD" }` as the second argument and every rule with an `effectiveTo` before that day, and every specific date or range that ends before it, is returned as `info` with code `expired` (independent of `redundant`: these rules did affect the past). A rule with `holidayOverlapPolicy: "after-holiday"` can still close or open a day after its `effectiveTo` (a Monday rule ending on a Monday holiday moves to the Tuesday after), so it becomes `expired` only once more than 31 days have passed since `effectiveTo` (31 days is the furthest a day can be moved; after a run of holidays longer than that, evaluating the day after the run throws, and the rule is not reported while such a run starting on or before `effectiveTo` lasts until the day before `asOf`). Similarly, when an nth-business-day rule counts the business days of the calendar itself, a specific date or an annual date changes that count, so it becomes `expired` only after the end of its month (with `businessDayOfMonth`) or six days after its end (with `businessDayOfWeek`). A rule whose effective period has not ended yet but that matches no day from `asOf` to its end (February 29 with `effectiveTo: "2027-12-31"`, from `asOf: "2026-03-01"`) is returned as `info` with code `no-more-matches`. Only rules ending within the diagnostic range are checked, rules based on holidays and nth-business-day rules only when the holidays are confirmed through that end, and an `"after-holiday"` rule is matched on its original day from the start of the run of holidays before `asOf`. Without `asOf` nothing is returned as `expired` or `no-more-matches`, so a test such as `assert.deepEqual(diagnoseCalendar(options), [])` does not drift with the date. `asOf` takes only a date string (a `Date` would need a time zone); other values throw `invalid-date`, a second argument that is not an object throws `invalid-argument`, and so does an unknown key in it.
 
 ```ts
 import { diagnoseCalendar } from "bizdays-toolkit/diagnose";
@@ -933,7 +938,7 @@ const { holidayProvider, ...toSave } = migrated.options; // take the provider ou
 toSave; // { closedRecurringRules: [{ holiday: true, kinds: ["regular"] }] }
 ```
 
-Old names that were not rewritten are errors when you diagnose the migrated options (the diagnostics return them as `error`). When you migrate saved options in bulk, run the diagnostics afterwards and check that no error is left. `"national"` in options with a provider whose ID is `"JP"` and other providers has to be rewritten by hand:
+Old names that were not rewritten are errors when you diagnose the migrated options (the diagnostics return them as `error`). When you migrate saved options in bulk, run the diagnostics afterwards and check that no error and no `never-matches` is left. `"national"` in options with a provider whose ID is `"JP"` and other providers has to be rewritten by hand: it is a kind like any other, so it matches no holiday and the diagnostics report the rule as `never-matches`:
 
 ```ts
 import { diagnoseCalendar, migrateCalendarOptions } from "bizdays-toolkit/diagnose";
@@ -946,5 +951,5 @@ const { options } = migrateCalendarOptions({
   holidayPolicy: "open",
   closedRecurring: [{ holiday: true, kinds: ["national"] }],
 });
-diagnoseCalendar(options).map((d) => `${d.code} ${d.path}`); // ["invalid-option closedRecurringRules[0].kinds[0]"]
+diagnoseCalendar(options).map((d) => `${d.code} ${d.path}`); // ["never-matches closedRecurringRules[0]"]
 ```

@@ -39,6 +39,7 @@ import {
   type PartsHolder,
 } from "../../../src/core/schedule.ts";
 import type { Holiday, HolidayProvider } from "../../../src/core/types.ts";
+import { testProvider } from "../../support/provider.ts";
 
 const day = toDayNumber;
 const dateOf = (n: number): string => new Date(n * 86400000).toISOString().slice(0, 10);
@@ -49,7 +50,8 @@ const WEEK: Week = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const holiday = (date: string, extra: Partial<Holiday<string>> = {}): Holiday<string> => ({
   date,
   name: `N ${date}`,
-  nameEn: `E ${date}`,
+  names: undefined,
+  key: undefined,
   kind: "regular",
   confirmed: true,
   ...extra,
@@ -59,7 +61,7 @@ const provider = (
   list: readonly Holiday<string>[],
   extra: Record<string, unknown> = {},
 ): HolidayProvider<string> =>
-  ({
+  testProvider({
     id,
     timeZone: "UTC",
     supportedYears: { from: 2000, to: 2050 },
@@ -104,7 +106,6 @@ function rule(entry: Record<string, unknown>) {
     () => ({ value: "R" }),
     RECURRING_RULE_KEYS,
     "calendar",
-    false,
   );
   assert.deepEqual(issues(c), []);
   return compiled!;
@@ -272,14 +273,14 @@ describe("compileScheduleOptions", () => {
       [["A"], [undefined], ["R"]],
     );
   });
-  test("kinds national is an error when the Japanese provider is used", () => {
+  test("kinds national is a kind like any other, whatever the provider's ID (no error)", () => {
     const rules = [{ holiday: true, kinds: ["national"], value: "R" }];
     const jp = compile({
       holidayProvider: provider("JP", []),
       weekdayValues: WEEK,
       recurringRules: rules,
     });
-    assert.deepEqual(jp.issues, ["error invalid-option recurringRules[0].kinds[0]"]);
+    assert.deepEqual(jp.issues, []);
     assert.deepEqual(compile({ ...withHolidays, recurringRules: rules }).issues, []);
   });
   test("the calendar of an nth-business-day rule must have the schedule's time zone", () => {
@@ -751,7 +752,6 @@ describe("createBasis", () => {
         () => ({ value: false }),
         RECURRING_RULE_KEYS,
         "calendar",
-        false,
       )!,
     );
     assert.deepEqual(issues(c), []);
@@ -1037,7 +1037,6 @@ describe("createResolver", () => {
       () => ({ value: "second" }),
       RECURRING_RULE_KEYS,
       "calendar",
-      false,
     )!;
     const compiled = { ...base, recurring: [first] };
     const resolve = createResolver(compiled, createHolidayLookup(compiled.source), throwLostShift);

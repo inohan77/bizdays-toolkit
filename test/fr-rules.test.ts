@@ -70,7 +70,7 @@ test("フランス: 識別子と英語名、復活祭から決まる日付の例
   assert.deepEqual(by(metropole, "2026-04-06"), {
     date: "2026-04-06",
     name: "Lundi de Pâques",
-    nameEn: "Easter Monday",
+    names: { en: "Easter Monday" },
     kind: "regular",
     confirmed: true,
     key: "easter-monday",

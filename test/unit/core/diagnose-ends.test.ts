@@ -182,7 +182,7 @@ describe("reportClosedToEdges", () => {
 
 describe("returnsPrediction", () => {
   const predicted = (date: string) =>
-    ({ date, name: "p", nameEn: "p", kind: "regular", confirmed: false }) as const;
+    ({ date, name: "p", kind: "regular", confirmed: false }) as const;
   test("true when a supported year from `from` to `to` returns a holiday with confirmed: false", () => {
     const p = provider("P", 2020, 2035, [predicted("2029-05-01")]);
     const r = recordOf(p);
@@ -230,7 +230,7 @@ describe("holidaysConfirmedThrough", () => {
       providers: [
         recordOf(
           provider("P", 1955, 2099, [
-            { date: "2029-05-01", name: "p", nameEn: "p", kind: "regular", confirmed: false },
+            { date: "2029-05-01", name: "p", kind: "regular", confirmed: false },
           ]),
         ),
       ],
@@ -241,6 +241,32 @@ describe("holidaysConfirmedThrough", () => {
     // `from` defaults to the year
     assert.equal(holidaysConfirmedThrough(predicted2029, null, 2029), false);
     assert.equal(holidaysConfirmedThrough(predicted2029, null, 2030), true);
+  });
+  test("a calendar shared by several paths is examined once (0.36.0; the fourth security audit, finding 4)", () => {
+    let calls = 0;
+    const counted = provider("P", 1955, 2099);
+    const leafProvider = {
+      ...counted,
+      holidaysInYear: (year: number) => {
+        calls++;
+        return counted.holidaysInYear(year);
+      },
+    };
+    let p = createCalendar({ holidayProvider: leafProvider, closedWeekdays: [0] });
+    let q = createCalendar({ holidayProvider: leafProvider, closedWeekdays: [6] });
+    for (let i = 0; i < 20; i++)
+      [p, q] = [
+        combineCalendars([p, q], { open: "all" }),
+        combineCalendars([q, p], { open: "all" }),
+      ];
+    calls = 0;
+    assert.equal(holidaysConfirmedThrough(source(), p, 2027), true);
+    // The two leaf calendars, one year each (2^20 paths lead to each)
+    assert.equal(calls, 2);
+    // A calendar already examined counts as confirmed (its result is already in the answer)
+    calls = 0;
+    assert.equal(holidaysConfirmedThrough(source(), p, 2027, 2027, new Set([p])), true);
+    assert.equal(calls, 0);
   });
   test("the providers of a basis calendar, and of the bases inside it, count too", () => {
     const basis = createCalendar({

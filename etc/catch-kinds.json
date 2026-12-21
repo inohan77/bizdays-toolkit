@@ -71,7 +71,7 @@
     "kind": "expected",
     "why": "errors of this library and of providers become one diagnostic at holidayProvider"
   },
-  "src/core/errors.ts|describeValue|return tag;": {
+  "src/core/errors.ts|describeValue|return escapeText(tag);": {
     "kind": "value",
     "why": "JSON.stringify of a value of the caller (toJSON, getters)"
   },
@@ -87,11 +87,11 @@
     "kind": "runtime",
     "why": "Date.prototype.getTime throws a TypeError without a code for an object that only claims to be a Date"
   },
-  "src/core/names.ts|readNames|return `${describeValue(tag)} is not a BCP 47 language tag`;": {
+  "src/core/names.ts|checkLanguageTag|return `${describeValue(tag)} is not a BCP 47 language tag`;": {
     "kind": "runtime",
     "why": "Intl.getCanonicalLocales rejects a tag with a RangeError without a code"
   },
-  "src/core/schedule.ts|validateProvider|if (!isBizdaysError(error)) throw error;": {
+  "src/core/provider.ts|validateProvider|if (!isBizdaysError(error)) throw error;": {
     "kind": "expected",
     "why": "validateTimeZone turns the errors of Intl into invalid-time-zone"
   },
@@ -99,7 +99,7 @@
     "kind": "expected",
     "why": "validateTimeZone turns the errors of Intl into invalid-time-zone"
   },
-  "src/core/schedule.ts|loadProviderYear|if (error === stop) return problem!;": {
+  "src/core/provider.ts|checkProviderHolidays|if (error === stop) return problem!;": {
     "kind": "decision",
     "why": "runs the provider and the checks of its data; returns the decision of this call (its own token) and marks and passes on anything else as the provider's"
   },

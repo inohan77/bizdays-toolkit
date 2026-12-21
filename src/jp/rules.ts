@@ -20,9 +20,7 @@ import {
   weekdayOf,
   type DateString,
 } from "../core/date.ts";
-import { createCalendar, type Calendar } from "../core/calendar.ts";
-import { describeValue, rangeError } from "../core/errors.ts";
-import type { Holiday, HolidayProvider } from "../core/types.ts";
+import type { HolidayInput } from "../core/types.ts";
 
 /**
  * Kinds of holidays of Japan (known values).
@@ -83,33 +81,35 @@ const SUBSTITUTE_START = "1973-04-12";
 const SUBSTITUTE_2007 = "2007-01-01";
 const CITIZENS_START = "1985-12-27";
 
+/** A holiday while it is computed. Every field is always present (decisions.md #24) */
 interface Entry {
   readonly date: DateString;
   readonly name: string;
-  readonly nameEn: string;
+  /** The English name (names.en of the holiday) */
+  readonly english: string;
   readonly kind: KnownJpHolidayKind;
   /** An equinox day, or a holiday derived from one */
   readonly equinox: boolean;
   /** Key of the observed holiday (a substitute has its holiday's; citizens' and special holidays have none) */
-  readonly key?: KnownJpHolidayKey;
+  readonly key: KnownJpHolidayKey | undefined;
 }
 
 /** Special holidays for imperial events and the like (each under its special act) */
-const SPECIAL_DAYS: readonly Omit<Entry, "kind" | "equinox">[] = [
+const SPECIAL_DAYS: readonly Omit<Entry, "kind" | "equinox" | "key">[] = [
   {
     date: "1959-04-10",
     name: "皇太子明仁親王の結婚の儀",
-    nameEn: "Wedding Ceremony of Crown Prince Akihito",
+    english: "Wedding Ceremony of Crown Prince Akihito",
   },
-  { date: "1989-02-24", name: "昭和天皇の大喪の礼", nameEn: "Funeral Ceremony of Emperor Showa" },
-  { date: "1990-11-12", name: "即位礼正殿の儀", nameEn: "Enthronement Ceremony" },
+  { date: "1989-02-24", name: "昭和天皇の大喪の礼", english: "Funeral Ceremony of Emperor Showa" },
+  { date: "1990-11-12", name: "即位礼正殿の儀", english: "Enthronement Ceremony" },
   {
     date: "1993-06-09",
     name: "皇太子徳仁親王の結婚の儀",
-    nameEn: "Wedding Ceremony of Crown Prince Naruhito",
+    english: "Wedding Ceremony of Crown Prince Naruhito",
   },
-  { date: "2019-05-01", name: "天皇の即位の日", nameEn: "Enthronement Day" },
-  { date: "2019-10-22", name: "即位礼正殿の儀の行われる日", nameEn: "Enthronement Ceremony Day" },
+  { date: "2019-05-01", name: "天皇の即位の日", english: "Enthronement Day" },
+  { date: "2019-10-22", name: "即位礼正殿の儀の行われる日", english: "Enthronement Ceremony Day" },
 ];
 
 // int() of the approximation truncates toward zero. Up to 1979, (year - 1983) / 4 is negative, so Math.trunc is
@@ -153,11 +153,11 @@ export function baseHolidays(y: number): Entry[] {
   const add = (
     date: DateString,
     name: string,
-    nameEn: string,
+    english: string,
     key: KnownJpHolidayKey,
     equinox = false,
   ): void => {
-    list.push({ date, name, nameEn, kind: "regular", equinox, key });
+    list.push({ date, name, english, kind: "regular", equinox, key });
   };
   const md = (month: number, day: number): DateString => formatDate(y, month, day);
   const monday = (month: number, n: number): DateString => nthWeekdayOfMonth(y, month, 1, n);
@@ -206,7 +206,8 @@ export function baseHolidays(y: number): Entry[] {
     add(md(12, 23), "天皇誕生日", "The Emperor's Birthday", "emperors-birthday");
 
   for (const s of SPECIAL_DAYS) {
-    if (s.date.startsWith(`${y}-`)) list.push({ ...s, kind: "special", equinox: false });
+    if (s.date.startsWith(`${y}-`))
+      list.push({ ...s, kind: "special", equinox: false, key: undefined });
   }
   return list.sort((a, b) => (a.date < b.date ? -1 : 1));
 }
@@ -214,27 +215,14 @@ export function baseHolidays(y: number): Entry[] {
 /**
  * Computes the Japanese public holidays of a year: the base holidays, substitute holidays (a holiday on a Sunday;
  * from April 12, 1973; since 2007 moved past consecutive holidays) and citizens' holidays (a day between two
- * holidays; from December 27, 1985).
+ * holidays; from December 27, 1985). The year is checked by the provider (createHolidayProvider) before this is called.
  * @param year - Integer within SUPPORTED_YEARS.
- * @returns New frozen holidays sorted by date. `confirmed` is false only for equinox-based days (and days derived
+ * @returns New holidays sorted by date, each with every property (`key` undefined for citizens' and special
+ *   holidays; the English name in `names.en`). `confirmed` is false only for equinox-based days (and days derived
  *   from them) in years after CONFIRMED_THROUGH.
- * @throws RangeError `invalid-argument` when the year is not an integer; `out-of-range` outside the supported years.
  * @internal
  */
-export function computeJapaneseHolidays(year: number): Holiday<JpHolidayKind>[] {
-  // A year that is not an integer (the string "2026", ...) is a wrong argument, not out of range (see
-  // KnownErrorCode)
-  if (!Number.isInteger(year))
-    throw rangeError(
-      "invalid-argument",
-      `Invalid year: ${describeValue(year)} (expected an integer)`,
-    );
-  if (year < SUPPORTED_YEARS.from || year > SUPPORTED_YEARS.to) {
-    throw rangeError(
-      "out-of-range",
-      `Japanese holidays are supported for ${SUPPORTED_YEARS.from}-${SUPPORTED_YEARS.to}; requested ${year}`,
-    );
-  }
+export function computeJapaneseHolidays(year: number): HolidayInput<JpHolidayKind>[] {
   const base = baseHolidays(year);
   const byDate = new Map<DateString, Entry>(base.map((e) => [e.date, e]));
   // The "national holidays" used to decide substitute and citizens' holidays (special holidays count as holidays)
@@ -253,10 +241,10 @@ export function computeJapaneseHolidays(year: number): Holiday<JpHolidayKind>[] 
     extra.push({
       date: day,
       name: "振替休日",
-      nameEn: "Substitute Holiday",
+      english: "Substitute Holiday",
       kind: "substitute",
       equinox: h.equinox,
-      ...(h.key === undefined ? {} : { key: h.key }),
+      key: h.key,
     });
   }
 
@@ -273,32 +261,21 @@ export function computeJapaneseHolidays(year: number): Holiday<JpHolidayKind>[] 
     extra.push({
       date: day,
       name: "国民の休日",
-      nameEn: "Citizens' Holiday",
+      english: "Citizens' Holiday",
       kind: "citizens",
       equinox,
+      key: undefined,
     });
   }
 
   return [...base, ...extra]
     .sort((a, b) => (a.date < b.date ? -1 : 1))
-    .map((e) =>
-      Object.freeze({
-        date: e.date,
-        name: e.name,
-        nameEn: e.nameEn,
-        kind: e.kind,
-        confirmed: year <= CONFIRMED_THROUGH || !e.equinox,
-        ...(e.key === undefined ? {} : { key: e.key }),
-      }),
-    );
+    .map((e) => ({
+      date: e.date,
+      name: e.name,
+      names: { en: e.english },
+      kind: e.kind,
+      confirmed: year <= CONFIRMED_THROUGH || !e.equinox,
+      key: e.key,
+    }));
 }
-
-let defaultCalendar: Calendar<JpHolidayKind> | undefined;
-/**
- * The shared calendar of the Japanese entry (src/jp/index.ts), created on first use and reused afterwards.
- * @param provider - The Japanese provider; read on the first call only.
- * @returns A calendar with `provider` and default options; the same object on every call.
- * @internal
- */
-export const sharedCalendar = (provider: HolidayProvider<JpHolidayKind>): Calendar<JpHolidayKind> =>
-  (defaultCalendar ??= createCalendar({ holidayProvider: provider }));

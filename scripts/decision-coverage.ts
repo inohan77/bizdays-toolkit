@@ -74,9 +74,9 @@ const DATE_ENTRY = "DateEntry";
  */
 const INPUT_TYPES: Readonly<Record<string, { readonly listed: string; readonly all?: true }>> = {
   HolidayProvider: { listed: "HolidayProvider" },
-  // Also a result type, but people who write providers return it from holidaysInYear and pass it to
-  // withSubstituteDays
-  Holiday: { listed: "Holiday" },
+  // What people who write providers return from holidaysInYear and pass to withSubstituteDays (0.36.0; the
+  // holidays the library returns are Holiday, with every property)
+  HolidayInput: { listed: "Holiday" },
   TemporalDateLike: { listed: "TemporalDateLike" },
   TemporalDateTimeLike: { listed: "TemporalDateLike" },
   TemporalInstantLike: { listed: "TemporalDateLike" },
@@ -95,6 +95,8 @@ const INPUT_TYPES: Readonly<Record<string, { readonly listed: string; readonly a
 };
 /** Result types and types with methods (properties are not checked; methods are examined by publicNamesOf) */
 const RESULT_TYPES: ReadonlySet<string> = new Set([
+  "Holiday",
+  "CreatedHolidayProvider",
   "Calendar",
   "Schedule",
   "HolidayLookup",

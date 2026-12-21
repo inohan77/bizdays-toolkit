@@ -9,6 +9,7 @@ import { createCalendar, createSchedule } from "../../src/index.ts";
 import { jp } from "../../src/jp/index.ts";
 import { sg } from "../../src/sg/index.ts";
 import { england as uk } from "../../src/uk/index.ts";
+import { testProvider } from "./provider.ts";
 
 type Rule = Record<string, unknown>;
 /** The result of a check: the settings tried, the items checked, and the changes found (empty when it holds) */
@@ -47,7 +48,7 @@ export function checkLongBlocks(N: number, seedOf: number): EndsCheck {
     const start = `2026-${String(int(1, 10)).padStart(2, "0")}-${String(int(1, 28)).padStart(2, "0")}`;
     const length = int(5, 50);
     const block = new Set(Array.from({ length }, (_, k) => day(start, k)));
-    const provider = {
+    const provider = testProvider({
       id: "LONG",
       timeZone: "UTC",
       dataVersion: "x",
@@ -55,8 +56,8 @@ export function checkLongBlocks(N: number, seedOf: number): EndsCheck {
       holidaysInYear: (y: number) =>
         [...block]
           .filter((d) => d.startsWith(String(y)))
-          .map((date) => ({ date, name: "h", nameEn: "h", kind: "national", confirmed: true })),
-    };
+          .map((date) => ({ date, name: "h", kind: "national", confirmed: true })),
+    });
     const o = day(start, int(-3, 3));
     const asOf = day(start, int(0, length + 3));
     const skipped = rnd() < 0.3 ? { skipWeekdays: [0, 6] } : {};
@@ -139,17 +140,19 @@ export function checkRuleShapes(N: number, seedOf: number): EndsCheck {
   const longRuns = (asOf: string) => {
     const start = day(asOf, -int(5, 60));
     const block = Array.from({ length: int(20, 50) }, (_, k) => day(start, k));
-    return {
-      start,
-      id: "LONG",
-      timeZone: "UTC",
-      dataVersion: "x",
-      supportedYears: { from: 1955, to: 2099 },
-      holidaysInYear: (y: number) =>
-        block
-          .filter((d) => d.startsWith(String(y)))
-          .map((date) => ({ date, name: "h", nameEn: "h", kind: "national", confirmed: true })),
-    };
+    return Object.assign(
+      testProvider({
+        id: "LONG",
+        timeZone: "UTC",
+        dataVersion: "x",
+        supportedYears: { from: 1955, to: 2099 },
+        holidaysInYear: (y: number) =>
+          block
+            .filter((d) => d.startsWith(String(y)))
+            .map((date) => ({ date, name: "h", kind: "national", confirmed: true })),
+      }),
+      { start },
+    );
   };
   let emitted = 0;
   let checked = 0;

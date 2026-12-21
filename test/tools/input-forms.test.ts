@@ -21,9 +21,34 @@ test("treatmentOf: 自分の項目・省いたときと比べて、効く・黙�
   assert.equal(treatmentOf("ok 1", "ok 1", "ok 1"), "見分けられない");
   assert.equal(treatmentOf("ok 1", "ok 2", "誤り(invalid-option)"), "誤り(invalid-option)");
   assert.equal(treatmentOf("ok 1", "ok 2", "code のない例外(TypeError)"), "code のない例外");
+  // The message is not part of the treatment
+  assert.equal(
+    treatmentOf("ok 1", "ok 2", "誤り(invalid-date) Invalid date (x): undefined"),
+    "誤り(invalid-date)",
+  );
 });
 
-test("outcomeOf: 値は JSON、ライブラリの誤りは code、ほかの例外はクラスで書く", () => {
+test("treatmentOf: 自分の項目でない渡し方は、省いたときと同じ戻り値か、同じ code と文なら「省いたときと同じ」（0.36.0）", () => {
+  for (const form of ["継承した項目", "プロトタイプの getter", "列挙できない項目"]) {
+    assert.equal(treatmentOf("ok 1", "ok 2", "ok 2", false, form), "省いたときと同じ");
+    assert.equal(
+      treatmentOf("ok 1", "誤り(invalid-date) a", "誤り(invalid-date) a", false, form),
+      "省いたときと同じ",
+    );
+    // The same code with another message is not the same as left out
+    assert.equal(
+      treatmentOf("ok 1", "誤り(invalid-date) a", "誤り(invalid-date) b", false, form),
+      "誤り(invalid-date)",
+    );
+    assert.equal(treatmentOf("ok 1", "ok 2", "ok 1", false, form), "効く");
+    assert.equal(treatmentOf("ok 1", "ok 2", "ok 2", true, form), "黙って無視（診断が知らせる）");
+  }
+  // The own forms keep the earlier names
+  assert.equal(treatmentOf("ok 1", "ok 2", "ok 2", false, "自分の getter"), "黙って無視");
+  assert.equal(treatmentOf("ok 1", "誤り(x) a", "誤り(x) a", false, "Proxy"), "誤り(x)");
+});
+
+test("outcomeOf: 値は JSON、ライブラリの誤りは code と文、ほかの例外はクラスで書く", () => {
   assert.equal(
     outcomeOf(() => ({ a: 1 })),
     'ok {"a":1}',

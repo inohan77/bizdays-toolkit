@@ -23,6 +23,7 @@ import {
   type Counts,
 } from "./support/read-count.ts";
 import { listDifference, markProblems, type Marked } from "./support/record-lists.ts";
+import { testProvider } from "./support/provider.ts";
 
 /** Counts the gets of Symbol.iterator too (0.34.2 copies arrays by iteration; see test/support/read-count.ts) */
 const COUNT_ITERATOR = false;
@@ -179,7 +180,6 @@ test("読む回数: 提供元が返す祝日の項目は、知っているキー
   const holiday = {
     date: "2026-05-05",
     name: "休日",
-    nameEn: "Holiday",
     kind: "regular",
     confirmed: true,
     names: { ja: "休日" },
@@ -189,14 +189,14 @@ test("読む回数: 提供元が返す祝日の項目は、知っているキー
   assert.deepEqual(Object.keys(holiday).sort(), [...HOLIDAY_KEYS].sort());
   const counter = readCounter({ iterator: false });
   const provider = counter.wrap(
-    {
+    testProvider({
       id: "R",
       dataVersion: "1",
       timeZone: "Asia/Tokyo",
       supportedYears: { from: 2026, to: 2026 },
       confirmedThrough: 2026,
       holidaysInYear: () => [holiday],
-    },
+    }),
     "p",
   );
   assert.equal(createCalendar({ holidayProvider: provider }).isBusinessDay("2026-05-05"), false);

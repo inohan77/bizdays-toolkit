@@ -14,7 +14,7 @@ import {
   type ScheduleOptions,
 } from "../src/index.ts";
 import { jp } from "../src/jp/index.ts";
-import { SHORT_PROVIDER } from "./support/provider.ts";
+import { SHORT_PROVIDER, testProvider } from "./support/provider.ts";
 import { PARTS, partsOf } from "../src/core/schedule.ts";
 import { diagnoseCalendar, diagnoseSchedule, type Diagnostic } from "../src/diagnose/index.ts";
 import { DIAGNOSTIC_YEARS } from "../src/core/diagnose.ts";
@@ -317,13 +317,13 @@ test("out-of-range: 個別の日付が祝日の提供元の対応年の外", () 
     diagnoseCalendar({ holidayProvider: jp, closedDates: ["2100-01-05"] })[0]!.message,
     "例外になるか、祝日を考えないかで説明が変わる",
   );
-  const other: HolidayProvider = {
+  const other: HolidayProvider = testProvider({
     id: "XX",
     timeZone: "Asia/Tokyo",
     supportedYears: { from: 2000, to: 2200 },
     dataVersion: "1",
     holidaysInYear: () => [],
-  };
+  });
   assert.deepEqual(
     brief(diagnoseCalendar({ holidayProvider: [other, jp], closedDates: ["2150-01-05"] })).map(
       (d) => d.relatedPath,
@@ -1089,20 +1089,20 @@ test("diagnoseSchedule: タイムゾーンが決まっていて基準のカレ�
 import { sg } from "../src/sg/index.ts";
 
 /** A provider with supported years from-to whose holidays are January 1-3 every year (the basis of form B') */
-const januaryProvider = (from: number, to: number): HolidayProvider => ({
-  id: `january-${from}-${to}`,
-  timeZone: "UTC",
-  supportedYears: { from, to },
-  dataVersion: "1",
-  holidaysInYear: (year) =>
-    [1, 2, 3].map((d) => ({
-      date: `${year}-01-0${d}`,
-      name: `H${d}`,
-      nameEn: `H${d}`,
-      kind: "regular",
-      confirmed: true,
-    })),
-});
+const januaryProvider = (from: number, to: number): HolidayProvider =>
+  testProvider({
+    id: `january-${from}-${to}`,
+    timeZone: "UTC",
+    supportedYears: { from, to },
+    dataVersion: "1",
+    holidaysInYear: (year) =>
+      [1, 2, 3].map((d) => ({
+        date: `${year}-01-0${d}`,
+        name: `H${d}`,
+        kind: "regular",
+        confirmed: true,
+      })),
+  });
 
 /** Removes the rule at a position of the given array from options */
 const without = <O extends object>(options: O, key: keyof O & string, index: number): O => ({
@@ -1328,15 +1328,15 @@ test('境目の外側（端の形）: 足した範囲が基準のカレンダー
 });
 
 test('境目の外側（端の形）: 対応年が診断の範囲より広い提供元を "ignore" で使う設定では、範囲に日のない規則は調べず、範囲の中の日だけで判定する', () => {
-  const long: HolidayProvider = {
+  const long: HolidayProvider = testProvider({
     id: "long",
     timeZone: "UTC",
     supportedYears: { from: 1800, to: 2200 },
     dataVersion: "1",
     holidaysInYear: (year) => [
-      { date: `${year}-01-01`, name: "N", nameEn: "N", kind: "regular", confirmed: true },
+      { date: `${year}-01-01`, name: "N", kind: "regular", confirmed: true },
     ],
-  };
+  });
   const options: CalendarOptions = {
     holidayProvider: long,
     outOfRangePolicy: "ignore",
@@ -1363,42 +1363,42 @@ test('境目の外側（端の形）: 対応年が診断の範囲より広い提
 // ---- 0.32.6: inside the basis calendar of an nth-business-day rule (decisions.md #31) ----
 
 /** Supported years from-to. January 1 is a holiday every year, January 2-3 until the year `last` */
-const janProvider = (from: number, to: number, last: number): HolidayProvider => ({
-  id: `jan-${from}-${to}-${last}`,
-  timeZone: "UTC",
-  supportedYears: { from, to },
-  dataVersion: "1",
-  holidaysInYear: (year) =>
-    [1, 2, 3]
-      .filter((d) => d === 1 || year <= last)
-      .map((d) => ({
-        date: `${year}-01-0${d}`,
-        name: `H${d}`,
-        nameEn: `H${d}`,
-        kind: "regular",
-        confirmed: true,
-      })),
-});
+const janProvider = (from: number, to: number, last: number): HolidayProvider =>
+  testProvider({
+    id: `jan-${from}-${to}-${last}`,
+    timeZone: "UTC",
+    supportedYears: { from, to },
+    dataVersion: "1",
+    holidaysInYear: (year) =>
+      [1, 2, 3]
+        .filter((d) => d === 1 || year <= last)
+        .map((d) => ({
+          date: `${year}-01-0${d}`,
+          name: `H${d}`,
+          kind: "regular",
+          confirmed: true,
+        })),
+  });
 /**
  * Supported years from-to. Only in the year `special`, January 1-3 are holidays (no holidays in other years or
  * outside the supported years)
  */
-const oneYearProvider = (from: number, to: number, special: number): HolidayProvider => ({
-  id: `one-year-${from}-${to}-${special}`,
-  timeZone: "UTC",
-  supportedYears: { from, to },
-  dataVersion: "1",
-  holidaysInYear: (year) =>
-    [1, 2, 3]
-      .filter(() => year === special)
-      .map((d) => ({
-        date: `${year}-01-0${d}`,
-        name: `H${d}`,
-        nameEn: `H${d}`,
-        kind: "regular",
-        confirmed: true,
-      })),
-});
+const oneYearProvider = (from: number, to: number, special: number): HolidayProvider =>
+  testProvider({
+    id: `one-year-${from}-${to}-${special}`,
+    timeZone: "UTC",
+    supportedYears: { from, to },
+    dataVersion: "1",
+    holidaysInYear: (year) =>
+      [1, 2, 3]
+        .filter(() => year === special)
+        .map((d) => ({
+          date: `${year}-01-0${d}`,
+          name: `H${d}`,
+          kind: "regular",
+          confirmed: true,
+        })),
+  });
 const UTC_OPEN = { timeZone: "UTC", closedWeekdays: [] as number[] };
 /** January 1-3 are closed until 2030 (the rule inside has an effective period) */
 const basisC = () =>

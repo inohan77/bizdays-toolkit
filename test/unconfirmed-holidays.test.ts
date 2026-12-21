@@ -10,6 +10,7 @@ import {
 import { jp } from "../src/jp/index.ts";
 import { england } from "../src/uk/index.ts";
 import { diagnoseCalendar, diagnoseSchedule } from "../src/diagnose/index.ts";
+import { testProvider } from "./support/provider.ts";
 
 // The equinox days of years after jp.confirmedThrough are predictions (confirmed: false)
 const year = jp.confirmedThrough! + 1;
@@ -273,16 +274,16 @@ test("同じ提供元のオブジェクトは 1 回だけ数え、診断は書�
     createCalendar({ holidayProvider: [jp, england, jp], timeZone: "Asia/Tokyo" }).providers,
     [jp, england],
   );
-  const bad = {
+  const bad = testProvider({
     id: "BAD",
     timeZone: "Asia/Tokyo",
     supportedYears: { from: 2025, to: 2026 },
     dataVersion: "1",
     // Wrong data that returns a date of another year
     holidaysInYear: (year: number) => [
-      { date: `${year + 1}-01-01`, name: "x", nameEn: "x", kind: "regular", confirmed: true },
+      { date: `${year + 1}-01-01`, name: "x", kind: "regular", confirmed: true },
     ],
-  };
+  });
   const where = (holidayProvider: unknown) =>
     diagnoseCalendar({ holidayProvider } as never)
       .filter((d) => d.code === "invalid-provider-data")

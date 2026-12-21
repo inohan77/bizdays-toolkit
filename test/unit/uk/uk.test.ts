@@ -81,19 +81,18 @@ describe("computeUkHolidays", () => {
       "12-28 Boxing Day [substitute]",
     ]);
   });
-  test("each holiday is frozen, nameEn equals name, and regular and substitute days have a key", () => {
+  test("each holiday has every property but names (English is the provider's language); regular and substitute days have a key", () => {
     const holidays = computeUkHolidays(SCT, 2026);
-    assert.ok(holidays.every((h) => Object.isFrozen(h) && h.nameEn === h.name));
+    assert.ok(holidays.every((h) => !("names" in h)));
     assert.deepEqual(holidays[0], {
       date: "2026-01-01",
       name: "New Year’s Day",
-      nameEn: "New Year’s Day",
       kind: "regular",
       confirmed: true,
       key: "new-year",
     });
     assert.deepEqual(
-      holidays.filter((h) => !("key" in h)).map((h) => h.kind),
+      holidays.filter((h) => h.key === undefined).map((h) => h.kind),
       ["special"],
     );
     assert.equal(holidays.find((h) => h.date === "2026-12-28")?.key, "boxing-day");
@@ -219,29 +218,18 @@ describe("computeUkHolidays", () => {
     assert.ok(computeUkHolidays(ENG, 2029).every((h) => h.confirmed));
     assert.ok(computeUkHolidays(ENG, 2030).every((h) => !h.confirmed));
   });
-  test("invalid-argument when the year is not an integer", () => {
-    for (const year of ["2026", 2026.5, Number.NaN, null])
-      assert.throws(() => computeUkHolidays(ENG, year as never), {
-        name: "RangeError",
-        code: "invalid-argument",
-      });
-  });
-  test("out-of-range outside the supported years", () => {
-    assert.throws(() => computeUkHolidays(ENG, 1973), { name: "RangeError", code: "out-of-range" });
-    assert.throws(() => computeUkHolidays(ENG, 2100), { code: "out-of-range" });
+  test("the first and last supported years (the year itself is checked by createHolidayProvider)", () => {
     assert.ok(computeUkHolidays(ENG, 1974).length > 0);
     assert.ok(computeUkHolidays(ENG, 2099).length > 0);
   });
 });
 
 describe("withWelsh", () => {
-  test("adds the Welsh name to the holidays that have one, in a new array of frozen holidays", () => {
+  test("adds the Welsh name to the holidays that have one, in a new array", () => {
     const input = computeUkHolidays(ENG, 2026);
     const out = withWelsh(input);
     assert.notEqual(out, input);
     assert.deepEqual(out[0], { ...input[0], names: { cy: "Dydd Calan" } });
-    assert.ok(out.every((h) => Object.isFrozen(h)));
-    assert.ok(Object.isFrozen(out[0]!.names));
     assert.deepEqual(
       out.map((h) => h.names?.["cy"]),
       [
@@ -268,20 +256,25 @@ describe("withWelsh", () => {
 });
 
 describe("createUkProvider", () => {
-  test("a frozen provider of the division in the time zone Europe/London", () => {
+  test("a frozen provider of the division in the time zone Europe/London, language en (made by createHolidayProvider)", () => {
     const provider = createUkProvider("GB-X", SCT);
     assert.ok(Object.isFrozen(provider));
     assert.equal(provider.id, "GB-X");
     assert.equal(provider.timeZone, "Europe/London");
+    assert.equal(provider.language, "en");
     assert.deepEqual(provider.supportedYears, { from: 1974, to: 2099 });
     assert.equal(provider.confirmedThrough, 2029);
     assert.equal(typeof provider.dataVersion, "string");
-    assert.deepEqual(provider.holidaysInYear(2026), computeUkHolidays(SCT, 2026));
+    // The computed holidays with every property (names undefined)
+    assert.deepEqual(
+      provider.holidaysInYear(2026),
+      computeUkHolidays(SCT, 2026).map((h) => ({ names: undefined, ...h })),
+    );
   });
   test("each year is computed once: the same frozen array on every call", () => {
     const provider = createUkProvider("GB-X", ENG);
     const first = provider.holidaysInYear(2026);
-    assert.ok(Object.isFrozen(first));
+    assert.ok(Object.isFrozen(first) && first.every((h) => Object.isFrozen(h)));
     assert.equal(provider.holidaysInYear(2026), first);
     assert.notEqual(provider.holidaysInYear(2027), first);
   });
@@ -301,6 +294,10 @@ describe("createUkProvider", () => {
       name: "RangeError",
       code: "invalid-argument",
     });
-    assert.throws(() => provider.holidaysInYear(1973), { code: "out-of-range" });
+    assert.throws(() => provider.holidaysInYear(1973), {
+      code: "out-of-range",
+      message: "Holidays for GB-X are supported for 1974-2099; requested 1973",
+    });
+    assert.throws(() => provider.holidaysInYear(2100), { code: "out-of-range" });
   });
 });

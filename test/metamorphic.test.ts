@@ -14,7 +14,7 @@ import {
   createSchedule,
   isBizdaysError,
   type CalendarOptions,
-  type Holiday,
+  type HolidayInput,
   type HolidayProvider,
   type ScheduleOptions,
 } from "../src/index.ts";
@@ -34,7 +34,7 @@ import {
   type Obj,
 } from "./support/catalog.ts";
 import { flagEnv } from "./support/env.ts";
-import { SHORT_DAYS, SHORT_PROVIDER } from "./support/provider.ts";
+import { SHORT_DAYS, SHORT_PROVIDER, testProvider } from "./support/provider.ts";
 import { RULE_LISTS } from "./support/old-names.ts";
 
 /**
@@ -46,7 +46,7 @@ const RUNS_LIGHT = RUNS * 4;
 type Kind = "calendar" | "schedule";
 
 /** The second home-made provider for the union (the same supported years; August 15 and November 3 are holidays) */
-const SECOND_PROVIDER: HolidayProvider<string> = {
+const SECOND_PROVIDER: HolidayProvider<string> = testProvider({
   id: "YY",
   timeZone: "UTC",
   supportedYears: { from: 2025, to: 2027 },
@@ -58,12 +58,11 @@ const SECOND_PROVIDER: HolidayProvider<string> = {
     ].map(([date, key]) => ({
       date: date!,
       name: key!,
-      nameEn: key!,
       kind: "regular",
       key: key!,
       confirmed: true,
     })),
-};
+});
 const SHORT_CTX: Context = CONTEXTS["diagnose-properties"];
 /** The combinations of providers (the home-made provider, the union, no provider) */
 const SOURCES: readonly (readonly HolidayProvider<string>[] | undefined)[] = [
@@ -190,10 +189,17 @@ function baselineOf(kind: Kind, original: Obj): { results: string[]; diagnostics
 
 /**
  * Per relation, the trials whose original options could not be created: both sides then give the same
- * "error <code>", and nothing of the results is compared (counted by {@link assertSame}, checked by
- * {@link reportErrored})
+ * "error <code>", and nothing of the results is compared (counted by {@link assertSame} and {@link noteErrored},
+ * checked by {@link reportErrored}; 0.36.0 counts the relations 3, 4, 6 and 8 too, which compare without assertSame)
  */
 const erroredOriginals: Record<string, number> = {};
+/** Counts a trial whose original options could not be created; returns whether they could not */
+const noteErrored = (kind: Kind, original: Obj, relation: string): boolean => {
+  const base = baselineOf(kind, original);
+  const errored = base.results.length === 1 && base.results[0]!.startsWith("error ");
+  if (errored) erroredOriginals[relation] = (erroredOriginals[relation] ?? 0) + 1;
+  return errored;
+};
 
 /**
  * Checks that the results of the transformed options, and their diagnostics with positions translated back, equal
@@ -208,8 +214,7 @@ function assertSame(
   mapping: Mapping = {},
 ): void {
   const base = baselineOf(kind, original);
-  if (base.results.length === 1 && base.results[0]!.startsWith("error "))
-    erroredOriginals[relation] = (erroredOriginals[relation] ?? 0) + 1;
+  noteErrored(kind, original, relation);
   assert.deepEqual(
     resultsOf(make(kind, changed), mapping),
     base.results,
@@ -268,14 +273,14 @@ function wrapProvider(
   p: HolidayProvider<string>,
   kindOf: (k: string) => string = (k) => k,
 ): HolidayProvider<string> {
-  return {
+  return testProvider({
     id: p.id,
     timeZone: p.timeZone,
     supportedYears: { ...p.supportedYears },
     dataVersion: p.dataVersion,
     holidaysInYear: (year: number) =>
-      p.holidaysInYear(year).map((h): Holiday<string> => ({ ...h, kind: kindOf(h.kind) })),
-  };
+      p.holidaysInYear(year).map((h): HolidayInput<string> => ({ ...h, kind: kindOf(h.kind) })),
+  });
 }
 /**
  * Wraps the providers of the options again (also those of the basis calendar of a schedule's nth-business-day
@@ -544,6 +549,7 @@ test("変形 3: 期間の個別の日付を分けても結果が同じで、診�
   const check = (kind: Kind, o: Obj, context: string, only?: ReadonlySet<string>): void => {
     const split = splitPeriods(o, only);
     if (split === undefined) return;
+    noteErrored(kind, o, "変形 3（期間の分割）");
     const mapPath = (path: string): string =>
       path.replace(
         /^(closedDates|openDates|dates)\[(\d+)\]/,
@@ -663,6 +669,7 @@ test("変形 3: 期間の個別の日付を分けても結果が同じで、診�
   report("変形 3（覆っていた期間が分かれて shadowed から redundant になった項目）", "診断の項目");
   report("変形 3（スケジュールの期間の分割）");
   report(RELATED_NOT_COMPARED.label, "診断の項目");
+  reportErrored("変形 3（期間の分割）");
 });
 
 // ------------------------------------------------------------
@@ -701,6 +708,7 @@ test("変形 4: 順番が意味を持たない配列（closedWeekdays・kinds・
     (kind, o, context) => {
       const reversed = reverseUnordered(o);
       if (reversed === undefined) return;
+      noteErrored(kind, o, "変形 4（並べ替え）");
       assert.deepEqual(
         resultsOf(make(kind, reversed)),
         baselineOf(kind, o).results,
@@ -716,6 +724,7 @@ test("変形 4: 順番が意味を持たない配列（closedWeekdays・kinds・
     RUNS_LIGHT,
   );
   report("変形 4（並べ替え）");
+  reportErrored("変形 4（並べ替え）");
 });
 
 // ------------------------------------------------------------
@@ -831,7 +840,8 @@ function valuesIn(options: Obj): Set<string> {
 test("変形 8: スケジュールの値の 1 つを、書いたすべての位置で undefined にしても、その値が undefined になるだけで、理由・位置・診断は同じ（value: undefined も値。decisions.md の 6 番）", () => {
   eachOptions(20261111, ["schedule"], (kind, o, context) => {
     const original = make(kind, o);
-    if (typeof original === "string") return;
+    // An original that cannot be created is counted (and fails below): it would compare nothing
+    if (noteErrored(kind, o, "変形 8（値を undefined に）") || typeof original === "string") return;
     for (const target of valuesIn(o)) {
       const changed = make(kind, withUndefinedValue(o, target));
       assert.ok(
@@ -863,6 +873,7 @@ test("変形 8: スケジュールの値の 1 つを、書いたすべての位�
     }
   });
   report("変形 8（値を undefined に）", "設定と値の組");
+  reportErrored("変形 8（値を undefined に）");
 });
 
 // ------------------------------------------------------------
@@ -873,7 +884,12 @@ test("変形 6: 同じ設定から作った 2 つのカレンダーの合成は�
   eachOptions(20261126, ["calendar"], (_kind, o, context) => {
     const calendar = make("calendar", o);
     const twin = make("calendar", o);
-    if (typeof calendar === "string" || typeof twin === "string") return;
+    if (
+      noteErrored("calendar", o, "変形 6（同じ設定の合成）") ||
+      typeof calendar === "string" ||
+      typeof twin === "string"
+    )
+      return;
     for (const open of ["all", "any"] as const) {
       // A combination takes two or more distinct calendars (one alone, or the same object twice, is
       // invalid-argument), so two calendars made from the same options are combined. From the compared results
@@ -896,6 +912,7 @@ test("変形 6: 同じ設定から作った 2 つのカレンダーの合成は�
     count("変形 6（同じ設定の合成）");
   });
   report("変形 6（同じ設定の合成）");
+  reportErrored("変形 6（同じ設定の合成）");
 });
 
 function tryBusinessDay(made: Made, day: string): string {

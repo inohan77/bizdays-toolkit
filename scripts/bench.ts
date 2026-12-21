@@ -17,14 +17,15 @@ import { writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
+import { optionsOrExit } from "./cli-parts.ts";
 
-const args = process.argv.slice(2);
-const argValue = (name: string): string | undefined => {
-  const i = args.indexOf(name);
-  return i >= 0 ? args[i + 1] : undefined;
-};
-const packageDir = argValue("--package");
-const jsonFile = argValue("--json");
+// The arguments are read strictly (scripts/cli-parts.ts, 0.36.0)
+const options = optionsOrExit("node scripts/bench.ts [--package <dir>] [--json <file>]", [
+  "--package",
+  "--json",
+]);
+const packageDir = options.get("--package");
+const jsonFile = options.get("--json");
 
 type Root = typeof import("../src/index.ts");
 type Jp = typeof import("../src/jp/index.ts");

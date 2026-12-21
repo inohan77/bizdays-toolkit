@@ -4,10 +4,11 @@ import {
   createCalendar,
   createSchedule,
   isBizdaysError,
-  type Holiday,
+  type HolidayInput,
   type HolidayProvider,
 } from "../src/index.ts";
 import { jp } from "../src/jp/index.ts";
+import { testProvider } from "./support/provider.ts";
 
 /** An example shipping calendar: no shipping on Sundays and over the New Year; shipping on holidays */
 const shipping = createCalendar({
@@ -162,23 +163,22 @@ test("祝日の提供元がないカレンダーは UTC", () => {
 });
 
 /** Holidays of other countries and regions can be passed by implementing the interface */
-const example: HolidayProvider<"public"> = {
+const example: HolidayProvider<"public"> = testProvider({
   id: "XX",
   timeZone: "Europe/London",
   supportedYears: { from: 2000, to: 2100 },
   dataVersion: "test",
-  holidaysInYear(year: number): readonly Holiday<"public">[] {
+  holidaysInYear(year: number): readonly HolidayInput<"public">[] {
     return [
       {
         date: `${year}-12-25`,
         name: "Example Day",
-        nameEn: "Example Day",
         kind: "public",
         confirmed: true,
       },
     ];
   },
-};
+});
 
 test("独自の祝日の提供元と、複数の提供元の和集合", () => {
   const cal = createCalendar({ holidayProvider: example });

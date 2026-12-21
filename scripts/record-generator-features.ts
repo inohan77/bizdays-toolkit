@@ -63,8 +63,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { gitEnv } from "./git-work-tree.ts";
 import { importArgs } from "./import-args.ts";
 import {
   RECORD_DIR,
@@ -107,6 +108,7 @@ if (givenRef !== undefined) {
     {
       cwd: resolve("."),
       encoding: "utf8",
+      env: gitEnv(),
     },
   );
   if (found.status !== 0) {
@@ -133,7 +135,18 @@ if (update && ref !== RECORD_REF) {
 const out = resolve(argValue("--out") ?? RECORD_DIR);
 
 const repo = resolve(".");
-const git = (...a: string[]): string => execFileSync("git", a, { encoding: "utf8", cwd: repo });
+/** Runs git in a fixed environment (scripts/git-work-tree.ts; 0.36.0) */
+const git = (...a: string[]): string =>
+  execFileSync("git", a, { encoding: "utf8", cwd: repo, env: gitEnv() });
+/**
+ * A path git listed, checked before it is joined to the work directory: a relative path without ".." (0.36.0; a name
+ * that leaves the work directory would make the tool write outside it)
+ */
+const listedPath = (file: string): string => {
+  if (isAbsolute(file) || file.split(/[\\/]/).includes(".."))
+    throw new Error(`git listed a path that leaves the work directory: ${JSON.stringify(file)}`);
+  return file;
+};
 
 /** Compares version numbers ("a.b.c") */
 const cmp = (a: string, b: string): number => {
@@ -161,18 +174,21 @@ try {
   ];
   const support = worktree
     ? ["test/support"]
-    : git("ls-tree", "-r", "--name-only", ref, "test/support").split("\n").filter(Boolean);
+    : git("ls-tree", "-r", "--name-only", "--end-of-options", ref, "--", "test/support")
+        .split("\n")
+        .filter(Boolean)
+        .map(listedPath);
   // Files the callers load that some versions lack (result-compare registers unexpected errors from 0.30.7)
   const optional = ["scripts/exit-on-unexpected.ts"].filter((file) =>
     worktree
       ? existsSync(join(repo, file))
-      : git("ls-tree", "--name-only", ref, file).trim() !== "",
+      : git("ls-tree", "--name-only", "--end-of-options", ref, "--", file).trim() !== "",
   );
   for (const file of [...files, ...optional, ...support]) {
     const dest = join(work, file);
     mkdirSync(dirname(dest), { recursive: true });
     if (worktree) cpSync(join(repo, file), dest, { recursive: true });
-    else writeFileSync(dest, git("show", `${ref}:${file}`));
+    else writeFileSync(dest, git("show", "--end-of-options", `${ref}:${file}`));
   }
   const version = (
     JSON.parse(readFileSync(join(work, "package.json"), "utf8")) as { version: string }
@@ -193,12 +209,19 @@ try {
   // its src/, which the hook replaces by the parts), the work tree's src/ with --worktree
   const srcRoot = worktree ? join(repo, "src") : join(work, "src-of-ref");
   if (!worktree)
-    for (const file of git("ls-tree", "-r", "--name-only", ref, "src")
+    for (const file of git("ls-tree", "-r", "--name-only", "--end-of-options", ref, "--", "src")
       .split("\n")
-      .filter(Boolean)) {
+      .filter(Boolean)
+      .map(listedPath)) {
       const dest = join(srcRoot, file.slice("src/".length));
       mkdirSync(dirname(dest), { recursive: true });
-      writeFileSync(dest, execFileSync("git", ["show", `${ref}:${file}`], { cwd: repo }));
+      writeFileSync(
+        dest,
+        execFileSync("git", ["show", "--end-of-options", `${ref}:${file}`], {
+          cwd: repo,
+          env: gitEnv(),
+        }),
+      );
     }
   const src = (p: string): string => pathToFileURL(join(srcRoot, p)).href;
   const features = pathToFileURL(join(repo, "test/support/features.ts")).href;

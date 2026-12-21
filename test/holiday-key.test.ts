@@ -18,6 +18,7 @@ import {
 import { sg, type KnownSgHolidayKey } from "../src/sg/index.ts";
 import { alsaceMoselle, metropole } from "../src/fr/index.ts";
 import { diagnoseCalendar } from "../src/diagnose/index.ts";
+import { testProvider } from "./support/provider.ts";
 
 const JP_KEYS: readonly KnownJpHolidayKey[] = [
   "new-year",
@@ -210,31 +211,33 @@ test("key: 規則の keys で祝日を個別に指せる（kinds・weekdays・mo
 });
 
 test("key: 利用者の提供元が付けた key を検証し、複製・凍結して返す", () => {
-  const provider = (key: unknown): HolidayProvider => ({
-    id: "XX",
-    timeZone: "UTC",
-    supportedYears: { from: 2026, to: 2026 },
-    dataVersion: "test",
-    holidaysInYear: () => [
-      {
-        date: "2026-12-25",
-        name: "Christmas",
-        nameEn: "Christmas",
-        kind: "regular",
-        confirmed: true,
-        key,
-      } as Holiday,
-    ],
-  });
+  const provider = (key: unknown): HolidayProvider =>
+    testProvider({
+      id: "XX",
+      timeZone: "UTC",
+      supportedYears: { from: 2026, to: 2026 },
+      dataVersion: "test",
+      holidaysInYear: () => [
+        {
+          date: "2026-12-25",
+          name: "Christmas",
+          kind: "regular",
+          confirmed: true,
+          key,
+        } as Holiday,
+      ],
+    });
   const ok = createCalendar({ holidayProvider: provider("christmas-2") });
   const holiday = ok.dayInfoOn("2026-12-25").holiday!;
   assert.equal(holiday.key, "christmas-2");
   assert.ok(Object.isFrozen(holiday));
   const noKey = createCalendar({ holidayProvider: provider(undefined) });
+  // Every property is the holiday's own (decisions.md #24): a key left out is undefined
   assert.equal(
-    "key" in noKey.dayInfoOn("2026-12-25").holiday!,
-    false,
-    "省略した key は項目ごと持たない",
+    Object.hasOwn(noKey.dayInfoOn("2026-12-25").holiday!, "key") &&
+      noKey.dayInfoOn("2026-12-25").holiday!.key === undefined,
+    true,
+    "省略した key は値が undefined の項目",
   );
   for (const bad of ["", "Christmas", "-x", "christmas day", 1]) {
     assert.throws(

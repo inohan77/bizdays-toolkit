@@ -13,17 +13,19 @@
  * measured value in the CHANGELOG must also be matched (checkChangelogFigures; RELEASING.md, reasons for the
  * quality mechanisms, "write a rule in one place").
  * The new value follows a numeric rule (when the headroom falls below 1%: the measurement × 1.02 rounded up to
- * 100 bytes; raisedLimitFor).
+ * 100 bytes; raisedLimitFor). A limit is lowered by the same rule when the measurement falls below 90% of it
+ * (0.36.0), so that a limit far above the size does not hide an unintended growth.
  * In a version that raises a limit, the "measured for" version of the sizes in the README (English and
  * Japanese) must also be the current version (checkReadmeMeasured).
  */
 
 import "./strict-warnings.ts";
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { gzipSync } from "node:zlib";
 import { skipWhen } from "../test/support/skip.ts";
+import { gitEnv } from "./git-work-tree.ts";
 import { releaseSections } from "./release-sections.ts";
 
 interface Pkg {
@@ -50,25 +52,61 @@ function moduleGraph(entry: string): string[] {
   return [...seen].sort();
 }
 
-/** Runs git and returns its output (undefined without git or without the tag) */
-function git(args: readonly string[]): string | undefined {
-  try {
-    return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-  } catch {
-    return undefined;
+/**
+ * Runs git in a fixed environment (scripts/git-work-tree.ts) and returns its output and exit code. Without git, or
+ * outside a repository, the result is undefined (the intended skip no-release-tag; in CI it fails). Any other failure
+ * of git throws with git's message: until 0.35.1 every failure read as "no tag", so a broken repository silently
+ * compared nothing (0.36.0)
+ */
+function gitRun(
+  args: readonly string[],
+): { status: number; stdout: string; stderr: string } | undefined {
+  const r = spawnSync("git", args, { encoding: "utf8", env: gitEnv() });
+  if (r.error) {
+    if ((r.error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw r.error;
   }
+  if (r.status === 128 && /not a git repository/i.test(r.stderr)) return undefined;
+  return { status: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
 }
 
-/** size-limits.json at a tag (undefined when it cannot be read) */
+/** Runs git and returns its output; a failure throws with git's message */
+function git(args: readonly string[]): string | undefined {
+  const run = gitRun(args);
+  if (run === undefined) return undefined;
+  if (run.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${run.stderr.trim()}`);
+  return run.stdout;
+}
+
+/**
+ * Whether a tag names a commit (git rev-parse --verify --quiet: exit code 1 when it does not). Another exit code (such
+ * as 128 for a repository git refuses to read, "dubious ownership") throws with git's message
+ */
+function tagExists(tag: string): boolean | undefined {
+  const args = ["rev-parse", "--verify", "--quiet", "--end-of-options", `${tag}^{commit}`];
+  const run = gitRun(args);
+  if (run === undefined) return undefined;
+  if (run.status !== 0 && run.status !== 1)
+    throw new Error(`git ${args.join(" ")} failed: ${run.stderr.trim()}`);
+  return run.status === 0;
+}
+
+/**
+ * size-limits.json at a tag (undefined without git, without the tag, or when the tag has no size-limits.json; a
+ * failure of git otherwise throws)
+ */
 function limitsAt(tag: string): Record<string, number> | undefined {
-  const text = git(["show", `${tag}:size-limits.json`]);
+  if (tagExists(tag) !== true) return undefined;
+  const listed = git(["ls-tree", "--name-only", "--end-of-options", tag, "--", "size-limits.json"]);
+  if (listed === undefined || listed.trim() === "") return undefined;
+  const text = git(["show", "--end-of-options", `${tag}:size-limits.json`]);
   return text === undefined ? undefined : (JSON.parse(text) as Record<string, number>);
 }
 
 /** Whether a tag points at HEAD (the release workflow is checking the tagged commit) */
 function tagIsHead(tag: string): boolean {
   const head = git(["rev-parse", "HEAD"])?.trim();
-  const tagged = git(["rev-parse", `${tag}^{commit}`])?.trim();
+  const tagged = git(["rev-parse", "--verify", "--end-of-options", `${tag}^{commit}`])?.trim();
   return head !== undefined && head === tagged;
 }
 
@@ -80,6 +118,8 @@ function tagIsHead(tag: string): boolean {
  */
 const HEADROOM = 0.01;
 const RAISE = 1.02;
+/** Below this share of the limit, the limit is lowered to the rule's value (0.36.0) */
+const LOWER_BELOW = 0.9;
 const raisedLimitFor = (size: number): number => Math.ceil((size * RAISE) / 100) * 100;
 /** The limits at the previous version's tag (undefined when they cannot be read) */
 let baseLimitsForRule: Record<string, number> | undefined;
@@ -267,6 +307,16 @@ for (const [subpath, target] of Object.entries(pkg.exports)) {
   } else if (size > limit * (1 - HEADROOM)) {
     console.error(
       `${subpath}: the headroom is below 1% (gzip ${size} / limit ${limit}); raise the limit to ${rule} (gzip × 1.02, rounded up to 100 bytes) and write the reason in docs/development-log.md`,
+    );
+    failed = true;
+  } else if (before !== undefined && limit < before && limit !== rule) {
+    console.error(
+      `${subpath}: the limit was lowered ${before} -> ${limit}; lower it to exactly ${rule} (gzip ${size} × 1.02, rounded up to 100 bytes)`,
+    );
+    failed = true;
+  } else if (size < limit * LOWER_BELOW) {
+    console.error(
+      `${subpath}: the measurement is below 90% of the limit (gzip ${size} / limit ${limit}); lower the limit to ${rule} (gzip × 1.02, rounded up to 100 bytes)`,
     );
     failed = true;
   }

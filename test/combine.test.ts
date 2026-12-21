@@ -12,6 +12,7 @@ import {
 import { jp } from "../src/jp/index.ts";
 import { sg } from "../src/sg/index.ts";
 import { england } from "../src/uk/index.ts";
+import { testProvider } from "./support/provider.ts";
 
 const company = createCalendar({
   holidayProvider: jp,
@@ -147,7 +148,7 @@ test("合成: 祝日の提供元は和集合、outOfRangePolicy はどれかが 
 
   // A union with a user's provider (the same time zone)
   const custom = createCalendar({
-    holidayProvider: {
+    holidayProvider: testProvider({
       id: "X",
       timeZone: "Asia/Tokyo",
       supportedYears: { from: 2026, to: 2027 },
@@ -158,13 +159,12 @@ test("合成: 祝日の提供元は和集合、outOfRangePolicy はどれかが 
               {
                 date: "2026-10-01",
                 name: "創立記念日",
-                nameEn: "Founding Day",
                 kind: "x",
                 confirmed: true,
               },
             ]
           : [],
-    },
+    }),
   });
   const union = combineCalendars([company, custom], { open: "all" });
   assert.equal(union.providers.length, 2);

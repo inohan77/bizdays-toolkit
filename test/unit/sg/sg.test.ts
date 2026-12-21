@@ -2,7 +2,7 @@
 // of the function's specification (its TSDoc)
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { computeSgHolidays } from "../../../src/sg/rules.ts";
+import { computeSgHolidays, MOVABLE, SUPPORTED_YEARS } from "../../../src/sg/rules.ts";
 
 const list = (year: number): string[] =>
   computeSgHolidays(year).map(
@@ -54,27 +54,36 @@ describe("computeSgHolidays", () => {
       false,
     );
   });
-  test("every holiday is frozen and confirmed; nameEn equals name; a substitute has its holiday's key", () => {
+  test("every holiday is confirmed, with every property (no names: English is the provider's language); a substitute has its holiday's key", () => {
     const holidays = computeSgHolidays(2020);
-    assert.ok(holidays.every((h) => Object.isFrozen(h) && h.confirmed && h.nameEn === h.name));
+    assert.ok(holidays.every((h) => h.confirmed && h.names === undefined));
     const day = holidays.find((h) => h.date === "2020-08-09")!;
     const substitute = holidays.find((h) => h.date === "2020-08-10")!;
     assert.equal(typeof day.key, "string");
     assert.equal(substitute.key, day.key);
-    assert.deepEqual(Object.keys(day), ["date", "name", "nameEn", "kind", "confirmed", "key"]);
+    assert.deepEqual(Object.keys(day), ["date", "name", "kind", "confirmed", "key"]);
+    // Polling Day has the property key, undefined
+    assert.deepEqual(
+      holidays.find((h) => h.date === "2020-07-10"),
+      {
+        date: "2020-07-10",
+        name: "Polling Day",
+        kind: "special",
+        confirmed: true,
+        key: undefined,
+      },
+    );
     assert.notEqual(computeSgHolidays(2020), holidays);
   });
-  test("invalid-argument when the year is not an integer", () => {
-    for (const year of ["2026", 2026.5, Number.NaN, null])
-      assert.throws(() => computeSgHolidays(year as never), {
-        name: "RangeError",
-        code: "invalid-argument",
-      });
-  });
-  test("out-of-range for a year without data", () => {
-    assert.throws(() => computeSgHolidays(2019), { name: "RangeError", code: "out-of-range" });
-    assert.throws(() => computeSgHolidays(2028), { code: "out-of-range" });
+  test("every supported year has its movable dates in the table (the year itself is checked by createHolidayProvider)", () => {
+    assert.deepEqual([...MOVABLE.keys()], [2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027]);
+    assert.deepEqual([SUPPORTED_YEARS.from, SUPPORTED_YEARS.to], [2020, 2027]);
     for (let year = 2020; year <= 2027; year++)
       assert.ok(computeSgHolidays(year).length >= 11, String(year));
+  });
+  test("a year without listed movable dates has the fixed dates only (createHolidayProvider asks for supported years only)", () => {
+    assert.ok(!MOVABLE.has(2028));
+    assert.ok(computeSgHolidays(2028).every((h) => h.kind === "regular"));
+    assert.ok(computeSgHolidays(2028).length > 0);
   });
 });

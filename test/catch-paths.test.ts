@@ -3,8 +3,9 @@
 // A provider that starts throwing part-way (throwingAfter of test/support/faulty.ts) is outside the provider
 // contract (the same result for the same year), so the content of the diagnostics is undefined (the section of
 // docs/providers.ja.md on the provider contract and the handling of mistakes). Here it is only checked that the
-// diagnostics return a list without throwing and report an error thrown during the diagnostics between rules as
-// an error.
+// diagnostics return a list without throwing. Since 0.36.0 one diagnosis reads each year of a provider once
+// (decisions.md #24), so such a provider answers every read of one diagnosis; an error thrown during the diagnostics
+// between rules is checked by the unit tests of run (test/unit/core/diagnose-removal.test.ts).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { diagnoseCalendar, diagnoseSchedule } from "../src/diagnose/index.ts";
@@ -74,19 +75,17 @@ test("診断の catch 節: 途中から例外を投げる提供元でも、診�
       });
       assert.ok(Array.isArray(schedule));
     }
-  // An error thrown during the diagnostics between rules has a path that discards the intermediate results and
-  // reports it as an error
-  assert.ok(
-    reported > 0,
-    "規則どうしの診断の途中の例外を error として報告した設定がない（空振り）",
-  );
+  // One diagnosis reads each year once (0.36.0): the provider never reaches the read from which it throws
+  assert.equal(reported, 0);
 });
 
-test("診断の catch 節: 提供元が途中から投げた例外は、code が out-of-range でも提供元の誤り（invalid-provider-data）として報告する（0.34.0。0.33.5 までは out-of-range）", () => {
+test("診断の catch 節: 提供元が投げた例外は、code が out-of-range でも提供元の誤り（invalid-provider-data）として報告する（0.34.0。0.33.5 までは out-of-range）", () => {
   // Whatever a provider's code throws is the provider's error, whatever its code (a provider that calls another
-  // provider passes on that provider's out-of-range; decisions.md #30)
+  // provider passes on that provider's out-of-range; decisions.md #30). Since 0.36.0 the check of the provider data
+  // meets it (one diagnosis reads each year once; until 0.35.1 this used a provider that throws from its second read
+  // of a year, met during the diagnostics between rules)
   const list = diagnoseCalendar({
-    holidayProvider: throwingAfter(1, { code: "out-of-range" }),
+    holidayProvider: throwingInYear(2026, "out-of-range"),
     closedRecurringRules: [{ holiday: true }],
   });
   assert.ok(

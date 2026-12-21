@@ -13,6 +13,8 @@
  */
 export function smoke({ root, jp, uk, sg, fr, diagnose, provider }) {
   const results = [];
+  // From 0.36.0 the holidays of Japan are looked up through a calendar made with jp
+  const jpCalendar = root.createCalendar({ holidayProvider: jp.jp });
   const check = (name, fn) => {
     try {
       fn();
@@ -28,19 +30,19 @@ export function smoke({ root, jp, uk, sg, fr, diagnose, provider }) {
   };
 
   check("日本の祝日（Date は日本時間で判定する）", () => {
-    equal(jp.isHoliday("2026-11-23"), true, "isHoliday");
-    equal(jp.isHoliday(new Date("2026-11-22T15:30:00Z")), true, "isHoliday(Date)");
-    equal(jp.holidayOn("2026-09-22")?.kind, "citizens", "holidayOn");
+    equal(jpCalendar.isHoliday("2026-11-23"), true, "isHoliday");
+    equal(jpCalendar.isHoliday(new Date("2026-11-22T15:30:00Z")), true, "isHoliday(Date)");
+    equal(jpCalendar.holidayOn("2026-09-22")?.kind, "citizens", "holidayOn");
   });
 
   // Date-time strings with an offset (ECMAScript defines the reading only for upper-case T and Z and 3 fraction
   // digits. Up to 0.31.0 this was left to Date.parse, and Firefox and Safari could not read lower-case t and z).
   // Split by form, to see which passes in each runtime
   check("日時文字列: 小文字の t・z", () => {
-    equal(jp.isHoliday("2026-11-22t15:30:00z"), true, "lowercase t and z");
+    equal(jpCalendar.isHoliday("2026-11-22t15:30:00z"), true, "lowercase t and z");
   });
   check("日時文字列: 9 桁の小数秒", () => {
-    equal(jp.isHoliday("2026-11-22T15:30:00.123456789Z"), true, "9-digit fraction");
+    equal(jpCalendar.isHoliday("2026-11-22T15:30:00.123456789Z"), true, "9-digit fraction");
   });
   check("日時文字列: 小文字の t とオフセット", () => {
     equal(
@@ -157,10 +159,10 @@ export function smoke({ root, jp, uk, sg, fr, diagnose, provider }) {
   const T = globalThis.Temporal;
   if (T !== undefined) {
     check("本物の Temporal を入力にする", () => {
-      equal(jp.isHoliday(T.PlainDate.from("2026-11-23")), true, "PlainDate");
-      equal(jp.isHoliday(T.Instant.from("2026-11-22T15:30:00Z")), true, "Instant");
+      equal(jpCalendar.isHoliday(T.PlainDate.from("2026-11-23")), true, "PlainDate");
+      equal(jpCalendar.isHoliday(T.Instant.from("2026-11-22T15:30:00Z")), true, "Instant");
       equal(
-        jp.isHoliday(T.ZonedDateTime.from("2026-11-23T00:30:00+09:00[Asia/Tokyo]")),
+        jpCalendar.isHoliday(T.ZonedDateTime.from("2026-11-23T00:30:00+09:00[Asia/Tokyo]")),
         true,
         "ZonedDateTime",
       );

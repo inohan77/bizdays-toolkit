@@ -749,14 +749,14 @@ describe("reportRecurring", () => {
       "This rule matches no day: no day before a holiday of the selected kinds and keys on the selected weekdays and months within its effective period",
     ]);
   });
-  test("never-matches of a holiday rule with kinds national and no JP provider mentions the rename", () => {
+  test("never-matches of a holiday rule with kinds national: the same message as any other kind (no mention of the rename of 0.30.0)", () => {
     const national = rules({ holiday: true, kinds: ["national"] });
     const ctx = report({
       holidayProvider: provider("X", 2000, 2050, [holiday("2026-11-23")]),
       recurringRules: national,
     });
     assert.deepEqual(messagesOf(ctx), [
-      'This rule matches no day: no holiday of the selected kinds, keys, weekdays and months within its effective period; "national" was renamed to "regular" in 0.30.0',
+      "This rule matches no day: no holiday of the selected kinds, keys, weekdays and months within its effective period",
     ]);
     assert.deepEqual(messagesOf(report({ recurringRules: national })), [
       "This rule matches no day: there are no holidays without a holiday provider",

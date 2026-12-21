@@ -3,6 +3,8 @@
  * docs/development-log.md, 0.33.3), tested by test/tools/scaling-parts.test.ts.
  */
 
+import { optionArguments } from "./cli-parts.ts";
+
 /** One shape of input measured at two sizes */
 export interface ScalingResult {
   readonly name: string;
@@ -102,15 +104,6 @@ export function timePerRun(
  *   not known.
  */
 export function packageArgument(args: readonly string[]): string | undefined {
-  let dir: string | undefined;
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] !== "--package") throw new Error(`unknown argument: ${args[i]}`);
-    const value = args[i + 1];
-    if (value === undefined || value.startsWith("--"))
-      throw new Error("--package needs a directory");
-    if (dir !== undefined) throw new Error("--package is given twice");
-    dir = value;
-    i++;
-  }
-  return dir;
+  // The same reading as the other tools (scripts/cli-parts.ts, 0.36.0)
+  return optionArguments(args, ["--package"]).get("--package");
 }

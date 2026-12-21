@@ -24,8 +24,8 @@ import {
   weekdayOf,
   type DateString,
 } from "../core/date.ts";
-import { describeValue, rangeError } from "../core/errors.ts";
-import type { Holiday, HolidayProvider } from "../core/types.ts";
+import { createHolidayProvider } from "../core/holiday-provider.ts";
+import type { CreatedHolidayProvider, HolidayInput } from "../core/types.ts";
 
 /**
  * Kinds of UK holidays (known values).
@@ -78,12 +78,13 @@ export const CONFIRMED_THROUGH = 2029;
 /** @internal Year and month of the reflected GOV.UK data (the dates of 2029 published) */
 export const DATA_VERSION = "2026-11";
 
+/** A holiday of the year being computed; every property is present */
 interface Entry {
   readonly date: DateString;
   readonly name: string;
   readonly kind: KnownUkHolidayKind;
-  /** Key of the observed holiday (a substitute day has its holiday's; special holidays have none) */
-  readonly key?: KnownUkHolidayKey;
+  /** Key of the observed holiday (a substitute day has its holiday's; special holidays have none: undefined) */
+  readonly key: KnownUkHolidayKey | undefined;
 }
 
 /** A fixed-date holiday (substituted when on a Saturday or Sunday) */
@@ -111,22 +112,22 @@ const ALL: readonly UkDivision[] = ["england-and-wales", "scotland", "northern-i
 const NOT_SCOTLAND: readonly UkDivision[] = ["england-and-wales", "northern-ireland"];
 const SCOTLAND: readonly UkDivision[] = ["scotland"];
 
-/** Years in which a proclamation moved the date of an annual holiday (`name` when the name changes) */
+/** Years in which a proclamation moved the date of an annual holiday (`name`: the name in that year) */
 const MOVED: readonly {
   readonly year: number;
   readonly from: string;
   readonly date: DateString;
-  readonly name?: string;
+  readonly name: string;
   readonly divisions: readonly UkDivision[];
 }[] = [
   // 1977: for the Silver Jubilee, Spring in England, Wales and NI moved to June 6 ("in its stead"). Scotland had
   // no Spring holiday yet
-  { year: 1977, from: SPRING, date: "1977-06-06", divisions: NOT_SCOTLAND },
+  { year: 1977, from: SPRING, date: "1977-06-06", name: SPRING, divisions: NOT_SCOTLAND },
   // 1995: for the 50th anniversary of VE Day, Early May in England, Wales and NI moved to May 8 (May 1 was not
   // proclaimed). Scotland's first Monday in May is in the schedule
-  { year: 1995, from: EARLY_MAY, date: "1995-05-08", divisions: NOT_SCOTLAND },
-  { year: 2002, from: SPRING, date: "2002-06-04", divisions: ALL },
-  { year: 2012, from: SPRING, date: "2012-06-04", divisions: ALL },
+  { year: 1995, from: EARLY_MAY, date: "1995-05-08", name: EARLY_MAY, divisions: NOT_SCOTLAND },
+  { year: 2002, from: SPRING, date: "2002-06-04", name: SPRING, divisions: ALL },
+  { year: 2012, from: SPRING, date: "2012-06-04", name: SPRING, divisions: ALL },
   {
     year: 2020,
     from: EARLY_MAY,
@@ -134,7 +135,7 @@ const MOVED: readonly {
     name: "Early May bank holiday (VE day)",
     divisions: ALL,
   },
-  { year: 2022, from: SPRING, date: "2022-06-02", divisions: ALL },
+  { year: 2022, from: SPRING, date: "2022-06-02", name: SPRING, divisions: ALL },
 ];
 
 /** Special holidays by proclamation */
@@ -324,26 +325,16 @@ export function isWeekend(date: DateString): boolean {
  * renamed in particular years, special days, and for a fixed day on a weekend the next weekday that is not already a
  * holiday (kind "substitute"; the weekend day itself is not listed).
  * @param division - "england-and-wales", "scotland" or "northern-ireland".
- * @param year - Integer within SUPPORTED_YEARS.
- * @returns New frozen holidays sorted by date; `nameEn` equals `name`; `confirmed` is false for years after
- *   CONFIRMED_THROUGH.
- * @throws RangeError `invalid-argument` when the year is not an integer; `out-of-range` outside the supported years.
+ * The year is checked by createHolidayProvider (createUkProvider).
+ * @param year - A year within SUPPORTED_YEARS.
+ * @returns New holidays sorted by date (names in English, the provider's language); `confirmed` is false for years
+ *   after CONFIRMED_THROUGH.
  * @internal
  */
-export function computeUkHolidays(division: UkDivision, year: number): Holiday<UkHolidayKind>[] {
-  // A year that is not an integer (the string "2026", ...) is a wrong argument, not out of range (see
-  // KnownErrorCode)
-  if (!Number.isInteger(year))
-    throw rangeError(
-      "invalid-argument",
-      `Invalid year: ${describeValue(year)} (expected an integer)`,
-    );
-  if (year < SUPPORTED_YEARS.from || year > SUPPORTED_YEARS.to) {
-    throw rangeError(
-      "out-of-range",
-      `UK bank holidays are supported for ${SUPPORTED_YEARS.from}-${SUPPORTED_YEARS.to}; requested ${year}`,
-    );
-  }
+export function computeUkHolidays(
+  division: UkDivision,
+  year: number,
+): HolidayInput<UkHolidayKind>[] {
   const scotland = division === "scotland";
   const ni = division === "northern-ireland";
 
@@ -397,11 +388,11 @@ export function computeUkHolidays(division: UkDivision, year: number): Holiday<U
     const moved = MOVED.find(
       (m) => m.year === year && m.from === e.name && m.divisions.includes(division),
     );
-    entries.push(moved ? { ...e, date: moved.date, name: moved.name ?? e.name } : e);
+    entries.push(moved ? { ...e, date: moved.date, name: moved.name } : e);
   }
   for (const s of SPECIAL_DAYS) {
     if (s.date.startsWith(`${year}-`) && s.divisions.includes(division)) {
-      entries.push({ date: s.date, name: s.name, kind: "special" });
+      entries.push({ date: s.date, name: s.name, kind: "special", key: undefined });
     }
   }
 
@@ -434,36 +425,37 @@ export function computeUkHolidays(division: UkDivision, year: number): Holiday<U
 
   return entries
     .sort((a, b) => (a.date < b.date ? -1 : 1))
-    .map((e) =>
-      Object.freeze({
-        date: e.date,
-        name: e.name,
-        nameEn: e.name,
-        kind: e.kind,
-        confirmed: year <= CONFIRMED_THROUGH,
-        ...(e.key === undefined ? {} : { key: e.key }),
-      }),
-    );
+    .map((e) => ({
+      date: e.date,
+      name: e.name,
+      kind: e.kind,
+      confirmed: year <= CONFIRMED_THROUGH,
+      key: e.key,
+    }));
 }
 
 /** Welsh names of the holidays of Wales (as written in the Welsh version of GOV.UK) */
-const WELSH_NAMES: Readonly<Record<string, string>> = {
-  "New Year’s Day": "Dydd Calan",
-  "Good Friday": "Gwener y Groglith",
-  "Easter Monday": "Llun y Pasg",
-  "Early May bank holiday": "Gŵyl banc dechrau Mai",
-  "Early May bank holiday (VE day)": "Gŵyl banc dechrau Mai (diwrnod VE)",
-  "Spring bank holiday": "Gŵyl banc y gwanwyn",
-  "Summer bank holiday": "Gŵyl banc yr haf",
-  "Christmas Day": "Dydd Nadolig",
-  "Boxing Day": "Dydd San Steffan",
-  "Queen’s Diamond Jubilee": "Jiwbilî Ddiemwnt y Frenhines",
-  "Platinum Jubilee bank holiday": "Gŵyl banc Jiwbilî Blatinwm",
-  "Bank Holiday for the State Funeral of Queen Elizabeth II":
+const WELSH_NAMES: ReadonlyMap<string, string> = new Map([
+  ["New Year’s Day", "Dydd Calan"],
+  ["Good Friday", "Gwener y Groglith"],
+  ["Easter Monday", "Llun y Pasg"],
+  ["Early May bank holiday", "Gŵyl banc dechrau Mai"],
+  ["Early May bank holiday (VE day)", "Gŵyl banc dechrau Mai (diwrnod VE)"],
+  ["Spring bank holiday", "Gŵyl banc y gwanwyn"],
+  ["Summer bank holiday", "Gŵyl banc yr haf"],
+  ["Christmas Day", "Dydd Nadolig"],
+  ["Boxing Day", "Dydd San Steffan"],
+  ["Queen’s Diamond Jubilee", "Jiwbilî Ddiemwnt y Frenhines"],
+  ["Platinum Jubilee bank holiday", "Gŵyl banc Jiwbilî Blatinwm"],
+  [
+    "Bank Holiday for the State Funeral of Queen Elizabeth II",
     "Gŵyl y Banc ar gyfer Angladd Gwladol y Frenhines Elizabeth II",
-  "Bank holiday for the coronation of King Charles III":
+  ],
+  [
+    "Bank holiday for the coronation of King Charles III",
     "Gŵyl y banc ar gyfer coroni Brenin Siarl III",
-};
+  ],
+]);
 
 /**
  * Adds the Welsh name (`names.cy`) to the holidays that have one.
@@ -471,48 +463,38 @@ const WELSH_NAMES: Readonly<Record<string, string>> = {
  * @returns A new array; holidays without a Welsh name are returned as they are.
  * @internal
  */
-export function withWelsh(list: readonly Holiday<UkHolidayKind>[]): Holiday<UkHolidayKind>[] {
+export function withWelsh(
+  list: readonly HolidayInput<UkHolidayKind>[],
+): HolidayInput<UkHolidayKind>[] {
   return list.map((h) => {
-    const cy = WELSH_NAMES[h.name];
-    return Object.freeze(cy === undefined ? h : { ...h, names: Object.freeze({ cy }) });
+    const cy = WELSH_NAMES.get(h.name);
+    return cy === undefined ? h : { ...h, names: { cy } };
   });
 }
 
 /**
- * Creates a UK provider for a division.
+ * Creates a UK provider for a division with createHolidayProvider.
  * @param id - Provider ID.
  * @param division - "england-and-wales", "scotland" or "northern-ireland".
- * @param transform - Applied to each year's list before caching.
- * @returns A frozen HolidayProvider (time zone Europe/London) that caches each year.
+ * @param transform - Applied to each year's list (Welsh names).
+ * @returns The provider (time zone Europe/London, language "en").
  * @internal
  */
 export function createUkProvider(
   id: string,
   division: UkDivision,
-  transform?: (list: readonly Holiday<UkHolidayKind>[]) => Holiday<UkHolidayKind>[],
-): HolidayProvider<UkHolidayKind> {
-  const cache = new Map<number, readonly Holiday<UkHolidayKind>[]>();
-  return Object.freeze({
+  transform?: (list: readonly HolidayInput<UkHolidayKind>[]) => HolidayInput<UkHolidayKind>[],
+): CreatedHolidayProvider<UkHolidayKind> {
+  return createHolidayProvider<UkHolidayKind>({
     id,
     timeZone: "Europe/London",
+    language: "en",
     supportedYears: SUPPORTED_YEARS,
     dataVersion: DATA_VERSION,
     confirmedThrough: CONFIRMED_THROUGH,
-    /**
-     * The holidays of a year, computed once and cached.
-     * @param year - A supported year.
-     * @returns A frozen array of frozen holidays sorted by date.
-     * @throws RangeError `invalid-argument` when the year is not an integer; `out-of-range` outside the supported
-     *   years.
-     */
-    holidaysInYear(year: number): readonly Holiday<UkHolidayKind>[] {
-      let list = cache.get(year);
-      if (!list) {
-        const computed = computeUkHolidays(division, year);
-        list = Object.freeze(transform ? transform(computed) : computed);
-        cache.set(year, list);
-      }
-      return list;
+    holidaysInYear: (year) => {
+      const computed = computeUkHolidays(division, year);
+      return transform ? transform(computed) : computed;
     },
   });
 }

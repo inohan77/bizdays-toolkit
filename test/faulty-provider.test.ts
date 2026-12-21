@@ -30,7 +30,7 @@ import {
   type InvalidData,
 } from "./support/faulty.ts";
 import { random } from "./support/catalog.ts";
-import { SHORT_DAYS, SHORT_PROVIDER } from "./support/provider.ts";
+import { SHORT_DAYS, SHORT_PROVIDER, testProvider } from "./support/provider.ts";
 import { diagnoseOptions } from "./support/sites.ts";
 import { flagEnv } from "./support/env.ts";
 import { withoutStackTraces } from "./support/stack.ts";
@@ -586,7 +586,7 @@ test('診断と判定の一致（オラクル）: 診断が unconfirmedHolidayPo
  */
 const breakingProvider = (mode: "after" | "vary", from = 2000, to = 2050) => {
   const calls = new Map<number, number>();
-  return {
+  return testProvider({
     id: "BREAKS",
     timeZone: "UTC",
     dataVersion: "1",
@@ -600,7 +600,6 @@ const breakingProvider = (mode: "after" | "vary", from = 2000, to = 2050) => {
         {
           date: `${year}-05-0${other ? 6 : 4}`,
           name: "H",
-          nameEn: "H",
           kind: other ? "special" : "regular",
           confirmed: !(other && year > 2030),
         },
@@ -610,13 +609,12 @@ const breakingProvider = (mode: "after" | "vary", from = 2000, to = 2050) => {
           list.push({
             date: `${year}-07-${d}`,
             name: "R",
-            nameEn: "R",
             kind: "regular",
             confirmed: true,
           });
       return list;
     },
-  };
+  });
 };
 
 test("約束: 契約を破る提供元でも、診断は例外を投げない（データの検査の後に投げる・呼ぶたびに違う祝日を返す。24 番・30 番）", () => {
@@ -694,7 +692,10 @@ const caught = (f: () => unknown): unknown => {
   }
 };
 
-/** A provider of UTC with a holiday on January 1 of each year (implementation overridable) */
+/**
+ * A provider of UTC with a holiday on January 1 of each year (implementation overridable). Written as an object
+ * literal (not testProvider), as the tests rewrite its members after a calendar is made
+ */
 const plainProvider = (
   id: string,
   from: number,
@@ -703,10 +704,11 @@ const plainProvider = (
 ) => ({
   id,
   timeZone: "UTC",
+  language: "en",
   dataVersion: "1",
   supportedYears: { from, to },
   holidaysInYear: (y: number) => [
-    { date: `${y}-01-01`, name: "N", nameEn: "N", kind: "regular", confirmed: true },
+    { date: `${y}-01-01`, name: "N", kind: "regular", confirmed: true },
   ],
   ...extra,
 });
@@ -754,7 +756,7 @@ test("データの誤りは提供元ごと・年ごとに覚えて、同じ年�
     holidaysInYear: (y: number) =>
       ++badCalls === 1
         ? [{ date: "bad" }]
-        : [{ date: `${y}-02-01`, name: "N", nameEn: "N", kind: "regular", confirmed: true }],
+        : [{ date: `${y}-02-01`, name: "N", kind: "regular", confirmed: true }],
   });
   const calendar = createCalendar({ holidayProvider: bad });
   const first = caught(() => calendar.isBusinessDay("2026-03-02"));
@@ -782,7 +784,6 @@ test("提供元が返したデータを読むときに投げても、診断は�
   const good = (y: number) => ({
     date: `${y}-01-01`,
     name: "N",
-    nameEn: "N",
     kind: "regular",
     confirmed: true,
   });
@@ -857,8 +858,8 @@ test("呼び出し側のスタックが深い所で判定が失敗しても、�
   const index = new URL("../src/index.ts", import.meta.url).href;
   const script = (make: string, judge: string): string => `
 const lib = await import(${JSON.stringify(index)});
-const h = (y) => ({ date: y + "-01-01", name: "n", nameEn: "n", kind: "regular", confirmed: true, names: { ja: "n" }, key: "new-year" });
-const provider = { id: "P", timeZone: "UTC", dataVersion: "1", supportedYears: { from: 2000, to: 2100 }, holidaysInYear: (y) => [h(y)] };
+const h = (y) => ({ date: y + "-01-01", name: "n", kind: "regular", confirmed: true, names: { ja: "n" }, key: "new-year" });
+const provider = { id: "P", timeZone: "UTC", language: "en", dataVersion: "1", supportedYears: { from: 2000, to: 2100 }, holidaysInYear: (y) => [h(y)] };
 const make = () => { ${make} };
 const show = (f) => { try { return JSON.stringify(f()); } catch (e) { return String(e && e.code) + " " + String(e && e.message); } };
 const made = [];
@@ -964,13 +965,12 @@ test("提供元の holidaysInYear も作成時に 1 回だけ読む: 作成の�
   class Provider {
     readonly id = "C";
     readonly timeZone = "UTC";
+    readonly language = "en";
     readonly dataVersion = "1";
     readonly supportedYears = { from: 2000, to: 2050 };
     readonly day = "05-01";
     holidaysInYear(y: number) {
-      return [
-        { date: `${y}-${this.day}`, name: "n", nameEn: "n", kind: "regular", confirmed: true },
-      ];
+      return [{ date: `${y}-${this.day}`, name: "n", kind: "regular", confirmed: true }];
     }
   }
   assert.equal(
@@ -988,7 +988,6 @@ test("名前（names）の誤りは、確かめが実行環境の Intl に頼る
         {
           date: `${y}-01-01`,
           name: "n",
-          nameEn: "n",
           kind: "regular",
           confirmed: true,
           names: { "not a tag": "n" },
@@ -1019,7 +1018,7 @@ test("提供元が中で使う別のカレンダーの invalid-provider-data は
     holidaysInYear: (y: number) =>
       ++innerCalls === 1
         ? [{ date: "bad" }]
-        : [{ date: `${y}-01-01`, name: "n", nameEn: "n", kind: "regular", confirmed: true }],
+        : [{ date: `${y}-01-01`, name: "n", kind: "regular", confirmed: true }],
   });
   const outer = plainProvider("OUT", 2000, 2050, {
     holidaysInYear: (y: number) => (
@@ -1041,7 +1040,7 @@ test("提供元が中で使う別のカレンダーの invalid-provider-data は
       previousCalls++,
       y === 2029
         ? [{ date: "bad" }]
-        : [{ date: `${y}-01-01`, name: "n", nameEn: "n", kind: "regular", confirmed: true }]
+        : [{ date: `${y}-01-01`, name: "n", kind: "regular", confirmed: true }]
     ),
   });
   const own = createCalendar({ holidayProvider: previous });
@@ -1070,7 +1069,7 @@ test("提供元が最初の読み込みで文字にできない値（Object.crea
   for (const thrown of unshowableValues()) {
     const list = diagnoseCalendar({
       timeZone: "UTC",
-      holidayProvider: {
+      holidayProvider: testProvider({
         id: "THROWS",
         timeZone: "UTC",
         dataVersion: "1",
@@ -1078,7 +1077,7 @@ test("提供元が最初の読み込みで文字にできない値（Object.crea
         holidaysInYear: () => {
           throw thrown;
         },
-      },
+      }),
     });
     assert.deepEqual(
       list.map((d) => `${d.severity} ${d.code} ${d.path}`),
@@ -1088,7 +1087,7 @@ test("提供元が最初の読み込みで文字にできない値（Object.crea
   }
 });
 
-test("提供元が規則の診断の途中から文字にできない値を投げても、診断は投げずに invalid-provider-data を返し、値は型で書く（0.34.0。0.33.5 は例外が診断の外に出た）", () => {
+test("251 回目の呼び出しから文字にできない値を投げる提供元でも、診断は投げない（0.34.0。0.33.5 は例外が診断の外に出た）。0.36.0 から、1 回の診断は年ごとに 1 回だけ呼ぶので、その値に届かない", () => {
   for (const thrown of unshowableValues()) {
     let calls = 0;
     const list = diagnoseSchedule({
@@ -1096,27 +1095,22 @@ test("提供元が規則の診断の途中から文字にできない値を投�
       weekdayValues: ["a", "b", "b", "b", "b", "b", "a"],
       holidayPolicy: { value: "h" },
       recurringRules: [{ weekday: 3, value: "d", holidayOverlapPolicy: "after-holiday" }],
-      holidayProvider: {
+      holidayProvider: testProvider({
         id: "LATER",
         timeZone: "UTC",
         dataVersion: "1",
         supportedYears: { from: 1900, to: 2200 },
         holidaysInYear: (year: number) => {
-          // The data check reads fewer years than this, so the throw comes during the rule diagnostics
+          // Until 0.35.1 the data check read fewer years than this and the rule diagnostics read them again, so the
+          // throw came during the rule diagnostics (reported as invalid-provider-data, the value written by its type)
           if (++calls > 250) throw thrown;
-          return [
-            { date: `${year}-01-01`, name: "n", nameEn: "n", kind: "regular", confirmed: true },
-          ];
+          return [{ date: `${year}-01-01`, name: "n", kind: "regular", confirmed: true }];
         },
-      },
+      }),
     });
-    assert.ok(calls > 250);
-    assert.deepEqual(
-      list.map((d) => `${d.severity} ${d.code} ${d.path}: ${d.message}`),
-      [
-        "error invalid-provider-data holidayProvider: Holiday provider threw an object that cannot be shown",
-      ],
-    );
+    // The 145 years of the diagnostic range and the years next to it that the rules look at, once each
+    assert.ok(calls <= 150, String(calls));
+    assert.deepEqual(list, []);
   }
 });
 
@@ -1134,7 +1128,6 @@ test("祝日の names・key と names の中身を 1 回ずつ読み、確かめ
   const item = (year: number) => ({
     date: `${year}-01-01`,
     name: "n",
-    nameEn: "n",
     kind: "k",
     confirmed: true,
     get names() {
@@ -1146,14 +1139,16 @@ test("祝日の names・key と names の中身を 1 回ずつ読み、確かめ
   });
   const calendar = createCalendar({
     timeZone: "UTC",
-    holidayProvider: {
+    holidayProvider: testProvider({
       id: "CHANGING",
       timeZone: "UTC",
+      // names.en is a name in another language than the provider's
+      language: "ja",
       dataVersion: "1",
       supportedYears: { from: 2020, to: 2030 },
       // names may return a number: the provider breaks the contract on purpose
       holidaysInYear: (year: number) => [item(year)] as never,
-    },
+    }),
   });
   const [holiday] = calendar.holidaysInYear(2025);
   assert.deepEqual(

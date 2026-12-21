@@ -28,6 +28,62 @@
       "kind": "true -> false",
       "from": "true",
       "reason": "In basisFromPredicate, true only skips the validation of a date the function builds itself. With false, formatDate validates the date again with parseDate, which accepts every day from 1 to the length of the month, and the loop makes only those days (a year outside 1000-9999 is out-of-range either way: the year is checked before `exists` is read); both ways leave the same pair in the one-entry cache of parseDate. Input tried: the builds with true (0.34.1) and without the argument (0.34.0, which differs in src only by this argument, in businessDaysOfMonth and in basisFromPredicate, and by a message), isBusinessDay for the 3,287,182 days from 1000-01-01 to 9999-12-31 of a calendar with the Japanese provider, outOfRangePolicy \"ignore\", closedWeekdays [0, 6] and the rules businessDayOfMonth -1 and businessDayOfWeek 1 (weekStart 1): no result differs (9 days throw out-of-range in both). The change is kept for the time: for 3,650 days of a calendar with closedWeekdays [0, 6] and the rule businessDayOfMonth -1, the median of 31 alternating runs in one process was 2.78 ms without and 2.27 ms with true (the implementer's machine, Node.js 22.23.5)"
+    },
+    {
+      "file": "src/core/diagnose.ts",
+      "text": "for (const v of values) if (v > result) result = v;",
+      "kind": "> -> >=",
+      "from": " > ",
+      "reason": "In maxOf (0.36.0), >= also replaces the result with a value equal to it, which is the same number: the values are years and day numbers (integers, never -0 or NaN), so the largest value does not change. Input tried: the unit tests of maxOf in test/unit/core/diagnose-range.test.ts ([3, 9, 1], with start 10, the empty list, 200,000 values) and the lists with equal values [3, 9, 9, 1] and [2026, 2026]: with > and with >= the results are the same (9, 10, -Infinity, 199999, 9, 2026), and every check of scripts/mutate-changed.ts passes"
+    },
+    {
+      "file": "src/core/diagnose.ts",
+      "text": "for (const v of values) if (v < result) result = v;",
+      "kind": "< -> <=",
+      "from": " < ",
+      "reason": "In minOf (0.36.0), <= also replaces the result with a value equal to it, which is the same number: the values are years and day numbers (integers, never -0 or NaN), so the smallest value does not change. Input tried: the unit tests of minOf in test/unit/core/diagnose-range.test.ts ([3, 9, 1], with start 0, the empty list, 200,000 values) and the lists with equal values [3, 1, 1] and [2026, 2026]: with < and with <= the results are the same (1, 0, Infinity, 0, 1, 2026), and every check of scripts/mutate-changed.ts passes"
+    },
+    {
+      "file": "src/core/holiday-provider.ts",
+      "text": "const list = Object.freeze(read.sort((a, b) => (a.date < b.date ? -1 : 1)));",
+      "kind": "< -> <=",
+      "from": " < ",
+      "reason": "The comparison of createHolidayProvider's sort differs only for two holidays of the same date, and checkProviderHolidays (src/core/provider.ts) has already rejected a year with a duplicate date (invalid-provider-data), so the list sorted has distinct dates. Input tried: the 8 bundled providers for every supported year (test/holiday-provider.test.ts, the shape of the returned holidays) and a definition whose holidaysInYear returns the Japanese holidays of 2026 in reverse order: with < and with <= the lists are the same; a definition returning the same date twice is invalid-provider-data either way"
+    },
+    {
+      "file": "src/core/holiday-provider.ts",
+      "text": "const list = Object.freeze(read.sort((a, b) => (a.date < b.date ? -1 : 1)));",
+      "kind": "integer + 1",
+      "from": "1",
+      "reason": "Array.prototype.sort reads only the sign of the comparator, so -2 and 2 order the list as -1 and 1 do. Input tried: the 8 bundled providers for every supported year (test/holiday-provider.test.ts) and a definition whose holidaysInYear returns the Japanese holidays of 2026 in reverse order: with -1 : 1, -2 : 1 and -1 : 2 the lists are the same"
+    },
+    {
+      "file": "src/core/input.ts",
+      "text": "return found.length > 1",
+      "kind": "integer + 1",
+      "from": "1",
+      "reason": "Two candidates are valid only in an overlap (a local time that occurs twice), where the offset before the change is larger than the one after it, so the first candidate (wall - before) is the earlier instant and Math.min(found[0], found[1]) is found[0], which the branch for one or more candidates returns too. Input tried: the unit test \"a time that occurs twice gives the earlier instant\" (Europe/London 2026-10-25 01:30) and toInstant of 2026-10-25 01:30:10 (Europe/London) and 2026-11-01 01:30 (America/New_York): with > 1 and > 2 the instants are the same (the earlier one), and every check of scripts/mutate-changed.ts passes"
+    },
+    {
+      "file": "src/core/names.ts",
+      "text": "if (canonicalTags.size >= 1000) canonicalTags.clear();",
+      "kind": ">= -> >",
+      "from": " >= ",
+      "reason": "The set of tags known to be canonical (0.36.0) only saves the time of asking Intl again; the bound only limits its memory. Clearing it at 1,001 tags instead of 1,000 changes no result: a tag that is not in the set is checked with Intl. Input tried: the unit test \"the same results after more than 1,000 canonical tags (the kept tags are cleared)\" of test/unit/core/small.test.ts (1,100 tags en-x-t0 to en-x-t1099, then \"ja\", \"en-x-t0\" and \"JA\"): with >= and with > the results are the same (undefined, undefined, undefined and the message for \"JA\")"
+    },
+    {
+      "file": "src/core/names.ts",
+      "text": "if (canonicalTags.size >= 1000) canonicalTags.clear();",
+      "kind": "integer + 1",
+      "from": "1000",
+      "reason": "As for >= -> > on this line: the bound only limits the memory of the set of tags known to be canonical, and a tag that is not in the set is checked with Intl. Input tried: the same unit test (1,100 tags, then \"ja\", \"en-x-t0\" and \"JA\"): with 1000 and 1001 the results are the same"
+    },
+    {
+      "file": "src/core/names.ts",
+      "text": "canonicalTags.add(tag);",
+      "kind": "remove the statement",
+      "from": "canonicalTags.add(tag);",
+      "reason": "The set of tags known to be canonical (0.36.0) only saves time: without the add, every tag is checked with Intl, which gives the same result. The time is measured by scripts/bench.ts (the measurements of createCalendar with the Japanese provider; docs/development-log.md, 0.36.0), not by a test. Input tried: the unit tests of checkLanguageTag in test/unit/core/small.test.ts (canonical tags, tags in another form, \"x y\", 1,100 tags then \"ja\", \"en-x-t0\" and \"JA\"): with and without the add the results are the same, and every check of scripts/mutate-changed.ts passes"
     }
   ]
 }

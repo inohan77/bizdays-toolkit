@@ -12,23 +12,21 @@ import {
   compileRecurringRule,
   compileRecurringRules,
   createHolidayLookup,
-  hasJpProvider,
   callProvider,
   isProviderThrown,
+  createProviderReader,
   loadProviderYear,
   matchPattern,
   matchRecurring,
   mergeProviderYear,
   type ProviderMemo,
   RECURRING_RULE_KEYS,
-  rejectNational,
   requiredValue,
   unconfirmedHolidayError,
-  validateProvider,
-  type ProviderRecord,
   weekdayOfDate,
   type HolidaySource,
 } from "../../../src/core/schedule.ts";
+import { validateProvider, type ProviderRecord } from "../../../src/core/provider.ts";
 import type { Holiday, HolidayProvider } from "../../../src/core/types.ts";
 
 const day = toDayNumber;
@@ -38,9 +36,10 @@ const closed = () => ({ value: false });
 const holiday = (date: string, extra: Partial<Holiday<string>> = {}): Holiday<string> => ({
   date,
   name: `N ${date}`,
-  nameEn: `E ${date}`,
+  names: undefined,
   kind: "regular",
   confirmed: true,
+  key: undefined,
   ...extra,
 });
 /**
@@ -55,6 +54,7 @@ const provider = (
   const p = {
     id,
     timeZone: "UTC",
+    language: "en",
     supportedYears: { from: 2000, to: 2050 },
     dataVersion: "1",
     holidaysInYear: (year: number) =>
@@ -69,10 +69,10 @@ const provider = (
   return p;
 };
 /** Compiles one rule of a calendar (or of a schedule when it has `calendar`) */
-function rule(entry: Record<string, unknown>, jp = false) {
+function rule(entry: Record<string, unknown>) {
   const c = new IssueCollector();
   const context = "calendar" in entry ? "schedule" : "calendar";
-  const compiled = compileRecurringRule(c, "r", entry, closed, RECURRING_RULE_KEYS, context, jp);
+  const compiled = compileRecurringRule(c, "r", entry, closed, RECURRING_RULE_KEYS, context);
   assert.deepEqual(
     c.issues.filter((i) => i.severity === "error"),
     [],
@@ -102,7 +102,7 @@ function matches(
 const weekdaysBasis = basisFromPredicate((date) => ![0, 6].includes(weekdayOfDate(date)));
 
 describe("compileRecurringRules", () => {
-  const compile = (entries: unknown, jp?: boolean) => {
+  const compile = (entries: unknown) => {
     const c = new IssueCollector();
     const rules = compileRecurringRules(
       c,
@@ -111,7 +111,6 @@ describe("compileRecurringRules", () => {
       closed,
       RECURRING_RULE_KEYS,
       "calendar",
-      jp,
     );
     return { rules, issues: issues(c) };
   };
@@ -135,11 +134,10 @@ describe("compileRecurringRules", () => {
     // eslint-disable-next-line no-sparse-arrays
     assert.deepEqual(compile([, { weekday: 1 }]).issues, ["error invalid-option rules[0]"]);
   });
-  test("kinds national is an error only when the Japanese provider is used", () => {
+  test("kinds national is a kind like any other (no error)", () => {
     const entry = [{ holiday: true, kinds: ["national"] }];
     assert.deepEqual(compile(entry).issues, []);
     assert.deepEqual(compile(entry).rules[0]!.kinds, new Set(["national"]));
-    assert.deepEqual(compile(entry, true).issues, ["error invalid-option rules[0].kinds[0]"]);
   });
 });
 
@@ -440,142 +438,6 @@ describe("requiredValue", () => {
   });
 });
 
-describe("validateProvider", () => {
-  const good = () => ({
-    id: "X",
-    timeZone: "Asia/Tokyo",
-    supportedYears: { from: 1000, to: 9999 },
-    dataVersion: "",
-    holidaysInYear: () => [],
-  });
-  const check = (p: unknown) => {
-    const c = new IssueCollector();
-    const record = validateProvider(c, "hp", p);
-    return { ok: record !== undefined, issues: issues(c), record };
-  };
-  test("the record of a provider with every required member, with or without confirmedThrough", () => {
-    const p = { ...good(), timeZone: "asia/tokyo", confirmedThrough: 2027 };
-    const { ok, issues: found, record } = check(p);
-    assert.deepEqual([ok, found], [true, []]);
-    // The members read once; the time zone normalized; the provider itself kept
-    assert.deepEqual(record, {
-      provider: p,
-      id: "X",
-      timeZone: "Asia/Tokyo",
-      supportedYears: { from: 1000, to: 9999 },
-      confirmedThrough: 2027,
-      holidaysInYear: p.holidaysInYear,
-    });
-    assert.equal(record!.provider, p);
-    assert.ok(Object.isFrozen(record) && Object.isFrozen(record!.supportedYears));
-    assert.equal(check(good()).record!.confirmedThrough, undefined);
-    assert.equal(check({ ...good(), confirmedThrough: undefined }).ok, true);
-  });
-  test("each member is read once", () => {
-    const reads = new Map<string, number>();
-    const counted = new Proxy(good(), {
-      get(target, key, receiver) {
-        reads.set(String(key), (reads.get(String(key)) ?? 0) + 1);
-        return Reflect.get(target, key, receiver);
-      },
-    });
-    const years = new Proxy(
-      { from: 1000, to: 9999 },
-      {
-        get(target, key, receiver) {
-          reads.set(
-            `supportedYears.${String(key)}`,
-            (reads.get(`supportedYears.${String(key)}`) ?? 0) + 1,
-          );
-          return Reflect.get(target, key, receiver);
-        },
-      },
-    );
-    reads.clear();
-    assert.ok(check(new Proxy(counted, {})).ok);
-    assert.ok(
-      [...reads.values()].every((n) => n === 1),
-      JSON.stringify([...reads]),
-    );
-    reads.clear();
-    assert.ok(check({ ...good(), supportedYears: years }).ok);
-    assert.deepEqual([reads.get("supportedYears.from"), reads.get("supportedYears.to")], [1, 1]);
-  });
-  test("undefined and one invalid-provider error for anything else", () => {
-    const wrong: unknown[] = [
-      null,
-      "JP",
-      [],
-      { ...good(), id: "" },
-      { ...good(), id: 1 },
-      { ...good(), timeZone: 9 },
-      { ...good(), timeZone: "Not/AZone" },
-      { ...good(), supportedYears: null },
-      { ...good(), supportedYears: { from: 2000.5, to: 2010 } },
-      { ...good(), supportedYears: { from: 2000, to: "2010" } },
-      { ...good(), supportedYears: { from: 999, to: 2010 } },
-      { ...good(), supportedYears: { from: 2000, to: 10000 } },
-      { ...good(), supportedYears: { from: 2011, to: 2010 } },
-      { ...good(), dataVersion: 1 },
-      { ...good(), confirmedThrough: "2027" },
-      { ...good(), confirmedThrough: 2027.5 },
-      { ...good(), holidaysInYear: [] },
-    ];
-    for (const p of wrong)
-      assert.deepEqual(
-        check(p),
-        { ok: false, issues: ["error invalid-provider hp"], record: undefined },
-        JSON.stringify(p),
-      );
-  });
-});
-
-describe("rejectNational", () => {
-  const report = (kinds: unknown) => {
-    const c = new IssueCollector();
-    rejectNational(c, "r.kinds", kinds);
-    return c.issues;
-  };
-  test("an invalid-option error for every national, at its index", () => {
-    assert.deepEqual(report(["national", "substitute", "national"]), [
-      {
-        severity: "error",
-        code: "invalid-option",
-        path: "r.kinds[0]",
-        message:
-          'the provider with ID "JP" has no holiday of kind "national" (its national holidays are "regular")',
-      },
-      {
-        severity: "error",
-        code: "invalid-option",
-        path: "r.kinds[2]",
-        message:
-          'the provider with ID "JP" has no holiday of kind "national" (its national holidays are "regular")',
-      },
-    ]);
-  });
-  test("nothing without national, and when kinds is not an array", () => {
-    assert.deepEqual(report(["regular"]), []);
-    assert.deepEqual(report("national"), []);
-    assert.deepEqual(report(undefined), []);
-  });
-});
-
-describe("hasJpProvider", () => {
-  const source = (...ids: string[]): HolidaySource<string> => ({
-    providers: ids.map((id) => provider(id, [])),
-    timeZone: "UTC",
-    outOfRangePolicy: "throw",
-    unconfirmedHolidayPolicy: "accept",
-  });
-  test("whether a provider whose ID is JP is used", () => {
-    assert.equal(hasJpProvider(source()), false);
-    assert.equal(hasJpProvider(source("UK", "FR")), false);
-    assert.equal(hasJpProvider(source("JP")), true);
-    assert.equal(hasJpProvider(source("JP", "UK")), true);
-  });
-});
-
 describe("compileHolidaySource", () => {
   const compile = (options: Record<string, unknown>) => {
     const c = new IssueCollector();
@@ -666,55 +528,27 @@ describe("compileHolidaySource", () => {
 
 describe("loadProviderYear", () => {
   const load = (list: unknown) =>
-    loadProviderYear(provider("X", [], { holidaysInYear: () => list }), 2026) as Holiday<string>[];
-  /** The problem returned for the list (fails when holidays are returned) */
-  const problem = (list: unknown) => {
-    const read = loadProviderYear(provider("X", [], { holidaysInYear: () => list }), 2026);
-    assert.ok(!Array.isArray(read), JSON.stringify(read));
-    return read;
-  };
-  /** The problem is returned, remembered (a decision from the data alone), with the message of the provider and year */
-  const bad = (list: unknown, message: RegExp = /./, remembered = true) => {
-    const found = problem(list);
-    assert.equal(found.remembered, remembered, found.message);
-    assert.match(found.message, /^Holiday provider X returned invalid data for 2026: /);
-    assert.match(found.message, message);
-  };
-  test("an item with a key not in the contract is a remembered problem (its value is not read)", () => {
-    const given = {
-      ...holiday("2026-11-23"),
-      get extra() {
-        return assert.fail("extra was read");
-      },
-    };
-    bad([given], /item 0 has an unknown key "extra"/);
-  });
-  test("a length that is not a non-negative integer, or above 366, is a remembered problem", () => {
-    const sized = (length: unknown) =>
-      new Proxy([], { get: (t, k, r) => (k === "length" ? length : Reflect.get(t, k, r)) });
-    for (const length of ["1", -1, 1.5])
-      bad(sized(length), /must return an array whose length is a non-negative integer/);
-    bad(sized(367), /at most 366 holidays \(got 367\)/);
-  });
-  test("new frozen holidays with only the contract's properties", () => {
-    const names = { ja: "N" };
-    const given = holiday("2026-11-23", { key: "labour-day", names });
-    const [h, plain] = load([given, holiday("2026-11-03", { confirmed: false })]);
-    assert.deepEqual(h, {
-      date: "2026-11-23",
-      name: "N 2026-11-23",
-      nameEn: "E 2026-11-23",
-      kind: "regular",
-      confirmed: true,
-      names: { ja: "N" },
-      key: "labour-day",
-    });
+    loadProviderYear(provider("X", [], { holidaysInYear: () => list }), 2026);
+  test("what checkProviderHolidays returns: new frozen holidays with the six properties as their own", () => {
+    const given = holiday("2026-11-23", { key: "labour-day", names: { ja: "N" } });
+    const [h] = load([given]) as Holiday<string>[];
+    assert.deepEqual(Reflect.ownKeys(h!), ["date", "name", "names", "kind", "confirmed", "key"]);
+    assert.deepEqual(h, given);
     assert.notEqual(h, given);
-    assert.notEqual(h!.names, names);
     assert.ok(Object.isFrozen(h) && Object.isFrozen(h!.names));
-    assert.deepEqual(Object.keys(plain!), ["date", "name", "nameEn", "kind", "confirmed"]);
-    assert.equal(plain!.confirmed, false);
     assert.deepEqual(load([]), []);
+  });
+  test("or the problem (with the provider's id and the year), not thrown", () => {
+    const found = load([{ ...holiday("2026-11-23"), extra: 1 }]);
+    assert.ok(!Array.isArray(found));
+    assert.deepEqual(found, {
+      message:
+        'Holiday provider X returned invalid data for 2026: item 0 has an unknown key "extra"',
+      remembered: true,
+    });
+    // names with the provider's language (en)
+    const twice = load([holiday("2026-11-23", { names: { en: "E" } })]);
+    assert.ok(!Array.isArray(twice) && /has the provider's language "en"/.test(twice.message));
   });
   test("the provider is called with the year", () => {
     const years: number[] = [];
@@ -729,39 +563,71 @@ describe("loadProviderYear", () => {
     );
     assert.deepEqual(years, [2031]);
   });
-  test("a problem when the result is not an array", () => {
-    for (const list of [undefined, null, {}, "x"]) bad(list);
+  test("noteThrown is called with what is thrown, before it is passed on", () => {
+    const own = new Error("own");
+    const noted: unknown[] = [];
+    assert.throws(
+      () =>
+        loadProviderYear(
+          provider("X", [], {
+            holidaysInYear: () => {
+              throw own;
+            },
+          }),
+          2026,
+          (error) => noted.push(error),
+        ),
+      (e) => e === own,
+    );
+    assert.deepEqual(noted, [own]);
   });
-  test("a problem when an item is not an object; a hole is an item", () => {
-    bad([null]);
-    bad(["2026-11-23"]);
-    // eslint-disable-next-line no-sparse-arrays
-    bad([holiday("2026-11-23"), ,], /item 1 is not an object/);
+});
+
+describe("createProviderReader", () => {
+  /** A provider whose calls are counted per year; it throws in 2027 and returns invalid data in 2028 */
+  const counted = () => {
+    const calls: number[] = [];
+    const thrown = new Error("2027");
+    const record = provider("X", [], {
+      holidaysInYear: (year: number) => {
+        calls.push(year);
+        if (year === 2027) throw thrown;
+        return year === 2028
+          ? [{ ...holiday("2028-01-01"), extra: 1 }]
+          : [holiday(`${year}-11-23`)];
+      },
+    });
+    return { calls, thrown, record };
+  };
+  test("calls a provider once per year and returns what it read again", () => {
+    const { calls, record } = counted();
+    const read = createProviderReader();
+    const first = read(record, 2026);
+    assert.equal(read(record, 2026), first);
+    assert.deepEqual(first, loadProviderYear(record, 2026));
+    assert.deepEqual(calls, [2026, 2026]);
   });
-  test("a problem for an invalid date and a date outside the year", () => {
-    bad([holiday("2026-02-30")]);
-    bad([{ ...holiday("2026-11-23"), date: 20261123 }]);
-    bad([holiday("2027-01-01")]);
+  test("what the provider threw is thrown again (the same value), and a problem is returned again, without calling it", () => {
+    const { calls, thrown, record } = counted();
+    const read = createProviderReader();
+    for (let i = 0; i < 2; i++)
+      assert.throws(
+        () => read(record, 2027),
+        (e) => e === thrown,
+      );
+    const problem = read(record, 2028);
+    assert.ok(!Array.isArray(problem));
+    assert.equal(read(record, 2028), problem);
+    assert.deepEqual(calls, [2027, 2028]);
   });
-  test("a problem for a repeated date", () => {
-    bad([holiday("2026-11-23"), holiday("2026-11-23")], /duplicate date 2026-11-23/);
-  });
-  test("a problem for a name, nameEn or kind that is not a string, and a confirmed that is not a boolean", () => {
-    for (const extra of [
-      { name: 1 },
-      { nameEn: undefined },
-      { kind: null },
-      { confirmed: "yes" },
-      { confirmed: undefined },
-    ])
-      bad([{ ...holiday("2026-11-23"), ...extra }], /must have/);
-  });
-  test("a problem for invalid names (not remembered: the check asks Intl) and an invalid key", () => {
-    bad([{ ...holiday("2026-11-23"), names: "N" }], /names/, false);
-    bad([{ ...holiday("2026-11-23"), names: { ja: 1 } }], /names/, false);
-    bad([{ ...holiday("2026-11-23"), names: { "not a tag": "n" } }], /names/, false);
-    bad([{ ...holiday("2026-11-23"), key: "Labour Day" }]);
-    bad([{ ...holiday("2026-11-23"), key: 1 }]);
+  test("each reader has its own memo, per provider", () => {
+    const a = counted();
+    const b = counted();
+    const read = createProviderReader();
+    read(a.record, 2026);
+    read(b.record, 2026);
+    createProviderReader()(a.record, 2026);
+    assert.deepEqual([a.calls, b.calls], [[2026, 2026], [2026]]);
   });
 });
 
@@ -807,6 +673,7 @@ describe("isProviderThrown", () => {
       }),
       thrownBy(() => [
         Object.defineProperty({}, "date", {
+          enumerable: true,
           get() {
             throw getter;
           },

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { createCalendar, createSchedule } from "../src/index.ts";
 import { diagnoseSchedule } from "../src/diagnose/index.ts";
 import { sg } from "../src/sg/index.ts";
+import { testProvider } from "./support/provider.ts";
 
 const isOutOfRange = (e: Error & { code?: string }) => e.code === "out-of-range";
 const last = sg.supportedYears.to;
@@ -21,13 +22,13 @@ test('outOfRangePolicy: "throw" なら、隣の日が対応年の外の祝前日
   assert.throws(() => make("throw").valueOn(`${last}-12-31`), isOutOfRange);
   assert.equal(make("ignore").valueOn(`${last}-12-31`), "9-18", "ignore では外は祝日なし");
   // A provider without holidays (supported from 2000). The day before 2000-01-01 is outside the supported years
-  const empty = {
+  const empty = testProvider({
     id: "XX",
     timeZone: "UTC",
     supportedYears: { from: 2000, to: 2100 },
     dataVersion: "test",
     holidaysInYear: () => [],
-  };
+  });
   const afterHoliday = createCalendar({
     holidayProvider: empty,
     closedRecurringRules: [{ dayAfterHoliday: true }],

@@ -10,8 +10,7 @@
  *   then each index is read once. Symbol.iterator, Symbol.species and the array's own methods are not used.
  */
 
-import type { KnownErrorCode } from "./errors.ts";
-import type { IssueCollector } from "./errors.ts";
+import { describeValue, type IssueCollector, type KnownErrorCode } from "./errors.ts";
 
 /**
  * The most elements of an array read at the boundary: the number of days from 1000-01-01 to 9999-12-31 (no list of
@@ -51,12 +50,31 @@ export function reportUnknownKeys(
       severity: "error",
       code,
       path: path ? `${path}.${key}` : key,
-      message: `${JSON.stringify(key)} is not a known key`,
+      message: `${describeValue(key)} is not a known key`,
       unknownKey: key,
       knownKeys: known,
     });
   }
   return found;
+}
+
+/**
+ * Reads the given keys of a data object (a holiday, the result of renameSubstitute): only its own enumerable keys,
+ * each once; an inherited or non-enumerable property is never read (decisions.md #24).
+ * @param value - The object given.
+ * @param keys - The keys, in the order they are read.
+ * @returns A record of the keys the object has with a value that is not undefined (a null-prototype object).
+ * @internal
+ */
+export function readOwnKeys(value: object, keys: readonly string[]): Read {
+  const own = Object.keys(value);
+  const out: Read = Object.create(null) as Read;
+  for (const key of keys) {
+    if (!own.includes(key)) continue;
+    const v = (value as Read)[key];
+    if (v !== undefined) out[key] = v;
+  }
+  return out;
 }
 
 /**

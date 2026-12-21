@@ -190,6 +190,13 @@
       "reason": "Adds the suggestion of a known key to an unknown key error (a misspelled option name); the promise checks build no misspelled names"
     },
     {
+      "function": "holidaysConfirmedThrough",
+      "first": "read: ProviderReader = source.read ?? loadProviderYear,",
+      "lines": 1,
+      "kind": "unreachable",
+      "reason": "The right side of ?? is the reader for a caller without one. Checked in the source of 0.36.0: the one call from outside the function is in reportNoMoreMatches, reached only through analyze and analyzeRules, which run calls with the compiled options whose source.read is createProviderReader() (guardBases keeps the source. decisions.md #24); the three calls inside the function (a provider, the calendar of a rule, a combined calendar) pass read. So within the diagnostics the left side is always used; the promise checks, which reach the as-of check (diagnoseSchedule with asOf), did not run the right side. It runs in the unit tests of test/unit/core/diagnose-ends.test.ts, which call it without a reader (holidaysConfirmedThrough(source(2027, undefined), null, 2027) is true)"
+    },
+    {
       "function": "returnsPrediction",
       "first": "} catch {",
       "lines": 3,

@@ -18,10 +18,6 @@
         "reason": "The closing brace of the branch body above."
       },
       {
-        "code": "...(h.key === undefined ? {} : { key: h.key }),",
-        "reason": "Only special holidays have no key, and no special holiday of the data falls on a Sunday (counted over 1955-2099: 0), so a holiday that gets a substitute holiday always has a key; the type allows a missing key"
-      },
-      {
         "code": "if (extra.some((e) => e.date === day)) continue;",
         "reason": "From 2007 no substitute holiday is followed by a national holiday (counted over 1955-2099: 0), so a day between two national holidays is never already a substitute holiday; before 2007 the line above handles it"
       }
@@ -96,7 +92,7 @@
         "reason": "parseDate throws only errors of this library (with a code), so only an error of the runtime (a stack overflow when the caller's stack is already deep) takes the throw, which passes it on unchanged (decisions.md #3). Checked by the unit test of isValidDate with the seeded set of 5,300 values of test/support/odd-values.ts (20 values that are not date strings, 280 date strings with wrong and edge years, months and days, 5,000 random strings): it returns a boolean for every one"
       }
     ],
-    "src/core/schedule.ts#validateProvider": [
+    "src/core/provider.ts#validateProvider": [
       {
         "code": "if (!isBizdaysError(error)) throw error;",
         "reason": "validateTimeZone throws only errors of this library (it turns the errors of Intl and Temporal into invalid-time-zone), so only an error of the runtime (a stack overflow when the caller's stack is already deep) takes the throw, which passes it on unchanged (decisions.md #3). Checked by the unit test of validateTimeZone with the seeded set of 5,300 values of test/support/odd-values.ts: it throws an error of this library for 5,297 and returns for 3"

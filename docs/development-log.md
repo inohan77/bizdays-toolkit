@@ -6,6 +6,32 @@
 
 ## [Unreleased]
 
+## [0.36.0]
+
+- 渡し方を、リポジトリの全体の ZIP から、実装者のコミットだけを収めた git の bundle に変えた（取り込みプロンプトの雛形も合わせて書き換えた）。取り込みは、bundle の土台が `main` の先頭であることを `git merge-base` で確かめてから当て、当てた後の木（`git write-tree`）が実装者の木と同じことを確かめる。ZIP が古い中身で上書きしないかを確かめていた累積の確かめ（197 個）と、変更の一覧の突き合わせをやめた。土台が `main` の先頭であることを git が確かめるので、巻き戻りが起きないため。RELEASING.md の納品の手順も、ZIP を bundle にした
+- 祝日の名前の表（`test/fixtures/holiday-names.json`）を 0.36.0 の形にした（`nameEn` を、主な言葉が英語でない提供元では `names.en` に移し、英語の提供元では消した）。中身は変えていない（新しい形から 0.35.1 の形に戻すと、元の表と同じになることを確かめた）。`test/holiday-names.test.ts` の読み替えをやめ、`name`・`names` をそのまま比べる
+- 祝日のデータの比べ（`scripts/data-compare.ts`・`scripts/bundled-providers.ts`）: 0.35.1 の形（`nameEn`）と 0.36.0 の形（`names.en` と提供元の `language`）のどちらの祝日も、英語の名前を同じ規則で取り出して比べる。0.35.1 と 0.36.0 の 8 つの提供元の全部の年（9,249 件）で差分がないことを確かめた
+- 入力の読み方（`test/support/input-forms.ts`）: 扱いに「省いたときと同じ」を足した。祝日と `createHolidayProvider` の定義の、継承・プロトタイプの getter・列挙できない項目が、項目を省いたときと同じ戻り値か、同じ code と文になることを表す。記録（`etc/input-forms.json`）は作り直し（決まりの表の行が変わり、合わない行は 0.35.1 と同じ 6）、段 `createHolidayProvider の定義` を足した
+- 名前の検査（`scripts/check-names.ts`）: 「`with…` は第 1 引数の要素の一覧を返す」の決まりで、要素の型が `…Input` のときは、それに対応する返す形の型を同じものと見る（`withSubstituteDays` は `HolidayInput` を受けて `Holiday` を返す）。用語集（`etc/naming.md`）に `language`・`definition`・`created` を足し、`en` を外し、`holiday` の項目の型に `HolidayInput` を足した
+- サイズの上限を下げる決まりを足した。測った値が上限の 90% を下回ったら、上げるときと同じ式の値に下げる（`scripts/check-size.ts` が、下げ忘れと、式の値と違う下げ方を失敗にする）。`./jp` の上限を 25,900 から 9,300 に下げた（0.36.0 で日本の 4 つの関数と既定のカレンダーを消して 9,082 バイトになったため）
+- サイズの上限: `.` を 23,600 → 24,000（測定 23,475）、`./uk` を 5,000 → 9,800（測定 9,533）、`./sg` を 3,600 → 8,400（測定 8,229）、`./fr` を 3,300 → 8,100（測定 7,848）、`./diagnose` を 39,000 → 40,100（測定 39,260）、`./provider` を 5,400 → 9,700（測定 9,419）にした（gzip × 1.02 を 100 に切り上げる決まり）。0.35.1 の測定（`.` 22,849、`./uk` 4,634、`./sg` 3,321、`./fr` 2,939、`./diagnose` 38,498、`./provider` 5,050）から増えた理由: 国の入口と `./provider` は、祝日の提供元を作る部品（`createHolidayProvider`）と、カレンダーと同じ祝日の確かめを読み込む（国の入口だけを読み込むときに増える。`.` と一緒に読み込むときは、README の値で 0.4〜0.5 KB の増え）。`.` と `./diagnose` は、利用者の文字列を逃がす部品と、診断が提供元の年を 1 回だけ読む部品が入る。ほかの入口は、上限の 90% を下回らない
+- README（英日）のサイズの値は `scripts/measure-bundle.ts`（esbuild 0.28.2）で測り直し、「測ったバージョン」を 0.36.0 にした（ルート 16.0 → 16.2 KB、日本 17.8 → 18.2 KB、英国 18.2 → 18.6 KB、フランス 16.9 → 17.3 KB、シンガポール 16.9 → 17.4 KB）
+- 性能: 0.35.1 と同じ機械で `scripts/bench.ts` を比べ、2 つの計測が 2 倍を超えたので直した。利用者の文字列を逃がす部品（`escapeText`）は、1 文字ごとに正規表現を 2 回当てていた（5,000 文字の未知のキーで 31 倍）。印字できる ASCII だけの文字列はそのまま返し、ほかは 1 回の置き換えにした（逃がす文字は同じ。すべての符号位置で前の書き方と比べた）。言語のタグの確かめ（`checkLanguageTag`）は、祝日ごとに `Intl.getCanonicalLocales` を呼んでいた（日本の提供元でカレンダーを作るたびに判定する計測で 2.3 倍）。正しいと分かったタグを覚える（タイムゾーンの名前と同じく 1,000 件で空にする）
+- 性能の退行: diagnoseCalendar（5,000 文字の未知のキー） は 2.5x まで受け入れる（利用者の文字列を文に入れる前に、逃がす文字があるかを 1 回走査する費用で、5,000 文字で約 1.7 µs かかる（0.36.0 の木で測った値）。誤りの文を作るときだけにかかり、文字の数に比例する）
+- 性能の退行: createCalendar と 3 回の判定（日本の提供元・要求ごとに作る） は 2.5x まで受け入れる（祝日の確かめが、祝日のすべてのキーと `names` を見る形になった費用で、1 回あたり数 µs かかる。部品で作った提供元の祝日を核がもう一度確かめる形を、次のマイナーバージョンで見直す）
+- サイズの検査（`scripts/check-size.ts`）: git の失敗を、前のバージョンのタグがないことにしない。git がない、リポジトリの外、タグがないときだけ比べを飛ばし（`no-release-tag`）、ほかの失敗（読めないリポジトリ、設定の誤り）は git の文を出して失敗にする。git は決まった環境（`scripts/git-work-tree.ts` の `gitEnv`）で動かす（`test/tools/size-git-errors.test.ts`。0.35.1 は、設定の壊れたリポジトリで黙って比べを飛ばした）
+- 記録の一覧の検査（`scripts/check-record-lists.ts`）と、生成器の特徴の記録（`scripts/record-generator-features.ts`）: git に渡す参照を `--end-of-options` の後に置き、git を決まった環境で動かす。生成器の特徴の記録は、git が並べたパスに `..` があれば止まる（`test/tools/git-ref-options.test.ts`）
+- リリースのワークフロー（`release.yml`）: タグを付けたコミットが `main` から届くことを確かめる（`git merge-base --is-ancestor`）。CHANGELOG の見出しを探す正規表現で、バージョンの `.` を逃がす
+- 比べと測りの道具（`bench`・`data-compare`・`result-compare`・`check-scaling`）の引数を、1 つの部品（`scripts/cli-parts.ts`）で読む。知らない引数・値のない引数・2 回書いた引数は、終了コード 2 で止まる。`result-compare` の長い一覧は、切った件数を書く（`test/tools/cli-parts.test.ts`）
+- 文章の主張の検査（`scripts/check-claims.ts`）: 決まり h（旧名を受け付けると書いた文）が「受けます」「受ける」も見る。決まり i（リポジトリにない設計の文書）が、監査の報告の番号（`NV-1`）、開発の記録を計画のラベル（`T8-T15 of docs/development-log.md`）で引く文、設計の受け入れの条件の記号（AC と英字と数字の形）も見る。どれも `scripts/tool-selftest.ts` に誤りの注入を足した。テストの名前とコメントに残っていた計画のラベル（T3・T5〜T18 の一部、受け入れの条件の記号など）を外した
+- 変形しても結果が同じ（`test/metamorphic.test.ts`）: 関係 3・4・6・8 も、元の設定が作れずに比べなかった数を数えて出し、1 件でもあれば失敗にする（作れない設定を黙って飛ばしていた）
+- 大きな入力（`test/large-inputs.test.ts`）・提供元を呼ぶ回数（`test/provider-calls.test.ts`）・汚れた `Object.prototype`（`test/prototype-pollution.test.ts`）・利用者の文字列を文に入れる（`test/message-text.test.ts`）・誤りを記録した値を読まない（`test/stop-reading.test.ts`）のテストを足した（RELEASING.md の品質の確認の表）。どれも 0.35.1 の `src` で失敗することを確かめた
+- 文に入る利用者の文字列の検査（`test/message-sources.test.ts`）: 誤りと診断の文を作る所で、文の部分を TypeScript の構文の木と型で `src` の中の元までたどり、決まった文字列・数・決まった文字列だけの型・`escapeText`・`describeValue`・`didYouMean` のどれにも行き着かない所を失敗にする（許す所は、理由つきの一覧）。逃がす所を挙げて直す進め方では、取り込みの確かめで、逃がしていない所がまた見つかったため
+- 入力の形ごとの伸び方（`scripts/check-scaling.ts`）: 規則の多い数え方の基準のスケジュールの診断（既知の形。理由は道具の冒頭）と、共有のある数え方の基準の深さを 14 から 18 にしたときの比を足した
+- catch 節の記録（`etc/catch-kinds.json`）: 確かめの関数を `src/core/provider.ts` に移したので、3 つの catch の場所の行を書き換えた（数は 0.35.1 と同じ 27）
+- 変えた行の測り（`scripts/mutate-changed.ts --base v0.35.1`。416 か所）で、15 か所がどの検査でも見つからなかった。6 か所は、利用者に届く文がメッセージの全文の表（`test/fixtures/messages.json`）になかったもの（`createHolidayProvider` の定義の文、提供元の `language` の文、`withSubstituteDays` に渡す祝日の `name` と `kind` の文）で、表に 13 の例を足した（`names` が提供元の言語を持つときの文の例も足した）。9 か所は結果の変わらない変え方で、試した入力と結果を `etc/mutation-survivors.json` に 8 行で書いた（`maxOf`・`minOf` の比べ、`createHolidayProvider` の並べ替えの比べの関数、重なりの時刻の候補の数、正規と分かった言語タグの覚え）
+- 約束の網羅（`scripts/check-promise-coverage.ts`）で、このバージョンで `holidaysConfirmedThrough` に足した行（共有の入れ子を重ねて調べない・読み手を受け取る）のうち、約束の検査が通らない行が見つかった。同じカレンダーに再び出会う行は、約束の検査の基準のカレンダー（スケジュールから作るもの）に同じ規則を重ねて書き、届くようにした（営業日は変わらない）。読み手の既定値の右側は、診断がいつも読み手を渡すので届かず、`etc/promise-coverage.json` に unreachable として書いた
+
 ## [0.35.1]
 
 - 開発用のツールと CI の確かめる実行環境を更新: Node.js 26.15.0 → 26.15.1（2026-12-18 の公開。`ci.yml` の `check` の行列と Node.js を固定する各ジョブ、`release.yml`・`data-watch.yml`・`result-compare-wide.yml`。22.24.0 と 24.24.0 は各系列の最新のまま）、pnpm 12.29.0 → 12.30.1（2026-12-17 の公開。`setup-toolchain` の整合性の値 3 つは、取得した配布物から計算した値と `npm view <パッケージ>@12.30.1 dist.integrity` が一致した）、workerd 1.20261214.1 → 1.20261217.1（2026-12-18 の公開。SHA-256 は公式のリリースの `workerd-linux-64.gz` から計算した）。Node.js と pnpm は公開から 48 時間以上たったもの

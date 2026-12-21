@@ -18,6 +18,7 @@ import {
   type KnownErrorCode,
 } from "./errors.ts";
 import { isOptionsObject } from "./options.ts";
+import { DEFAULT_SEARCH_DAY_LIMIT } from "./constants.ts";
 import {
   copyArray,
   notOptionsValue,
@@ -63,7 +64,6 @@ import {
   isWeekday,
   mapDays,
   RECURRING_RULE_KEYS,
-  hasJpProvider,
   type CompiledSchedule,
   type DayOfMonth,
   type EffectivePeriod,
@@ -538,7 +538,8 @@ export function compileCalendarOptions<Kind extends string>(
   if (holidayPolicy !== "closed" && holidayPolicy !== "open" && holidayPolicy !== "ignore") {
     c.error("invalid-option", "holidayPolicy", 'must be "closed", "open" or "ignore"');
   }
-  const searchDayLimit = o["searchDayLimit"] === undefined ? 3660 : o["searchDayLimit"];
+  const searchDayLimit =
+    o["searchDayLimit"] === undefined ? DEFAULT_SEARCH_DAY_LIMIT : o["searchDayLimit"];
   if (!Number.isInteger(searchDayLimit) || (searchDayLimit as number) < 1) {
     c.error("invalid-option", "searchDayLimit", "must be a positive integer");
   }
@@ -569,7 +570,6 @@ export function compileCalendarOptions<Kind extends string>(
     () => OPEN,
     RECURRING_RULE_KEYS,
     "calendar",
-    hasJpProvider(source),
   );
   const closedRecurringRules = compileRecurringRules<boolean>(
     c,
@@ -578,7 +578,6 @@ export function compileCalendarOptions<Kind extends string>(
     () => CLOSED,
     RECURRING_RULE_KEYS,
     "calendar",
-    hasJpProvider(source),
   );
 
   return {
@@ -592,7 +591,9 @@ export function compileCalendarOptions<Kind extends string>(
       // Recurring business days come first, so they take priority over recurring closed days
       recurring: [...openRecurringRules, ...closedRecurringRules],
     },
-    searchDayLimit: Number.isInteger(searchDayLimit) ? (searchDayLimit as number) : 3660,
+    searchDayLimit: Number.isInteger(searchDayLimit)
+      ? (searchDayLimit as number)
+      : DEFAULT_SEARCH_DAY_LIMIT,
   };
 }
 
@@ -1252,7 +1253,9 @@ export function checkCombineArguments<Kind extends string>(
   if (mode !== "all" && mode !== "any") {
     throw rangeError("invalid-option", 'open must be "all" or "any"');
   }
-  const searchDayLimit = (o["searchDayLimit"] === undefined ? 3660 : o["searchDayLimit"]) as number;
+  const searchDayLimit = (
+    o["searchDayLimit"] === undefined ? DEFAULT_SEARCH_DAY_LIMIT : o["searchDayLimit"]
+  ) as number;
   if (!Number.isInteger(searchDayLimit) || searchDayLimit < 1) {
     throw rangeError("invalid-option", "searchDayLimit must be a positive integer");
   }
@@ -1476,7 +1479,9 @@ export function createCalendarFromSchedule<Value, Kind extends string = string>(
     false,
     "invalid-option",
   );
-  const searchDayLimit = (o["searchDayLimit"] === undefined ? 3660 : o["searchDayLimit"]) as number;
+  const searchDayLimit = (
+    o["searchDayLimit"] === undefined ? DEFAULT_SEARCH_DAY_LIMIT : o["searchDayLimit"]
+  ) as number;
   if (!Number.isInteger(searchDayLimit) || searchDayLimit < 1) {
     throw rangeError("invalid-option", "searchDayLimit must be a positive integer");
   }

@@ -25,6 +25,7 @@ import {
   migrateCalendarOptions,
 } from "../../src/diagnose/index.ts";
 import {
+  createHolidayProvider,
   easterSunday,
   lengthOfMonth,
   nthWeekdayOfMonth,
@@ -34,6 +35,7 @@ import { jp } from "../../src/jp/index.ts";
 import { sg } from "../../src/sg/index.ts";
 import { alsaceMoselle, metropole } from "../../src/fr/index.ts";
 import { england, northernIreland, scotland, wales } from "../../src/uk/index.ts";
+import { testProvider } from "./provider.ts";
 
 type Obj = Record<string, unknown>;
 // The cases pass wrong values on purpose: the functions are called without the static types
@@ -75,13 +77,13 @@ const NEW_YORK = createCalendar({ timeZone: "America/New_York" });
 const CLOSED = { closedWeekdays: [0, 1, 2, 3, 4, 5, 6] };
 const ALL_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const custom = (over: Obj = {}): HolidayProvider<string> =>
-  ({
+  testProvider({
     id: "X",
     timeZone: "UTC",
     supportedYears: { from: 2000, to: 2050 },
     dataVersion: "1",
     holidaysInYear: (y: number) => [
-      { date: `${y}-01-01`, name: "N", nameEn: "N", kind: "regular", confirmed: y < 2030 },
+      { date: `${y}-01-01`, name: "N", kind: "regular", confirmed: y < 2030 },
     ],
     ...over,
   }) as never;
@@ -537,7 +539,7 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
       ),
   ],
   [
-    "never-matches: national without JP",
+    "never-matches: national",
     () =>
       cal(
         {
@@ -849,14 +851,14 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
   ["holidays-ignored (JP)", () => sch({ holidayProvider: jp }, "holidayPolicy")],
   ["holidays-ignored (UK)", () => sch({ holidayProvider: england }, "holidayPolicy")],
   [
-    "national with JP",
+    "never-matches: national with JP (0.36.0: no invalid-option)",
     () =>
       cal(
         {
-          holidayProvider: [jp, custom()],
+          holidayProvider: jp,
           closedRecurringRules: [{ holiday: true, kinds: ["national"] }],
         },
-        "closedRecurringRules[0].kinds[0]",
+        "closedRecurringRules[0]",
       ),
   ],
   ["unknown option with a suggestion", () => cal({ closedWeekday: [0] }, "closedWeekday")],
@@ -1000,9 +1002,7 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
     "names: not an object",
     () =>
       thrown(() =>
-        subst([
-          { date: "2026-01-01", name: "N", nameEn: "N", kind: "k", confirmed: true, names: 5 },
-        ] as never),
+        subst([{ date: "2026-01-01", name: "N", kind: "k", confirmed: true, names: 5 }] as never),
       ),
   ],
   [
@@ -1013,7 +1013,6 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
           {
             date: "2026-01-01",
             name: "N",
-            nameEn: "N",
             kind: "k",
             confirmed: true,
             names: { "x y": "n" },
@@ -1029,7 +1028,6 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
           {
             date: "2026-01-01",
             name: "N",
-            nameEn: "N",
             kind: "k",
             confirmed: true,
             names: { "1": "n" },
@@ -1045,7 +1043,6 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
           {
             date: "2026-01-01",
             name: "N",
-            nameEn: "N",
             kind: "k",
             confirmed: true,
             names: { CY: "n" },
@@ -1061,7 +1058,6 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
           {
             date: "2026-01-01",
             name: "N",
-            nameEn: "N",
             kind: "k",
             confirmed: true,
             names: { "ZH-hant": "n" },
@@ -1077,7 +1073,6 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
           {
             date: "2026-01-01",
             name: "N",
-            nameEn: "N",
             kind: "k",
             confirmed: true,
             names: { cy: "" },
@@ -1093,7 +1088,6 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
           {
             date: "2026-01-01",
             name: "N",
-            nameEn: "N",
             kind: "k",
             confirmed: true,
             names: { ja: 5 },
@@ -1636,6 +1630,26 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
     () => cal({ holidayProvider: custom({ timeZone: "Mars/Base" }) }, "holidayProvider"),
   ],
   [
+    "provider: language not a string",
+    () => cal({ holidayProvider: custom({ language: 5 }) }, "holidayProvider"),
+  ],
+  [
+    "provider: language not a language tag",
+    () => cal({ holidayProvider: custom({ language: "en_US" }) }, "holidayProvider"),
+  ],
+  [
+    "provider: language not a language tag (other)",
+    () => cal({ holidayProvider: custom({ language: "e" }) }, "holidayProvider"),
+  ],
+  [
+    "provider: language not canonical",
+    () => cal({ holidayProvider: custom({ language: "EN" }) }, "holidayProvider"),
+  ],
+  [
+    "provider: language not canonical (other)",
+    () => cal({ holidayProvider: custom({ language: "ja-jp" }) }, "holidayProvider"),
+  ],
+  [
     "provider: supportedYears",
     () =>
       cal(
@@ -1706,10 +1720,7 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
         createCalendar({
           holidayProvider: custom({
             holidaysInYear: (y: number) =>
-              [
-                { date: `${y}-01-01`, name: "N", nameEn: "N", kind: "k", confirmed: true },
-                null,
-              ] as never,
+              [{ date: `${y}-01-01`, name: "N", kind: "k", confirmed: true }, null] as never,
           }),
         }).isBusinessDay("2026-01-05"),
       ),
@@ -1721,7 +1732,7 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
         createCalendar({
           holidayProvider: custom({
             holidaysInYear: () =>
-              [{ date: "2026-02-30", name: "N", nameEn: "N", kind: "k", confirmed: true }] as never,
+              [{ date: "2026-02-30", name: "N", kind: "k", confirmed: true }] as never,
           }),
         }).isBusinessDay("2026-01-05"),
       ),
@@ -1733,7 +1744,7 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
         createCalendar({
           holidayProvider: custom({
             holidaysInYear: () =>
-              [{ date: "2027-01-01", name: "N", nameEn: "N", kind: "k", confirmed: true }] as never,
+              [{ date: "2027-01-01", name: "N", kind: "k", confirmed: true }] as never,
           }),
         }).isBusinessDay("2026-01-05"),
       ),
@@ -1746,21 +1757,21 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
           holidayProvider: custom({
             holidaysInYear: (y: number) =>
               [
-                { date: `${y}-01-01`, name: "N", nameEn: "N", kind: "k", confirmed: true },
-                { date: `${y}-01-01`, name: "M", nameEn: "M", kind: "k", confirmed: true },
+                { date: `${y}-01-01`, name: "N", kind: "k", confirmed: true },
+                { date: `${y}-01-01`, name: "M", kind: "k", confirmed: true },
               ] as never,
           }),
         }).isBusinessDay("2026-01-05"),
       ),
   ],
   [
-    "provider data: names",
+    "provider data: name and kind",
     () =>
       thrown(() =>
         createCalendar({
           holidayProvider: custom({
             holidaysInYear: (y: number) =>
-              [{ date: `${y}-01-01`, name: 5, nameEn: "N", kind: "k", confirmed: true }] as never,
+              [{ date: `${y}-01-01`, name: 5, kind: "k", confirmed: true }] as never,
           }),
         }).isBusinessDay("2026-01-05"),
       ),
@@ -1772,9 +1783,7 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
         createCalendar({
           holidayProvider: custom({
             holidaysInYear: (y: number) =>
-              [
-                { date: `${y}-01-01`, name: "N", nameEn: "N", kind: "k", confirmed: "yes" },
-              ] as never,
+              [{ date: `${y}-01-01`, name: "N", kind: "k", confirmed: "yes" }] as never,
           }),
         }).isBusinessDay("2026-01-05"),
       ),
@@ -1790,10 +1799,51 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
                 {
                   date: `${y}-01-01`,
                   name: "N",
-                  nameEn: "N",
                   kind: "k",
                   confirmed: true,
                   names: 5,
+                },
+              ] as never,
+          }),
+        }).isBusinessDay("2026-01-05"),
+      ),
+  ],
+  [
+    "provider data: names in the provider's language",
+    () =>
+      thrown(() =>
+        createCalendar({
+          holidayProvider: custom({
+            language: "en",
+            holidaysInYear: (y: number) =>
+              [
+                {
+                  date: `${y}-01-01`,
+                  name: "N",
+                  kind: "k",
+                  confirmed: true,
+                  names: { en: "M" },
+                },
+              ] as never,
+          }),
+        }).isBusinessDay("2026-01-05"),
+      ),
+  ],
+  [
+    "provider data: names in the provider's language (other)",
+    () =>
+      thrown(() =>
+        createCalendar({
+          holidayProvider: custom({
+            language: "ja",
+            holidaysInYear: (y: number) =>
+              [
+                {
+                  date: `${y}-01-01`,
+                  name: "N",
+                  kind: "k",
+                  confirmed: true,
+                  names: { ja: "M" },
                 },
               ] as never,
           }),
@@ -1811,7 +1861,6 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
                 {
                   date: `${y}-01-01`,
                   name: "N",
-                  nameEn: "N",
                   kind: "k",
                   confirmed: true,
                   key: "A B",
@@ -1910,7 +1959,6 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
                 : Array.from({ length: 40 }, (_, i) => ({
                     date: addDays("2026-05-01", i),
                     name: "G",
-                    nameEn: "G",
                     kind: "k",
                     confirmed: true,
                   })),
@@ -1934,7 +1982,6 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
                 : Array.from({ length: 35 }, (_, i) => ({
                     date: addDays("2027-03-01", i),
                     name: "G",
-                    nameEn: "G",
                     kind: "k",
                     confirmed: true,
                   })),
@@ -1957,7 +2004,7 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
                 ? []
                 : Array.from({ length: 365 }, (_, i) => addDays(`${y}-01-01`, i))
                     .filter((d) => d.startsWith(String(y)))
-                    .map((date) => ({ date, name: "G", nameEn: "G", kind: "k", confirmed: true })),
+                    .map((date) => ({ date, name: "G", kind: "k", confirmed: true })),
           }),
           closedWeekdays: [],
           closedRecurringRules: [
@@ -1981,28 +2028,21 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
     "checkHolidays: [1] not an object",
     () =>
       thrown(() =>
-        subst([
-          { date: "2026-01-01", name: "N", nameEn: "N", kind: "k", confirmed: true },
-          null,
-        ] as never),
+        subst([{ date: "2026-01-01", name: "N", kind: "k", confirmed: true }, null] as never),
       ),
   ],
   [
     "checkHolidays: invalid date",
     () =>
-      thrown(() =>
-        subst([
-          { date: "2026-02-30", name: "N", nameEn: "N", kind: "k", confirmed: true },
-        ] as never),
-      ),
+      thrown(() => subst([{ date: "2026-02-30", name: "N", kind: "k", confirmed: true }] as never)),
   ],
   [
     "checkHolidays: one year",
     () =>
       thrown(() =>
         subst([
-          { date: "2026-01-01", name: "N", nameEn: "N", kind: "k", confirmed: true },
-          { date: "2027-01-01", name: "N", nameEn: "N", kind: "k", confirmed: true },
+          { date: "2026-01-01", name: "N", kind: "k", confirmed: true },
+          { date: "2027-01-01", name: "N", kind: "k", confirmed: true },
         ] as never),
       ),
   ],
@@ -2011,8 +2051,23 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
     () =>
       thrown(() =>
         subst([
-          { date: "2026-01-01", name: "N", nameEn: "N", kind: "k", confirmed: true },
-          { date: "2026-01-01", name: "N", nameEn: "N", kind: "k", confirmed: true },
+          { date: "2026-01-01", name: "N", kind: "k", confirmed: true },
+          { date: "2026-01-01", name: "N", kind: "k", confirmed: true },
+        ] as never),
+      ),
+  ],
+  [
+    "checkHolidays: name not a string",
+    () =>
+      thrown(() => subst([{ date: "2026-01-01", name: 5, kind: "k", confirmed: true }] as never)),
+  ],
+  [
+    "checkHolidays: kind not a string",
+    () =>
+      thrown(() =>
+        subst([
+          { date: "2026-01-01", name: "N", kind: "k", confirmed: true },
+          { date: "2026-01-02", name: "M", kind: 5, confirmed: true },
         ] as never),
       ),
   ],
@@ -2020,23 +2075,19 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
     "checkHolidays: names",
     () =>
       thrown(() =>
-        subst([{ date: "2026-01-01", name: "N", nameEn: 5, kind: "k", confirmed: true }] as never),
+        subst([{ date: "2026-01-01", name: "N", kind: "k", confirmed: true, names: 5 }] as never),
       ),
   ],
   [
     "checkHolidays: confirmed",
     () =>
-      thrown(() =>
-        subst([{ date: "2026-01-01", name: "N", nameEn: "N", kind: "k", confirmed: 1 }] as never),
-      ),
+      thrown(() => subst([{ date: "2026-01-01", name: "N", kind: "k", confirmed: 1 }] as never)),
   ],
   [
     "checkHolidays: key",
     () =>
       thrown(() =>
-        subst([
-          { date: "2026-01-01", name: "N", nameEn: "N", kind: "k", confirmed: true, key: "A" },
-        ] as never),
+        subst([{ date: "2026-01-01", name: "N", kind: "k", confirmed: true, key: "A" }] as never),
       ),
   ],
   ["withSubstituteDays: options", () => thrown(() => withSubstituteDays([], 5 as never))],
@@ -2103,95 +2154,94 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
     "withSubstituteDays: renameSubstitute returns",
     () =>
       thrown(() =>
-        withSubstituteDays(
-          [{ date: "2026-01-04", name: "N", nameEn: "N", kind: "k", confirmed: true }],
-          { directions: { 0: "next" }, kind: "substitute", renameSubstitute: () => 5 } as never,
-        ),
+        withSubstituteDays([{ date: "2026-01-04", name: "N", kind: "k", confirmed: true }], {
+          directions: { 0: "next" },
+          kind: "substitute",
+          renameSubstitute: () => 5,
+        } as never),
       ),
   ],
   [
     "withSubstituteDays: renameSubstitute returns (other)",
     () =>
       thrown(() =>
-        withSubstituteDays(
-          [{ date: "2027-01-03", name: "N", nameEn: "N", kind: "k", confirmed: true }],
-          {
-            directions: { 0: "next" },
-            kind: "substitute",
-            renameSubstitute: () => ({ name: "x" }),
-          } as never,
-        ),
+        withSubstituteDays([{ date: "2027-01-03", name: "N", kind: "k", confirmed: true }], {
+          directions: { 0: "next" },
+          kind: "substitute",
+          renameSubstitute: () => ({ name: "x", names: { "not a tag": "y" } }),
+        } as never),
       ),
   ],
   [
     "withSubstituteDays: renameSubstitute returns (an array)",
     () =>
       thrown(() =>
-        withSubstituteDays(
-          [{ date: "2027-01-03", name: "N", nameEn: "N", kind: "k", confirmed: true }],
-          {
-            directions: { 0: "next" },
-            kind: "substitute",
-            renameSubstitute: () => ["x"],
-          } as never,
-        ),
+        withSubstituteDays([{ date: "2027-01-03", name: "N", kind: "k", confirmed: true }], {
+          directions: { 0: "next" },
+          kind: "substitute",
+          renameSubstitute: () => ["x"],
+        } as never),
       ),
   ],
   [
     "withSubstituteDays: renameSubstitute returns (a wrong name)",
     () =>
       thrown(() =>
-        withSubstituteDays(
-          [{ date: "2027-01-03", name: "N", nameEn: "N", kind: "k", confirmed: true }],
-          {
-            directions: { 0: "next" },
-            kind: "substitute",
-            renameSubstitute: () => ({ name: 1, nameEn: "x" }),
-          } as never,
-        ),
+        withSubstituteDays([{ date: "2027-01-03", name: "N", kind: "k", confirmed: true }], {
+          directions: { 0: "next" },
+          kind: "substitute",
+          renameSubstitute: () => ({ name: 1 }),
+        } as never),
       ),
   ],
   [
     "withSubstituteDays: renameSubstitute returns (an unknown key)",
     () =>
       thrown(() =>
-        withSubstituteDays(
-          [{ date: "2027-01-03", name: "N", nameEn: "N", kind: "k", confirmed: true }],
-          {
-            directions: { 0: "next" },
-            kind: "substitute",
-            renameSubstitute: () => ({ name: "x", nameEn: "x", note: "y" }),
-          } as never,
-        ),
+        withSubstituteDays([{ date: "2027-01-03", name: "N", kind: "k", confirmed: true }], {
+          directions: { 0: "next" },
+          kind: "substitute",
+          renameSubstitute: () => ({ name: "x", note: "y" }),
+        } as never),
       ),
   ],
   [
-    "withSubstituteDays: renameSubstitute returns (a wrong nameEn)",
+    "withSubstituteDays: renameSubstitute returns (a wrong names)",
     () =>
       thrown(() =>
-        withSubstituteDays(
-          [{ date: "2027-01-03", name: "N", nameEn: "N", kind: "k", confirmed: true }],
-          {
-            directions: { 0: "next" },
-            kind: "substitute",
-            renameSubstitute: () => ({ nameEn: 1, name: "x" }),
-          } as never,
-        ),
+        withSubstituteDays([{ date: "2027-01-03", name: "N", kind: "k", confirmed: true }], {
+          directions: { 0: "next" },
+          kind: "substitute",
+          renameSubstitute: () => ({ name: "x", names: 1 }),
+        } as never),
       ),
   ],
   [
     "withSubstituteDays: renameSubstitute returns (no name)",
     () =>
       thrown(() =>
-        withSubstituteDays(
-          [{ date: "2027-01-03", name: "N", nameEn: "N", kind: "k", confirmed: true }],
-          {
-            directions: { 0: "next" },
-            kind: "substitute",
-            renameSubstitute: () => ({ nameEn: "x" }),
-          } as never,
-        ),
+        withSubstituteDays([{ date: "2027-01-03", name: "N", kind: "k", confirmed: true }], {
+          directions: { 0: "next" },
+          kind: "substitute",
+          renameSubstitute: () => ({ names: { en: "x" } }),
+        } as never),
       ),
+  ],
+  [
+    "createHolidayProvider: definition not an object (5)",
+    () => thrown(() => createHolidayProvider(5 as never)),
+  ],
+  [
+    "createHolidayProvider: definition not an object (array)",
+    () => thrown(() => createHolidayProvider([] as never)),
+  ],
+  [
+    "createHolidayProvider: unknown key (nameEn)",
+    () => thrown(() => createHolidayProvider({ id: "X", nameEn: "x" } as never)),
+  ],
+  [
+    "createHolidayProvider: unknown key (note)",
+    () => thrown(() => createHolidayProvider({ id: "X", note: "x" } as never)),
   ],
   [
     "jp.holidaysInYear: year not an integer",
@@ -2376,7 +2426,6 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
               {
                 date: `${y}-01-01`,
                 name: "N",
-                nameEn: "N",
                 kind: "regular",
                 confirmed: true,
                 kye: "x",
@@ -2397,7 +2446,6 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
               {
                 date: `${y}-01-01`,
                 name: "N",
-                nameEn: "N",
                 kind: "regular",
                 confirmed: true,
                 note: 1,
@@ -2441,7 +2489,6 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
             {
               date: "2026-01-04",
               name: "N",
-              nameEn: "N",
               kind: "k",
               confirmed: true,
               kye: "a",
@@ -2460,7 +2507,6 @@ export const MESSAGE_CASES: readonly (readonly [string, () => string])[] = [
             {
               date: "2026-01-04",
               name: "N",
-              nameEn: "N",
               kind: "k",
               confirmed: true,
               note: 1,

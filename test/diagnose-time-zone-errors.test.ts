@@ -1,5 +1,5 @@
 /**
- * time-zone-conflict in the diagnostics of options with errors (decisions.md #30; T16 of docs/development-log.md, 0.32.10): a rule
+ * time-zone-conflict in the diagnostics of options with errors (decisions.md #30; docs/development-log.md, 0.32.10): a rule
  * with an error gets no time-zone-conflict, and an error elsewhere does not hide the time-zone-conflict of a rule
  * without an error.
  */
@@ -21,7 +21,7 @@ const schedule = (...recurringRules: Record<string, unknown>[]) => ({
   recurringRules,
 });
 
-test("T16: 誤りのある規則には time-zone-conflict を出さない（第 n 営業日の規則のどの誤りでも）", () => {
+test("誤りのある規則には time-zone-conflict を出さない（第 n 営業日の規則のどの誤りでも）", () => {
   const counting = { businessDayOfMonth: 1, calendar: TOKYO, value: "x" };
   const errors: [Record<string, unknown>, string][] = [
     [{ holidayOverlapPolicy: "after-holiday" }, "recurringRules[0].holidayOverlapPolicy"],
@@ -45,7 +45,7 @@ test("T16: 誤りのある規則には time-zone-conflict を出さない（第 
   ]);
 });
 
-test("T16: ほかの場所に誤りがあっても、誤りのない規則の time-zone-conflict は出す（timeZone の誤りのときだけ出さない）", () => {
+test("ほかの場所に誤りがあっても、誤りのない規則の time-zone-conflict は出す（timeZone の誤りのときだけ出さない）", () => {
   const good = { businessDayOfMonth: 1, calendar: TOKYO, value: "x" };
   const bad = { dayOfMonth: 40, value: "y" };
   const list = codes(schedule(bad, good));

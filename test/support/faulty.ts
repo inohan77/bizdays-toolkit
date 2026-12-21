@@ -2,7 +2,7 @@
 // provider with few supported years (test/support/provider.ts) and, in a given year only, throw, return wrong
 // data or make the holidays unconfirmed. The supported years are 2025-2027, so that checks over all days stay
 // fast.
-import type { Holiday, HolidayProvider } from "../../src/index.ts";
+import type { Holiday, HolidayInput, HolidayProvider } from "../../src/index.ts";
 import { SHORT_PROVIDER } from "./provider.ts";
 
 type Provider = HolidayProvider<string>;
@@ -18,10 +18,14 @@ const wrap = (
   ...extra,
 });
 
-/** Throws (a RangeError) when the year `year` is looked up */
-export function throwingInYear(year: number): Provider {
+/** Throws (a RangeError; with `code`, the error gets the code) when the year `year` is looked up */
+export function throwingInYear(year: number, code?: string): Provider {
   return wrap(`THROW-${year}`, (y) => {
-    if (y === year) throw new RangeError(`injected failure for ${y}`);
+    if (y === year) {
+      const error = new RangeError(`injected failure for ${y}`) as RangeError & { code?: string };
+      if (code !== undefined) error.code = code;
+      throw error;
+    }
     return base.holidaysInYear(y);
   });
 }
@@ -40,17 +44,16 @@ export function invalidDataInYear(year: number, kind: InvalidData): Provider {
     if (kind === "format")
       return [
         ...list,
-        { date: `${y}/07/01`, name: "x", nameEn: "x", kind: "regular", key: "x", confirmed: true },
+        { date: `${y}/07/01`, name: "x", kind: "regular", key: "x", confirmed: true },
       ];
     if (kind === "duplicate") return [...list, list[0]!];
     if (kind === "hole") {
       // Leaves one hole before the correct entries (map and forEach skip holes: does the validation miss the
       // hole? The entries after the hole are correct, so skipping the hole would hide the mistake)
-      const holed: Holiday<string>[] = [...list];
+      const holed: HolidayInput<string>[] = [...list];
       holed[holed.length + 1] = {
         date: `${y}-12-30`,
         name: "x",
-        nameEn: "x",
         kind: "regular",
         key: "x",
         confirmed: true,
@@ -76,9 +79,9 @@ export function unconfirmedInYear(year: number): Provider {
 /**
  * Per year, returns correct data up to the `calls`-th call and throws afterwards (with `year`, in that year
  * only; with `code`, the error gets the code). A provider outside the provider contract (the same result for
- * the same year): it passes the first check of the diagnostics (which looks up every supported year once) and
- * throws during the diagnostics between rules. Used by the test that the catch clauses of the diagnostics are
- * reached (test/catch-paths.test.ts)
+ * the same year). Until 0.35.1 it passed the first check of the diagnostics and threw during the diagnostics
+ * between rules; since 0.36.0 one diagnosis reads each year once, so it throws only in a later diagnosis or
+ * evaluation (test/catch-paths.test.ts)
  */
 export function throwingAfter(
   calls: number,

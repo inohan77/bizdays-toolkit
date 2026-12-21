@@ -193,10 +193,10 @@ test("誤った引数: 数を受ける引数に数の文字列を渡すと、メ
 });
 
 test("誤った引数: holidaysInYear の整数でない年は、どの経路でも invalid-argument（範囲の外の整数は out-of-range）", () => {
-  // Provider objects, the functions of bizdays-toolkit/jp and all methods of calendars and schedules (see
+  // Provider objects (made by createHolidayProvider) and all methods of calendars and schedules (see
   // KnownErrorCode)
   const all = targets().filter(([, n]) => n === "holidaysInYear");
-  assert.ok(all.length >= 9, all.map(([label]) => label).join(", "));
+  assert.ok(all.length >= 8, all.map(([label]) => label).join(", "));
   for (const [label, , f] of all) {
     for (const year of ["2026", 2026.5, NaN, Infinity, null]) {
       assert.throws(

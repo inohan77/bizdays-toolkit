@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
   describeValue,
+  escapeText,
   internalError,
   InternalError,
   isBizdaysError,
@@ -13,7 +14,7 @@ import {
   withCode,
   type InternalErrorName,
 } from "../../../src/core/errors.ts";
-import { copyNames, readNames } from "../../../src/core/names.ts";
+import { checkLanguageTag, copyNames, isPlainObject, readNames } from "../../../src/core/names.ts";
 import { isOptionsObject } from "../../../src/core/options.ts";
 
 describe("copyNames", () => {
@@ -152,6 +153,49 @@ describe("internalError", () => {
   });
 });
 
+describe("isPlainObject", () => {
+  test("true for an object whose prototype is null, or whose prototype's prototype is null", () => {
+    assert.equal(isPlainObject({}), true);
+    assert.equal(isPlainObject(Object.create(null)), true);
+    // An object from another realm: its prototype's prototype is null too
+    assert.equal(isPlainObject(Object.create(Object.create(null))), true);
+  });
+  test("false for arrays, primitives, null and objects of a class or with an inherited parent", () => {
+    class Box {}
+    for (const value of [
+      [],
+      null,
+      undefined,
+      "x",
+      1,
+      () => 0,
+      new Box(),
+      new Date(0),
+      Object.create({}),
+    ])
+      assert.equal(isPlainObject(value), false);
+  });
+});
+
+describe("checkLanguageTag", () => {
+  test("undefined for a BCP 47 language tag in canonical form", () => {
+    for (const tag of ["ja", "en", "cy", "zh-Hant", "en-GB"])
+      assert.equal(checkLanguageTag(tag), undefined);
+  });
+  test("the reason for a tag that is not canonical or not a tag", () => {
+    assert.equal(checkLanguageTag("JA"), '"JA" must be written in canonical form "ja"');
+    assert.equal(checkLanguageTag("not a tag"), '"not a tag" is not a BCP 47 language tag');
+    assert.equal(checkLanguageTag(""), '"" is not a BCP 47 language tag');
+  });
+  test("the same results after more than 1,000 canonical tags (the kept tags are cleared)", () => {
+    // Tags with a private-use part (en-x-...) are canonical in lower case; 1,100 of them pass the bound of the kept tags
+    for (let i = 0; i < 1100; i++) assert.equal(checkLanguageTag(`en-x-t${i}`), undefined);
+    assert.equal(checkLanguageTag("ja"), undefined);
+    assert.equal(checkLanguageTag("en-x-t0"), undefined);
+    assert.equal(checkLanguageTag("JA"), '"JA" must be written in canonical form "ja"');
+  });
+});
+
 describe("readNames", () => {
   test("the entries, read once; the reason of copyNames when invalid", () => {
     let reads = 0;
@@ -169,7 +213,29 @@ describe("readNames", () => {
   });
 });
 
+describe("escapeText", () => {
+  test("control characters, U+2028, U+2029, format characters and spaces other than U+0020 become \\uXXXX", () => {
+    assert.equal(escapeText("a\nb\tc\u0000\u007f\u009f"), "a\\u000ab\\u0009c\\u0000\\u007f\\u009f");
+    assert.equal(escapeText("\u2028\u2029"), "\\u2028\\u2029");
+    // Bidirectional controls, zero-width characters and the byte order mark (category Cf)
+    assert.equal(escapeText("\u202e\u200b\u2066\ufeff"), "\\u202e\\u200b\\u2066\\ufeff");
+    // Spaces other than U+0020 (category Zs)
+    assert.equal(escapeText("a b\u00a0c\u3000"), "a b\\u00a0c\\u3000");
+  });
+  test("other characters are kept; a character outside the BMP that is escaped becomes its two code units", () => {
+    assert.equal(escapeText('Japan 振替休日 "x" `y` 🎌'), 'Japan 振替休日 "x" `y` 🎌');
+    // U+E0001 LANGUAGE TAG is a format character outside the BMP
+    assert.equal(escapeText("\u{e0001}"), "\\udb40\\udc01");
+  });
+});
+
 describe("describeValue", () => {
+  test("the text goes through escapeText: a string, a symbol's description and a tag cannot break the message (0.36.0)", () => {
+    assert.equal(describeValue("a\u2028b"), '"a\\u2028b"');
+    assert.equal(describeValue(Symbol("a\nb")), "Symbol(a\\u000ab)");
+    assert.equal(describeValue({ [Symbol.toStringTag]: "x\u202ey" }), "[object x\\u202ey]");
+    assert.equal(describeValue({ k: "\u202e" }), '{"k":"\\u202e"}');
+  });
   test("numbers and symbols by String()", () => {
     assert.equal(describeValue(1.5), "1.5");
     assert.equal(describeValue(Number.NaN), "NaN");

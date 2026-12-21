@@ -37,6 +37,7 @@
     "govuk-watch": "0.17.0 で名前を変えた前のワークフローの名前（移行ガイドの記録）",
     "gregory": "Temporal の暦の名前（calendarId の値。対応しない暦の例）",
     "HolidayRule": "1.0.0 より前に削除した型の名前（移行ガイドの記録）",
+    "Holidays": "同梱の提供元の out-of-range のメッセージの文の語（変更の記録に文をそのまま書く所）",
     "HolidayValueRule": "0.35.0 で削除した API の名前（移行ガイドと決定の文書の、過去の名前を書く所）",
     "inohan77": "GitHub のリポジトリの持ち主の名前（API の URL の一部）",
     "instanceof": "JavaScript の instanceof 演算子",
@@ -62,6 +63,7 @@
     "providerIds": "退けた案の項目の名前（決定の理由に書く。実装にはない）",
     "RecurringValue": "0.35.0 で削除した API の名前（移行ガイドと決定の文書の、過去の名前を書く所）",
     "reject": "npm のステージの公開のコマンドの名前（npm stage reject）",
+    "requested": "同梱の提供元の out-of-range のメッセージの文の語（変更の記録に文をそのまま書く所）",
     "rulePath": "0.35.0 で削除した API の名前（移行ガイドと決定の文書の、過去の名前を書く所）",
     "ScheduleDay": "0.35.0 で削除した API の名前（移行ガイドと決定の文書の、過去の名前を書く所）",
     "ScheduleReason": "0.35.0 で削除した API の名前（移行ガイドと決定の文書の、過去の名前を書く所）",
@@ -78,6 +80,7 @@
     "unknown-option": "0.35.0 で削除した診断コード（決定の文書と移行ガイドの、過去の扱いを書く所）",
     "WORKDAY": "Excel の関数の名前（期日計算の慣習の説明）",
     "workflow_run_id": "GitHub の API の値の名前",
+    "write-tree": "git のコマンドの名前（git write-tree）",
     "YYYY-MM": "月の文字列の形の説明",
     "YYYY-MM-DDTHH": "日時の文字列の形の説明（YYYY-MM-DDTHH:mm）。名前ではない",
     "zh-Hant": "言語タグの例（BCP 47）"

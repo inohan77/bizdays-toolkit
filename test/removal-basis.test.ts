@@ -18,6 +18,7 @@ import { sg } from "../src/sg/index.ts";
 import { random } from "./support/catalog.ts";
 import { REMOVAL_FULL, removalChecked, removalSampleText } from "./support/removal-sample.ts";
 import { withoutStackTraces } from "./support/stack.ts";
+import { testProvider } from "./support/provider.ts";
 
 // When the inside of the basis calendar of an nth-business-day rule (effective periods, specific dates, cycles,
 // providers' supported years; combined ones, ones made from a schedule, nested ones, ones not made by a creating
@@ -85,22 +86,22 @@ function valuesOn(o: Options, days: readonly string[]): Map<string, string> {
  * Supported years from-to. January 1 is a holiday every year, January 2-3 until the year `last` (the holidays of
  * the basis's provider change by year: form E)
  */
-const changingProvider = (from: number, to: number, last: number): HolidayProvider => ({
-  id: `changing-${from}-${to}-${last}`,
-  timeZone: "UTC",
-  supportedYears: { from, to },
-  dataVersion: "1",
-  holidaysInYear: (year) =>
-    [1, 2, 3]
-      .filter((d) => d === 1 || year <= last)
-      .map((d) => ({
-        date: `${year}-01-0${d}`,
-        name: `H${d}`,
-        nameEn: `H${d}`,
-        kind: "regular",
-        confirmed: true,
-      })),
-});
+const changingProvider = (from: number, to: number, last: number): HolidayProvider =>
+  testProvider({
+    id: `changing-${from}-${to}-${last}`,
+    timeZone: "UTC",
+    supportedYears: { from, to },
+    dataVersion: "1",
+    holidaysInYear: (year) =>
+      [1, 2, 3]
+        .filter((d) => d === 1 || year <= last)
+        .map((d) => ({
+          date: `${year}-01-0${d}`,
+          name: `H${d}`,
+          kind: "regular",
+          confirmed: true,
+        })),
+  });
 
 test("取り除いて比べる（基準のカレンダー）: 乱数で作った基準のカレンダーを持つスケジュールでも、診断が出した項目をまとめて取り除いて、診断の範囲の 1 月と 9 月の値を返した日の結果が変わらない（種は固定）", () => {
   const next = random(20261119);

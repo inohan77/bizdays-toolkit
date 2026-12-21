@@ -15,7 +15,6 @@ import {
   dateOfDayNumber,
   dayNumberOf,
   inPeriod,
-  isObject,
   isValidMonthDay,
   isWeekday,
   weekdayOfDate,
@@ -91,18 +90,6 @@ describe("weekdayOfDate", () => {
     assert.equal(weekdayOfDate("2026-11-22"), 0);
     assert.equal(weekdayOfDate("2026-11-23"), 1);
     assert.equal(weekdayOfDate("1969-12-31"), 3);
-  });
-});
-
-describe("isObject", () => {
-  test("true for a non-null object that is not an array", () => {
-    assert.equal(isObject({}), true);
-    assert.equal(isObject(new Date(0)), true);
-    assert.equal(isObject(Object.create(null)), true);
-  });
-  test("false for null, arrays and primitives", () => {
-    for (const value of [null, undefined, [], "x", 1, true, () => 0])
-      assert.equal(isObject(value), false);
   });
 });
 

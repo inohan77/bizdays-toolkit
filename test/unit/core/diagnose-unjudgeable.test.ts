@@ -36,6 +36,7 @@ import {
   type CompiledSchedule,
 } from "../../../src/core/schedule.ts";
 import type { Holiday, HolidayProvider } from "../../../src/core/types.ts";
+import { testProvider } from "../../support/provider.ts";
 
 const day = dayNumberOf;
 const dates = (days: Iterable<number>): string[] =>
@@ -47,7 +48,8 @@ const OPEN_WEEK: Week = [false, true, true, true, true, true, false];
 const holiday = (date: string, extra: Partial<Holiday<string>> = {}): Holiday<string> => ({
   date,
   name: `N ${date}`,
-  nameEn: `E ${date}`,
+  names: undefined,
+  key: undefined,
   kind: "regular",
   confirmed: true,
   ...extra,
@@ -59,7 +61,7 @@ const provider = (
   list: readonly Holiday<string>[] = [],
   extra: Record<string, unknown> = {},
 ) =>
-  ({
+  testProvider({
     id,
     timeZone: "UTC",
     supportedYears: { from, to },
@@ -94,7 +96,6 @@ function calendarOf(
       () => ({ value: false }),
       RECURRING_RULE_KEYS,
       "calendar",
-      false,
     )!,
   );
   assert.deepEqual(issuesOf(c), []);
@@ -1014,7 +1015,6 @@ describe("resolverIn", () => {
       () => ({ value: false }),
       RECURRING_RULE_KEYS,
       "calendar",
-      false,
     )!;
     const own = calendarOf(
       { ...rules, dates: [{ date: "2040-06-15", value: false }] },

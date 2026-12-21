@@ -38,6 +38,7 @@ import {
   compileScheduleOptions,
   createResolver,
   dateOfDayNumber,
+  loadProviderYear,
   throwLostShift,
   weekdayOfDate,
   type CompiledSchedule,
@@ -51,6 +52,7 @@ import {
   holidayRun,
   issuesOf,
   provider,
+  recordOf,
   WEEK,
 } from "./diagnose-support.ts";
 
@@ -1488,6 +1490,57 @@ describe("run", () => {
   };
   const summary = (found: readonly { severity: string; code: string; path: string }[]) =>
     found.map((i) => `${i.severity} ${i.code} ${i.path}`);
+  /**
+   * The compiled options with rules that call `raise` from the `from`-th read of them on (a read is any get on the
+   * array of rules). run copies the options for the reader of the diagnosis (0.36.0), so a getter of `recurring`
+   * would be read once there: the throw is put in the array itself.
+   */
+  const withRulesThrowing = <T extends CompiledSchedule<unknown, string>>(
+    base: T,
+    raise: () => unknown,
+    from = 2,
+  ): T => {
+    let reads = 0;
+    const recurring = new Proxy(base.recurring as object, {
+      get: (target, key, receiver) => {
+        if (++reads >= from) raise();
+        return Reflect.get(target, key, receiver) as unknown;
+      },
+    }) as T["recurring"];
+    return { ...base, recurring };
+  };
+  /**
+   * Runs all diagnostics on schedule options whose rules throw `thrown` once the provider has been called (from the
+   * check of the provider data on), as the provider's code throws it (marked by loadProviderYear). Since 0.36.0 a
+   * diagnosis reads each year of a provider once (decisions.md #24), so a provider that throws only later in the
+   * same diagnosis cannot be written; this stands for a provider error met during the rule diagnostics.
+   */
+  const throwingDuringRules = (
+    options: Record<string, unknown>,
+    thrown: unknown,
+    asOf: string | null = null,
+  ) => {
+    let called = false;
+    const c = new IssueCollector();
+    const compiled = compileScheduleOptions<unknown, string>(c, {
+      ...options,
+      holidayProvider: provider("X", 2000, 2003, [], {
+        holidaysInYear: () => {
+          called = true;
+          return [];
+        },
+      }),
+    })!;
+    const failing = recordOf(
+      provider("X", 2000, 2003, [], {
+        holidaysInYear: () => {
+          throw thrown;
+        },
+      }),
+    );
+    const broken = withRulesThrowing(compiled, () => called && loadProviderYear(failing, 2000), 1);
+    return run(c, broken, false, asOf === null ? null : day(asOf));
+  };
   test("frozen diagnostics with only the public properties", () => {
     const found = diagnose({
       weekdayValues: WEEK,
@@ -1648,7 +1701,7 @@ describe("run", () => {
     );
     assert.ok(found.every((i) => !("unknownKey" in i) && !("knownKeys" in i)));
   });
-  test("kinds national with the Japanese provider is an invalid-option error, also with other providers", () => {
+  test("kinds national is a kind like any other, also with the provider whose ID is JP (never-matches when no holiday has it)", () => {
     const options = (holidayProvider: unknown) => ({
       holidayProvider,
       timeZone: "UTC",
@@ -1657,63 +1710,42 @@ describe("run", () => {
     });
     const jp = provider("JP", 2000, 2050, [holiday("2026-11-23")]);
     const other = provider("X", 2000, 2050, [holiday("2026-11-03", { kind: "national" })]);
-    for (const p of [[jp, other], jp])
-      assert.deepEqual(summary(diagnose(options(p))), [
-        "error invalid-option recurringRules[0].kinds[0]",
-      ]);
+    assert.deepEqual(summary(diagnose(options(jp))), ["warning never-matches recurringRules[0]"]);
+    assert.deepEqual(summary(diagnose(options([jp, other]))), []);
     assert.deepEqual(summary(diagnose(options(other))), []);
   });
   test("when a provider throws during the rule diagnostics, their issues are replaced by one error at holidayProvider", () => {
-    /** A provider that answers the first pass over its years and throws afterwards */
-    const failingLater = (thrown: unknown) => {
-      const seen = new Set<number>();
-      return provider("X", 2000, 2003, [], {
-        holidaysInYear: (year: number) => {
-          if (seen.has(year)) throw thrown;
-          seen.add(year);
-          return [];
-        },
-      });
-    };
-    const options = (thrown: unknown) => ({
-      holidayProvider: failingLater(thrown),
+    const options = {
       weekdayValues: WEEK,
       unconfirmedHolidayPolicy: "throw",
       recurringRules: [{ weekday: 1, value: "R", holidayOverlapPolicy: "after-holiday" }],
-    });
+    };
+    const diagnose = (thrown: unknown) => throwingDuringRules(options, thrown);
     // An out-of-range thrown by the provider's code is the provider's error (0.34.0)
-    const outOfRange = diagnose(options(rangeError("out-of-range", "late out of range")));
+    const outOfRange = diagnose(rangeError("out-of-range", "late out of range"));
     assert.deepEqual(
       outOfRange.map((i) => `${i.severity} ${i.code} ${i.path}: ${i.message}`),
       ["error invalid-provider-data holidayProvider: late out of range"],
     );
-    const other = diagnose(options(new TypeError("late failure")));
+    const other = diagnose(new TypeError("late failure"));
     assert.deepEqual(
       other.map((i) => `${i.severity} ${i.code} ${i.path}: ${i.message}`),
       ["error invalid-provider-data holidayProvider: late failure"],
     );
     for (const thrown of ["text", null])
       assert.deepEqual(
-        diagnose(options(thrown)).map((i) => `${i.code} ${i.path}: ${i.message}`),
+        diagnose(thrown).map((i) => `${i.code} ${i.path}: ${i.message}`),
         [`invalid-provider-data holidayProvider: Holiday provider threw ${String(thrown)}`],
       );
   });
   test("the issues recorded before the rule diagnostics are kept when a provider throws", () => {
-    const seen = new Set<number>();
-    const failing = provider("X", 2000, 2003, [], {
-      holidaysInYear: (year: number) => {
-        if (seen.has(year)) throw new TypeError("late failure");
-        seen.add(year);
-        return [];
-      },
-    });
-    const found = diagnose(
+    const found = throwingDuringRules(
       {
-        holidayProvider: failing,
         weekdayValues: WEEK,
         dates: [{ date: "2001-01-01", value: "D" }],
         recurringRules: [{ weekday: 1, value: "R", holidayOverlapPolicy: "after-holiday" }],
       },
+      new TypeError("late failure"),
       "2030-01-01",
     );
     assert.deepEqual(summary(found), [
@@ -1729,12 +1761,8 @@ describe("run", () => {
       weekdayValues: WEEK,
       holidayProvider: provider("X", 1955, 2099, []),
     })!;
-    let first = true;
-    const broken = Object.defineProperty({ ...base }, "recurring", {
-      get: () => {
-        if (first) return ((first = false), base.recurring);
-        throw rangeError("out-of-range", "raised for the test");
-      },
+    const broken = withRulesThrowing(base, () => {
+      throw rangeError("out-of-range", "raised for the test");
     });
     assert.deepEqual(
       run(c, broken, false, null).map((i) => `${i.severity} ${i.code} ${i.path}: ${i.message}`),
@@ -1744,12 +1772,8 @@ describe("run", () => {
   test("without a holiday provider, an error of this library raised inside the rule diagnostics is thrown as the internal error (a defect; not shown as an error of a provider. decisions.md #30)", () => {
     const c = new IssueCollector();
     const base = compileScheduleOptions<unknown, string>(c, { weekdayValues: WEEK })!;
-    let first = true;
-    const broken = Object.defineProperty({ ...base }, "recurring", {
-      get: () => {
-        if (first) return ((first = false), base.recurring);
-        throw rangeError("invalid-provider-data", "raised for the test");
-      },
+    const broken = withRulesThrowing(base, () => {
+      throw rangeError("invalid-provider-data", "raised for the test");
     });
     assert.throws(
       () => run(c, broken, false, null),
@@ -1761,12 +1785,14 @@ describe("run", () => {
           "bizdays-toolkit internal error: the rule diagnostics threw without a holiday provider: invalid-provider-data: raised for the test",
     );
     // A value that is not an object (taken as thrown by a provider, decisions.md #30) has no code
-    const throwsText = Object.defineProperty({ ...base }, "recurring", {
-      get: () => {
+    const throwsText = withRulesThrowing(
+      base,
+      () => {
         // eslint-disable-next-line no-throw-literal -- a value that is not an object, as a provider may throw
         throw "raised text";
       },
-    });
+      1,
+    );
     assert.throws(
       () => run(new IssueCollector(), throwsText, false, null),
       (error: unknown) =>
@@ -1798,12 +1824,8 @@ describe("run", () => {
     const c = new IssueCollector();
     const base = compileScheduleOptions<unknown, string>(c, { weekdayValues: WEEK })!;
     // The first read (before the diagnostics) succeeds, so the error is raised inside them
-    let first = true;
-    const broken = Object.defineProperty({ ...base }, "recurring", {
-      get: () => {
-        if (first) return ((first = false), base.recurring);
-        throw internalError("raised for the test");
-      },
+    const broken = withRulesThrowing(base, () => {
+      throw internalError("raised for the test");
     });
     assert.throws(() => run(c, broken, false, null), {
       name: "BizdaysInternalError",
@@ -1819,12 +1841,8 @@ describe("run", () => {
         ...(holidayProvider ? { holidayProvider, holidayPolicy: "ignore" } : {}),
         recurringRules: [{ weekday: 1, value: "R" }],
       })!;
-      let reads = 0;
-      const broken = Object.defineProperty({ ...base }, "recurring", {
-        get: () => {
-          if (++reads > 1) throw cause;
-          return base.recurring;
-        },
+      const broken = withRulesThrowing(base, () => {
+        throw cause;
       });
       assert.throws(
         () => run(new IssueCollector(), broken, false, null),

@@ -7,20 +7,27 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-/** The properties of a holiday used for comparison and verification (the provider contract. decisions.md #24, #25) */
+/**
+ * The properties of a holiday used for comparison and verification (the provider contract. decisions.md #24, #25).
+ * Both shapes are read: up to 0.35.x a holiday has `nameEn` (the English name); from 0.36.0 it has none, and the
+ * English name is `name` when the provider's `language` is "en", otherwise `names.en`
+ */
 export interface BundledHoliday {
   readonly date: string;
   readonly name: string;
-  readonly nameEn: string;
+  /** Up to 0.35.x only */
+  readonly nameEn?: string;
   readonly kind: string;
   readonly confirmed: boolean;
-  readonly key?: string;
-  readonly names?: Readonly<Record<string, string>>;
+  readonly key?: string | undefined;
+  readonly names?: Readonly<Record<string, string>> | undefined;
 }
 
 export interface BundledProvider {
   readonly id: string;
   readonly timeZone: string;
+  /** From 0.36.0 only: the language of `name` */
+  readonly language?: string;
   readonly supportedYears: { readonly from: number; readonly to: number };
   readonly confirmedThrough?: number;
   readonly dataVersion: string;

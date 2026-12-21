@@ -20,32 +20,31 @@ import {
 } from "../../../src/core/calendar.ts";
 import { weekdayOf } from "../../../src/core/date.ts";
 import { InternalError, IssueCollector } from "../../../src/core/errors.ts";
-import {
-  createHolidayLookup,
-  createSchedule,
-  validateProvider,
-} from "../../../src/core/schedule.ts";
-import type { Holiday, HolidayProvider } from "../../../src/core/types.ts";
+import { createHolidayLookup, createSchedule } from "../../../src/core/schedule.ts";
+import { validateProvider } from "../../../src/core/provider.ts";
+import type { Holiday, HolidayInput, HolidayProvider } from "../../../src/core/types.ts";
+import { testProvider } from "../../support/provider.ts";
 
 /** A provider of 2025-2027 whose only holidays are January 1 and, in 2026, November 3 */
-const provider: HolidayProvider = Object.freeze({
-  id: "T",
-  timeZone: "UTC",
-  supportedYears: Object.freeze({ from: 2025, to: 2027 }),
-  dataVersion: "1",
-  holidaysInYear: (year: number): readonly Holiday[] =>
-    Object.freeze(
-      [`${year}-01-01`, ...(year === 2026 ? ["2026-11-03"] : [])].map((date) =>
-        Object.freeze({
-          date,
-          name: `H ${date}`,
-          nameEn: `H ${date}`,
-          kind: "regular",
-          confirmed: true,
-        }),
+const provider: HolidayProvider = Object.freeze(
+  testProvider({
+    id: "T",
+    timeZone: "UTC",
+    supportedYears: Object.freeze({ from: 2025, to: 2027 }),
+    dataVersion: "1",
+    holidaysInYear: (year: number): readonly HolidayInput[] =>
+      Object.freeze(
+        [`${year}-01-01`, ...(year === 2026 ? ["2026-11-03"] : [])].map((date) =>
+          Object.freeze({
+            date,
+            name: `H ${date}`,
+            kind: "regular",
+            confirmed: true,
+          }),
+        ),
       ),
-    ),
-});
+  }),
+);
 const issues = (c: IssueCollector): string[] =>
   c.issues.map((i) => `${i.severity} ${i.code} ${i.path}`);
 const weekend = { closedWeekdays: [0, 6] } as const;
@@ -266,7 +265,6 @@ describe("dayInfoFromScheduleDay", () => {
     const holiday = {
       date: "2026-11-03",
       name: "H",
-      nameEn: "H",
       kind: "regular",
       confirmed: true,
     };
@@ -635,9 +633,10 @@ describe("mergeHolidayLists", () => {
   const h = (date: string, name: string): Holiday => ({
     date,
     name,
-    nameEn: name,
+    names: undefined,
     kind: "regular",
     confirmed: true,
+    key: undefined,
   });
   test("per date the holiday of the earliest list wins; the result is frozen and sorted by date", () => {
     const first = [h("2026-05-01", "a"), h("2026-01-01", "a")];
@@ -668,7 +667,7 @@ describe("combinedOpen", () => {
 });
 
 describe("combinedDayInfo", () => {
-  const holiday = { date: "2026-11-03", name: "H", nameEn: "H", kind: "regular", confirmed: true };
+  const holiday = { date: "2026-11-03", name: "H", kind: "regular", confirmed: true };
   const info = (open: boolean, reason: string, more: Record<string, unknown> = {}): DayInfo =>
     ({ date: "2026-11-03", weekday: 2, open, businessDay: open, reason, ...more }) as DayInfo;
   test("all: closed when one is closed; decided by the first closed calendar", () => {

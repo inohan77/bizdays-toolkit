@@ -5,6 +5,7 @@
  * consider business days (nth business day of a month, due dates) are methods of the business calendar.
  */
 
+import { MAX_YEAR, MIN_YEAR } from "./constants.ts";
 import { addDays, lengthOfMonth, formatDate, parseDate, type DateString } from "./date.ts";
 import { describeValue, rangeError } from "./errors.ts";
 
@@ -33,7 +34,7 @@ export function parseMonth(value: unknown): YearMonth {
   const m = typeof value === "string" ? MONTH_RE.exec(value) : null;
   const year = Number(m?.[1]);
   const month = Number(m?.[2]);
-  if (!m || year < 1000 || month < 1 || month > 12) {
+  if (!m || year < MIN_YEAR || month < 1 || month > 12) {
     throw rangeError("invalid-month", `Invalid month: ${describeValue(value)} (expected YYYY-MM)`);
   }
   return { year, month };
@@ -47,7 +48,7 @@ export function parseMonth(value: unknown): YearMonth {
  * @internal
  */
 export function formatMonth({ year, month }: YearMonth): MonthString {
-  if (year < 1000 || year > 9999) {
+  if (year < MIN_YEAR || year > MAX_YEAR) {
     throw rangeError("out-of-range", `Year out of range (1000-9999): ${year}`);
   }
   return `${year}-${String(month).padStart(2, "0")}`;

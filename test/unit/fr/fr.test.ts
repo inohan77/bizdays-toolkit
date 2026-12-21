@@ -32,13 +32,15 @@ describe("computeFrHolidays", () => {
     );
     assert.equal(local.length, mainland.length + 2);
   });
-  test("every holiday is frozen, of kind regular, confirmed, and has an English name and a key", () => {
+  test("every holiday is of kind regular, confirmed, and has an English name (names.en) and a key", () => {
     const holidays = computeFrHolidays("alsace-moselle", 2026);
-    assert.ok(holidays.every((h) => Object.isFrozen(h) && h.kind === "regular" && h.confirmed));
+    assert.ok(
+      holidays.every((h) => h.kind === "regular" && h.confirmed && h.names?.en !== undefined),
+    );
     assert.deepEqual(holidays[0], {
       date: "2026-01-01",
       name: "1er janvier",
-      nameEn: "New Year’s Day",
+      names: { en: "New Year’s Day" },
       kind: "regular",
       confirmed: true,
       key: "new-year",
@@ -73,39 +75,30 @@ describe("computeFrHolidays", () => {
       [["Ascension", "ascension"]],
     );
   });
-  test("invalid-argument when the year is not an integer", () => {
-    for (const year of ["2026", 2026.5, Number.NaN, null])
-      assert.throws(() => computeFrHolidays("metropole", year as never), {
-        name: "RangeError",
-        code: "invalid-argument",
-      });
-  });
-  test("out-of-range outside the supported years", () => {
-    assert.throws(() => computeFrHolidays("metropole", 1999), {
-      name: "RangeError",
-      code: "out-of-range",
-    });
-    assert.throws(() => computeFrHolidays("metropole", 2100), { code: "out-of-range" });
+  test("the first and last supported years (the year itself is checked by createHolidayProvider)", () => {
     assert.equal(computeFrHolidays("metropole", 2000).length, 11);
     assert.equal(computeFrHolidays("metropole", 2099).length, 11);
   });
 });
 
 describe("createFrProvider", () => {
-  test("a frozen provider of the zone in the time zone Europe/Paris", () => {
+  test("a frozen provider of the zone in the time zone Europe/Paris, language fr (made by createHolidayProvider)", () => {
     const provider = createFrProvider("FR-X", "alsace-moselle");
     assert.ok(Object.isFrozen(provider));
     assert.equal(provider.id, "FR-X");
     assert.equal(provider.timeZone, "Europe/Paris");
+    assert.equal(provider.language, "fr");
     assert.deepEqual(provider.supportedYears, { from: 2000, to: 2099 });
     assert.equal(typeof provider.dataVersion, "string");
-    assert.equal("confirmedThrough" in provider, false);
+    // Every member is the provider's own; confirmedThrough is undefined (every year is confirmed)
+    assert.ok(Object.hasOwn(provider, "confirmedThrough"));
+    assert.equal(provider.confirmedThrough, undefined);
     assert.deepEqual(provider.holidaysInYear(2026), computeFrHolidays("alsace-moselle", 2026));
   });
   test("each year is computed once: the same frozen array on every call", () => {
     const provider = createFrProvider("FR-X", "metropole");
     const first = provider.holidaysInYear(2026);
-    assert.ok(Object.isFrozen(first));
+    assert.ok(Object.isFrozen(first) && first.every((h) => Object.isFrozen(h)));
     assert.equal(provider.holidaysInYear(2026), first);
     assert.notEqual(provider.holidaysInYear(2027), first);
   });
@@ -115,6 +108,9 @@ describe("createFrProvider", () => {
       name: "RangeError",
       code: "invalid-argument",
     });
-    assert.throws(() => provider.holidaysInYear(1999), { code: "out-of-range" });
+    assert.throws(() => provider.holidaysInYear(1999), {
+      code: "out-of-range",
+      message: "Holidays for FR-X are supported for 2000-2099; requested 1999",
+    });
   });
 });

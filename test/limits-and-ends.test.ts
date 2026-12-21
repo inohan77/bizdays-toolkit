@@ -1,5 +1,5 @@
 /**
- * Limits and ends of the calculations (T8-T15, T17 and T18 of docs/development-log.md, 0.32.10): each test fixes a behaviour that
+ * Limits and ends of the calculations (docs/development-log.md, 0.32.10): each test fixes a behaviour that
  * a one-character change of src was found to change without any test failing in 0.32.9.
  */
 
@@ -15,6 +15,7 @@ import {
   type HolidayProvider,
 } from "../src/index.ts";
 import { easterSunday } from "../src/provider/index.ts";
+import { testProvider } from "./support/provider.ts";
 
 const DAY = 86_400_000;
 const addDays = (d: string, n: number): string =>
@@ -28,7 +29,7 @@ const codeOf = (f: () => unknown): string => {
   }
 };
 
-test("T8: nextClosedDay・previousClosedDay は 1 日ずつ探し、最初の営業日でない日を返す（平日が続く週の途中から）", () => {
+test("nextClosedDay・previousClosedDay は 1 日ずつ探し、最初の営業日でない日を返す（平日が続く週の途中から）", () => {
   const c = createCalendar({ closedWeekdays: [0, 6] });
   // 2026-11-23 is a Monday
   for (const [from, next] of [
@@ -49,7 +50,7 @@ test("T8: nextClosedDay・previousClosedDay は 1 日ずつ探し、最初の営
   assert.equal(withDate.previousClosedDay("2026-11-27"), "2026-11-25");
 });
 
-test("T9: modified の調整は、反対の向きの月の中で見つけた営業日も searchDayLimit 日目まで（それより遠ければ in its month の no-business-day）", () => {
+test("modified の調整は、反対の向きの月の中で見つけた営業日も searchDayLimit 日目まで（それより遠ければ in its month の no-business-day）", () => {
   const messageOf = (f: () => unknown): string => {
     try {
       return `value ${JSON.stringify(f())}`;
@@ -111,7 +112,7 @@ test("T9: modified の調整は、反対の向きの月の中で見つけた営�
   );
 });
 
-test("T10: 締めの期間が 1 日だけの月の closingPeriod は、その 1 日を返す", () => {
+test("締めの期間が 1 日だけの月の closingPeriod は、その 1 日を返す", () => {
   // The closing day 30 of November moves to 2026-12-29 (closed until 2026-12-28), that of December is 2026-12-30
   const c = createCalendar({
     closedWeekdays: [],
@@ -138,7 +139,7 @@ const openAfter = (days: number): CalendarOptions => ({
   openDates: [addDays("2026-01-01", days)],
 });
 
-test("T11: searchDayLimit は 1 を受け付け、0 は受け付けない（createCalendar・combineCalendars・createCalendarFromSchedule）", () => {
+test("searchDayLimit は 1 を受け付け、0 は受け付けない（createCalendar・combineCalendars・createCalendarFromSchedule）", () => {
   const base = createCalendar(openAfter(1));
   assert.equal(
     createCalendar({ ...openAfter(1), searchDayLimit: 1 }).nextBusinessDay("2026-01-01"),
@@ -187,7 +188,7 @@ test("T11: searchDayLimit は 1 を受け付け、0 は受け付けない（crea
     assert.equal(codeOf(make), "invalid-option");
 });
 
-test("T11: 3 つの作成関数の searchDayLimit の既定は 3,660 日（3,660 日先の営業日は見つかり、3,661 日先は no-business-day）", () => {
+test("3 つの作成関数の searchDayLimit の既定は 3,660 日（3,660 日先の営業日は見つかり、3,661 日先は no-business-day）", () => {
   const scheduleOpenAfter = (days: number) =>
     createSchedule({
       timeZone: "UTC",
@@ -226,7 +227,7 @@ test("T11: 3 つの作成関数の searchDayLimit の既定は 3,660 日（3,660
   }
 });
 
-test("T12: 年・月・日のオブジェクトの入力は、1000 年と 9999 年を受け付け、999 年と 10000 年は受け付けない", () => {
+test("年・月・日のオブジェクトの入力は、1000 年と 9999 年を受け付け、999 年と 10000 年は受け付けない", () => {
   const c = createCalendar({ closedWeekdays: [] });
   assert.equal(c.dayInfoOn({ year: 1000, month: 1, day: 1 }).date, "1000-01-01");
   assert.equal(c.dayInfoOn({ year: 9999, month: 12, day: 31 }).date, "9999-12-31");
@@ -237,7 +238,7 @@ test("T12: 年・月・日のオブジェクトの入力は、1000 年と 9999 �
     );
 });
 
-test("T13: 日時の文字列の小数の秒は 1〜9 桁を受け付け、10 桁は受け付けない。時刻は分に切り捨てる", () => {
+test("日時の文字列の小数の秒は 1〜9 桁を受け付け、10 桁は受け付けない。時刻は分に切り捨てる", () => {
   const c = createCalendar({ timeZone: "UTC", closedWeekdays: [0, 6] });
   // 2026-11-27 is a Friday
   for (const digits of [1, 3, 9]) {
@@ -273,7 +274,7 @@ const easterByEpact = (year: number): string => {
   return `${String(year).padStart(4, "0")}-0${month}-${String(day).padStart(2, "0")}`;
 };
 
-test("T14: easterSunday は、1000〜9999 年のすべての年で、エパクトから求めた日と同じ", () => {
+test("easterSunday は、1000〜9999 年のすべての年で、エパクトから求めた日と同じ", () => {
   const differ: string[] = [];
   for (let year = 1000; year <= 9999; year++)
     if (easterSunday(year) !== easterByEpact(year))
@@ -285,7 +286,7 @@ test("T14: easterSunday は、1000〜9999 年のすべての年で、エパク�
   assert.equal(easterSunday(2038), "2038-04-25");
 });
 
-test("T15: 毎年の月日は、どの月も、その月にない日を設定の作成で拒む（その月の最後の日は受け付ける）", () => {
+test("毎年の月日は、どの月も、その月にない日を設定の作成で拒む（その月の最後の日は受け付ける）", () => {
   const last = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   last.forEach((days, i) => {
     const mm = String(i + 1).padStart(2, "0");
@@ -302,9 +303,9 @@ test("T15: 毎年の月日は、どの月も、その月にない日を設定の
   });
 });
 
-test("T17: 対応年が 1000 年からの提供元で、1000-01-01 から始まる 32 日以上の祝日の連続の後の日は、届かない振替なら holiday-run-too-long", () => {
+test("対応年が 1000 年からの提供元で、1000-01-01 から始まる 32 日以上の祝日の連続の後の日は、届かない振替なら holiday-run-too-long", () => {
   // Holidays from 1000-01-01 to 1000-02-10 (41 days)
-  const provider: HolidayProvider<string> = {
+  const provider: HolidayProvider<string> = testProvider({
     id: "EARLY",
     timeZone: "UTC",
     supportedYears: { from: 1000, to: 1001 },
@@ -314,9 +315,9 @@ test("T17: 対応年が 1000 年からの提供元で、1000-01-01 から始ま�
         ? []
         : Array.from({ length: 41 }, (_, i) => {
             const date = addDays("2000-01-01", i).replace(/^2000/, "1000");
-            return { date, name: "H", nameEn: "H", kind: "regular", confirmed: true };
+            return { date, name: "H", kind: "regular", confirmed: true };
           }),
-  };
+  });
   const c = createCalendar({
     holidayProvider: provider,
     closedWeekdays: [],
@@ -333,7 +334,7 @@ test("T17: 対応年が 1000 年からの提供元で、1000-01-01 から始ま�
   );
 });
 
-test("T18: どの入口も、新しいプロセスで最初に読む日付が 2000-01-01 でも、結果が正しい", () => {
+test("どの入口も、新しいプロセスで最初に読む日付が 2000-01-01 でも、結果が正しい", () => {
   const src = (p: string): string => new URL(`../src/${p}`, import.meta.url).href;
   // The first call of each entry reads "2000-01-01" (a Saturday). The entries other than /provider read dates
   // when they are loaded, so the date read last is no longer the initial one when the call comes
@@ -341,13 +342,13 @@ test("T18: どの入口も、新しいプロセスで最初に読む日付が 20
     ["index.ts", `[m.addDays("2000-01-01", 1), m.weekdayOf("2000-01-01")]`, `["2000-01-02",6]`],
     [
       "provider/index.ts",
-      `m.withSubstituteDays([{ date: "2000-01-01", name: "N", nameEn: "N", kind: "k", confirmed: true }], { directions: { 6: "next" }, kind: "s" }).map((h) => h.date)`,
+      `m.withSubstituteDays([{ date: "2000-01-01", name: "N", kind: "k", confirmed: true }], { directions: { 6: "next" }, kind: "s" }).map((h) => h.date)`,
       `["2000-01-01","2000-01-02"]`,
     ],
     [
       "jp/index.ts",
-      `[m.holidayOn("2000-01-01")?.name, m.isHoliday("2000-01-03")]`,
-      `["元日",false]`,
+      `m.jp.holidaysInYear(2000).slice(0, 2).map((h) => [h.date, h.name])`,
+      `[["2000-01-01","元日"],["2000-01-10","成人の日"]]`,
     ],
     [
       "uk/index.ts",

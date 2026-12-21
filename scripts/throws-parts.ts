@@ -25,14 +25,12 @@ export const MODULES: Readonly<Record<string, string>> = {
 };
 
 /** The interfaces whose methods are read */
-export const INTERFACES = ["Calendar", "Schedule", "HolidayLookup", "HolidayProvider"] as const;
-
-/** The files whose object literals have the holidaysInYear of the providers of this library */
-export const PROVIDER_FILES = [
-  "src/jp/index.ts",
-  "src/uk/rules.ts",
-  "src/fr/rules.ts",
-  "src/sg/index.ts",
+export const INTERFACES = [
+  "Calendar",
+  "Schedule",
+  "HolidayLookup",
+  "HolidayProvider",
+  "CreatedHolidayProvider",
 ] as const;
 
 /**
@@ -164,26 +162,6 @@ export function readDocs(directory: string): Map<string, Doc> {
           out.set(name, docOf(member, sf, root));
       }
     }
-  }
-  for (const file of PROVIDER_FILES) {
-    const sf =
-      program.getSourceFile(`${root}/${file}`) ??
-      ts.createSourceFile(
-        file,
-        readFileSync(`${root}/${file}`, "utf8"),
-        ts.ScriptTarget.Latest,
-        true,
-      );
-    const visit = (node: ts.Node): void => {
-      if (
-        ts.isMethodDeclaration(node) &&
-        ts.isIdentifier(node.name) &&
-        node.name.text === "holidaysInYear"
-      )
-        out.set(`${file}#holidaysInYear`, docOf(node, sf, root));
-      ts.forEachChild(node, visit);
-    };
-    visit(sf);
   }
   return out;
 }

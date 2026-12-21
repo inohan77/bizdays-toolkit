@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  type Holiday,
   combineCalendars,
   createCalendar,
   createSchedule,
@@ -176,7 +177,6 @@ test("確かめた値を使う: 周期の規則の positions", () => {
 const plain = () => ({
   date: "2026-05-03",
   name: "憲法記念日",
-  nameEn: "Constitution Memorial Day",
   names: { "zh-Hant": "憲法紀念日" },
   kind: "regular",
   confirmed: true,
@@ -217,8 +217,8 @@ test("確かめた値を使う: withSubstituteDays に Proxy の配列（要素�
   }
 });
 
-test("確かめた値を使う: renameSubstitute が返した name・nameEn", () => {
-  for (const key of ["name", "nameEn"])
+test("確かめた値を使う: renameSubstitute が返した name・names", () => {
+  for (const key of ["name", "names"])
     for (const [name, later] of [...WRONG(), ["undefined", () => undefined]] as [
       string,
       () => unknown,
@@ -226,10 +226,10 @@ test("確かめた値を使う: renameSubstitute が返した name・nameEn", ()
       for (const k of KS) {
         const rename = () =>
           changeAfter(
-            { name: "振替休日", nameEn: "Substitute Holiday" },
+            { name: "振替休日" },
             key,
             k,
-            key === "name" ? "振替休日" : "Substitute Holiday",
+            key === "name" ? "振替休日" : { en: "Substitute Holiday" },
             later,
           );
         conversions = 0;
@@ -242,11 +242,15 @@ test("確かめた値を使う: renameSubstitute が返した name・nameEn", ()
           `renameSubstitute ${key} after ${k} read(s): ${name}: toString or valueOf was called`,
         );
         if (typeof result === "string") continue;
+        // names not returned are inherited from the holiday
         assert.deepEqual(
-          (result as readonly { name: string; nameEn: string }[]).map((h) => [h.name, h.nameEn]),
+          (result as readonly Holiday[]).map((h) => [h.name, h.names]),
           [
-            ["憲法記念日", "Constitution Memorial Day"],
-            ["振替休日", "Substitute Holiday"],
+            ["憲法記念日", { "zh-Hant": "憲法紀念日" }],
+            [
+              "振替休日",
+              key === "name" ? { "zh-Hant": "憲法紀念日" } : { en: "Substitute Holiday" },
+            ],
           ],
           `renameSubstitute ${key} after ${k} read(s): ${name}`,
         );
@@ -271,7 +275,6 @@ test("renameSubstitute は、渡したオブジェクトをそのまま受け取
   const given = {
     date: "2026-05-03",
     name: "憲法記念日",
-    nameEn: "Constitution Memorial Day",
     kind: "regular",
     confirmed: true,
   };
@@ -279,7 +282,7 @@ test("renameSubstitute は、渡したオブジェクトをそのまま受け取
   withSubstituteDays([given], {
     directions: { 0: "next" },
     kind: "substitute",
-    renameSubstitute: (h) => (seen.push(h), { name: "振替休日", nameEn: "Substitute Holiday" }),
+    renameSubstitute: (h) => (seen.push(h), { name: "振替休日" }),
   });
   assert.equal(seen.length, 1);
   assert.equal(seen[0], given);
@@ -448,18 +451,15 @@ test("確かめた値を使う: renameSubstitute が返した名前の誤りの�
   // name is 1 (wrong) on the first k reads, then a name: the message shows the value checked, for a plain object
   // and for an instance of a class
   class Returned {
-    nameEn = "x";
+    names = { en: "x" };
   }
   for (const [kind, make] of [
-    ["plain", () => ({ nameEn: "x" })],
+    ["plain", () => ({ names: { en: "x" } })],
     ["instance", () => new Returned()],
   ] as const)
     for (const k of KS) {
       const rename = () =>
-        changeAfter(make(), "name", k, 1, () => "振替休日") as {
-          name: string;
-          nameEn: string;
-        };
+        changeAfter(make(), "name", k, 1, () => "振替休日") as unknown as { name: string };
       const label = `renameSubstitute (${kind}) name 1, then a name after ${k} read(s)`;
       const got = outcome(label, () =>
         withSubstituteDays([plain()], { ...options, renameSubstitute: rename }),
@@ -473,17 +473,17 @@ test("確かめた値を使う: renameSubstitute が返した名前の誤りの�
     }
 });
 
-test("renameSubstitute: name が文字列でなければ nameEn を読まない（確かめにもメッセージにも。getter の例外は起きない）", () => {
+test("renameSubstitute: name が文字列でなければ names を読まない（確かめにもメッセージにも。getter の例外は起きない）", () => {
   let reads = 0;
   const rename = () => ({
     name: 1,
-    get nameEn(): string {
+    get names(): Record<string, string> {
       reads++;
-      throw new Error("nameEn was read");
+      throw new Error("names was read");
     },
   });
   assert.equal(
-    outcome("renameSubstitute name 1, nameEn throws", () =>
+    outcome("renameSubstitute name 1, names throws", () =>
       withSubstituteDays([plain()], { ...options, renameSubstitute: rename as never }),
     ),
     "error invalid-argument",
@@ -532,9 +532,9 @@ test("確かめた値を使う: 年月日の形の calendarId", () => {
   }
 });
 
-test('確かめた値を使う: kinds の "national"（日本の提供元での誤りの判定と規則の集合が同じ読み取りから）', () => {
-  // 2026-07-20 is a national holiday of Japan (Marine Day); kinds "regular" matches it, "national" is an
-  // invalid-option with the Japanese provider (an error is an allowed outcome of check)
+test('確かめた値を使う: kinds の "national" と "regular"（規則の集合は 1 回読んだ値から。0.36.0 から "national" はほかの種類と同じ）', () => {
+  // 2026-07-20 is a national holiday of Japan (Marine Day); kinds "regular" matches it, "national" matches no
+  // holiday of Japan (no error from 0.36.0)
   const valueOn = (kinds: unknown) =>
     createSchedule({
       holidayProvider: jp,
@@ -542,7 +542,6 @@ test('確かめた値を使う: kinds の "national"（日本の提供元での�
       weekdayValues: [1, 1, 1, 1, 1, 1, 1],
       recurringRules: [{ holiday: true, kinds: kinds as never, value: 0 }],
     }).valueOn("2026-07-20");
-  const regular = valueOn(["regular"]);
   for (const [first, second] of [
     ["regular", "national"],
     ["national", "regular"],
@@ -551,7 +550,7 @@ test('確かめた値を使う: kinds の "national"（日本の提供元での�
       check(
         `kinds[0] "${first}", then "${second}" after ${k} read(s)`,
         () => valueOn(changeAfter([first], 0, k, first, () => second)),
-        regular,
+        valueOn([first]),
       );
 });
 

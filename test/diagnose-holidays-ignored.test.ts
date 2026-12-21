@@ -10,6 +10,7 @@ import { sg } from "../src/sg/index.ts";
 import { england } from "../src/uk/index.ts";
 import { flagEnv } from "./support/env.ts";
 import { outsidePromise, promiseDays, resultsOf } from "./support/promise-days.ts";
+import { testProvider } from "./support/provider.ts";
 
 /** Every random setting is checked (DIAGNOSE_ENDS_FULL=1; the diagnose-ends job of CI) */
 const FULL = flagEnv("DIAGNOSE_ENDS_FULL");
@@ -73,7 +74,7 @@ test("holidays-ignored: 設定の誤りがある設定と、提供元どうし�
     ["error invalid-option dates"],
   );
   const custom = (id: string, from: number, to: number): HolidayProvider<string> =>
-    ({
+    testProvider({
       id,
       timeZone: "UTC",
       supportedYears: { from, to },

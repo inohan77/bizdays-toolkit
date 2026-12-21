@@ -60,6 +60,7 @@ import {
   throwKindOf,
   withCountingRule,
 } from "./support/sites.ts";
+import { testProvider } from "./support/provider.ts";
 
 const SEED = intEnv("PROPERTY_SEED", DIAGNOSE_PROPERTY.seed);
 // pnpm check runs a sample (options are built every time; only trials whose run number divided by sampleEvery
@@ -595,7 +596,7 @@ test("性質（0.32.9。0.34.0 で基準を作成済みのカレンダーに）:
                   )
                 : createCalendar({
                     timeZone: "UTC",
-                    holidayProvider: {
+                    holidayProvider: testProvider({
                       id: "U",
                       timeZone: "UTC",
                       dataVersion: "1",
@@ -607,14 +608,13 @@ test("性質（0.32.9。0.34.0 で基準を作成済みのカレンダーに）:
                               {
                                 date: `${y}-03-02`,
                                 name: "n",
-                                nameEn: "n",
                                 kind: "regular",
                                 confirmed: true,
                               },
                             ]
                           : []
                       ),
-                    },
+                    }),
                   });
             counting = true;
             // Every shape has specific dates before and after the effective periods (from 0.33.5 also shapes 0, 1 and

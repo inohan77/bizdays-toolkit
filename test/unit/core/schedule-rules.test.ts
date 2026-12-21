@@ -728,15 +728,7 @@ describe("compileRecurringRule", () => {
   const closed = () => ({ value: false });
   const compile = (entry: unknown, context: "calendar" | "schedule" = "calendar") => {
     const c = new IssueCollector();
-    const rule = compileRecurringRule(
-      c,
-      "rules[0]",
-      entry,
-      closed,
-      RECURRING_RULE_KEYS,
-      context,
-      false,
-    );
+    const rule = compileRecurringRule(c, "rules[0]", entry, closed, RECURRING_RULE_KEYS, context);
     return { rule, issues: c.issues.map((i) => `${i.severity} ${i.code} ${i.path}`) };
   };
   test("a frozen compiled rule with every field", () => {
@@ -855,7 +847,6 @@ describe("compileRecurringRule", () => {
       () => undefined,
       RECURRING_RULE_KEYS,
       "calendar",
-      false,
     );
     assert.equal(rule, undefined);
   });

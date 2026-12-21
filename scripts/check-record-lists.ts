@@ -13,6 +13,7 @@ import "./strict-warnings.ts";
  */
 
 import { execFileSync } from "node:child_process";
+import { gitEnv } from "./git-work-tree.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { skipWhen } from "../test/support/skip.ts";
@@ -61,7 +62,13 @@ export type Git = (args: readonly string[]) => string | undefined;
 
 const git: Git = (args) => {
   try {
-    return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    // In a fixed environment (scripts/git-work-tree.ts: without GIT_DIR and the other variables that move the
+    // repository; 0.36.0)
+    return execFileSync("git", args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      env: gitEnv(),
+    });
   } catch {
     return undefined;
   }
@@ -81,10 +88,11 @@ export function baseText(
   base: string,
   run: Git = git,
 ): string | "new" | "unreadable" {
-  const listed = run(["ls-tree", "--name-only", base, "--", file]);
+  // The ref goes after --end-of-options, so that a base that starts with "-" is not an option of git (0.36.0)
+  const listed = run(["ls-tree", "--name-only", "--end-of-options", base, "--", file]);
   if (listed === undefined) return "unreadable";
   if (listed.trim() === "") return "new";
-  return run(["show", `${base}:${file}`]) ?? "unreadable";
+  return run(["show", "--end-of-options", `${base}:${file}`]) ?? "unreadable";
 }
 
 /**
