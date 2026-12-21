@@ -178,8 +178,9 @@ try {
         .split("\n")
         .filter(Boolean)
         .map(listedPath);
-  // Files the callers load that some versions lack (result-compare registers unexpected errors from 0.30.7)
-  const optional = ["scripts/exit-on-unexpected.ts"].filter((file) =>
+  // Files the callers load that some versions lack (result-compare registers unexpected errors from 0.30.7 and reads
+  // its arguments with cli-parts from 0.36.0)
+  const optional = ["scripts/exit-on-unexpected.ts", "scripts/cli-parts.ts"].filter((file) =>
     worktree
       ? existsSync(join(repo, file))
       : git("ls-tree", "--name-only", "--end-of-options", ref, "--", file).trim() !== "",
